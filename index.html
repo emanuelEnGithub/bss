@@ -4,14 +4,51 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Study Suite</title>
+    <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
-    <main>
-      <h1>Study Suite</h1>
-      <p>Suite de estudio — prototipo</p>
-      <button id="hello-btn">Saludar al core</button>
-      <p id="hello-out"></p>
-    </main>
+    <div class="shell">
+      <header>
+        <h1>Study Suite</h1>
+        <p class="subtitle">Suite de estudio — prototipo</p>
+      </header>
+      <nav>
+        <button class="tab active" data-tab="inicio">Inicio</button>
+        <button class="tab" data-tab="lectura">Lectura</button>
+        <button class="tab" data-tab="buscador">Buscador</button>
+        <button class="tab" data-tab="notas">Notas</button>
+      </nav>
+      <div class="views">
+        <section id="view-inicio" class="view active">
+          <div class="card">
+            <h2>Bienvenido</h2>
+            <p>Selecciona una vista desde las pestañas superiores. Esta es la versión base de la suite.</p>
+            <div class="hello-row">
+              <button class="hello-btn" id="hello-btn">Saludar al core</button>
+              <p id="hello-out" class="hello-out"></p>
+            </div>
+          </div>
+        </section>
+        <section id="view-lectura" class="view">
+          <div class="card">
+            <h2>Lectura</h2>
+            <p>Área de lectura del corpus. Placeholder sin lógica todavía.</p>
+          </div>
+        </section>
+        <section id="view-buscador" class="view">
+          <div class="card">
+            <h2>Buscador</h2>
+            <p>Búsqueda sobre el corpus. Placeholder sin lógica todavía.</p>
+          </div>
+        </section>
+        <section id="view-notas" class="view">
+          <div class="card">
+            <h2>Notas</h2>
+            <p>Anotaciones y marcadores del usuario. Placeholder sin lógica todavía.</p>
+          </div>
+        </section>
+      </div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
