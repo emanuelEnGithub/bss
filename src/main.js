@@ -6,7 +6,6 @@ const CORPUS_URL = "/public/data/genesis-rvr1909.json";
 
 let corpus = null;
 let selectedSegmentId = null;
-let activeToolId = null;
 
 function escapeHtml(str) {
   const div = document.createElement("div");
@@ -30,16 +29,22 @@ function renderLectura(c) {
     .sort((a, b) => a.order - b.order)
     .map(
       (s) => `
-      <div class="verse">
+      <div class="verse ${s.id === selectedSegmentId ? "selected" : ""}" data-segment-id="${s.id}">
         <div class="verse-line">
           <span class="verse-number">${s.number}.</span>
           <p class="verse-text">${escapeHtml(s.text)}</p>
         </div>
+        ${
+          s.id === selectedSegmentId
+            ? `
         <div class="verse-actions">
           <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
           <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
           <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
         </div>
+        `
+            : ""
+        }
       </div>
     `
     )
@@ -51,6 +56,39 @@ function renderLectura(c) {
       <div class="verses">${versesHtml}</div>
     </div>
   `;
+
+  attachVerseListeners(container);
+}
+
+function attachVerseListeners(container) {
+  // Toggle de selección al tocar el cuerpo del versículo.
+  container.querySelectorAll(".verse").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      // Si el clic vino de un botón de herramientas, ese botón maneja su propia acción.
+      if (e.target.closest("[data-tool]")) return;
+      const id = el.getAttribute("data-segment-id");
+      toggleSegment(id);
+    });
+  });
+
+  // Botones de la barra: stopPropagation para no disparar el toggle del versículo.
+  container.querySelectorAll(".verse-actions [data-tool]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const toolId = btn.getAttribute("data-tool");
+      const segmentId = btn.getAttribute("data-segment-id");
+      openSheet(toolId, segmentId);
+    });
+  });
+}
+
+function toggleSegment(id) {
+  if (selectedSegmentId === id) {
+    selectedSegmentId = null;
+  } else {
+    selectedSegmentId = id;
+  }
+  if (corpus) renderLectura(corpus);
 }
 
 function renderCargando() {
@@ -80,7 +118,6 @@ async function cargaLectura() {
 
 function openSheet(toolId, segmentId) {
   selectedSegmentId = segmentId;
-  activeToolId = toolId;
 
   const seg = getSegment(corpus, segmentId);
   const ref = seg ? seg.ref : "";
@@ -105,8 +142,7 @@ function openSheet(toolId, segmentId) {
 
 function closeSheet() {
   document.getElementById("bottom-sheet").classList.remove("open");
-  selectedSegmentId = null;
-  activeToolId = null;
+  // selectedSegmentId se mantiene: el versículo sigue resaltado hasta que el usuario toque de nuevo o otro.
 }
 
 function initSheetInteractions() {
@@ -159,7 +195,10 @@ function initRouter() {
         lecturaCargada = true;
       }
 
-      if (target !== "lectura") closeSheet();
+      if (target !== "lectura") {
+        closeSheet();
+        selectedSegmentId = null;
+      }
     });
   });
 }

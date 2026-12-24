@@ -20,7 +20,6 @@ const CORPUS_URL = "/public/data/genesis-rvr1909.json";
 
 let corpus: Corpus | null = null;
 let selectedSegmentId: string | null = null;
-let activeToolId: string | null = null;
 
 function escapeHtml(str: string): string {
   const div = document.createElement("div");
@@ -46,16 +45,22 @@ function renderLectura(c: Corpus) {
   const versesHtml = segments
     .map(
       (s: Segment) => `
-      <div class="verse">
+      <div class="verse ${s.id === selectedSegmentId ? "selected" : ""}" data-segment-id="${s.id}">
         <div class="verse-line">
           <span class="verse-number">${s.number}.</span>
           <p class="verse-text">${escapeHtml(s.text)}</p>
         </div>
+        ${
+          s.id === selectedSegmentId
+            ? `
         <div class="verse-actions">
           <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
           <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
           <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
         </div>
+        `
+            : ""
+        }
       </div>
     `
     )
@@ -67,6 +72,38 @@ function renderLectura(c: Corpus) {
       <div class="verses">${versesHtml}</div>
     </div>
   `;
+
+  attachVerseListeners(container);
+}
+
+function attachVerseListeners(container: HTMLElement) {
+  container.querySelectorAll(".verse").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      if ((e.target as Element).closest("[data-tool]")) return;
+      const id = el.getAttribute("data-segment-id");
+      if (!id) return;
+      toggleSegment(id);
+    });
+  });
+
+  container.querySelectorAll(".verse-actions [data-tool]").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const toolId = btn.getAttribute("data-tool");
+      const segmentId = btn.getAttribute("data-segment-id");
+      if (!toolId || !segmentId) return;
+      openSheet(toolId, segmentId);
+    });
+  });
+}
+
+function toggleSegment(id: string) {
+  if (selectedSegmentId === id) {
+    selectedSegmentId = null;
+  } else {
+    selectedSegmentId = id;
+  }
+  if (corpus) renderLectura(corpus);
 }
 
 function renderCargando() {
@@ -96,7 +133,6 @@ async function cargaLectura() {
 
 function openSheet(toolId: string, segmentId: string) {
   selectedSegmentId = segmentId;
-  activeToolId = toolId;
 
   const seg: Segment | undefined = getSegment(corpus, segmentId);
   const ref: string = seg ? seg.ref : "";
@@ -121,8 +157,7 @@ function openSheet(toolId: string, segmentId: string) {
 
 function closeSheet() {
   document.getElementById("bottom-sheet").classList.remove("open");
-  selectedSegmentId = null;
-  activeToolId = null;
+  // selectedSegmentId se mantiene: el versículo sigue resaltado hasta que el usuario toque de nuevo o otro.
 }
 
 function initSheetInteractions() {
@@ -179,7 +214,10 @@ function initRouter() {
         lecturaCargada = true;
       }
 
-      if (target !== "lectura") closeSheet();
+      if (target !== "lectura") {
+        closeSheet();
+        selectedSegmentId = null;
+      }
     });
   });
 }

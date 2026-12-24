@@ -177,13 +177,33 @@ button.hello-btn:hover {
 .verse {
   margin-bottom: 12px;
   padding-bottom: 12px;
+  padding-left: 17px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  border-left: 3px solid transparent;
+  position: relative;
 }
 
 .verse:last-child {
   border-bottom: none;
   margin-bottom: 0;
   padding-bottom: 0;
+}
+
+.verse.selected {
+  background: rgba(10, 102, 194, 0.06);
+  border-left-color: var(--accent);
+}
+
+.verse .verse-text {
+  cursor: pointer;
+}
+
+.verse.selected .verse-text {
+  cursor: default;
+}
+
+.verse:active {
+  background: rgba(10, 102, 194, 0.10);
 }
 
 .verse-line {
