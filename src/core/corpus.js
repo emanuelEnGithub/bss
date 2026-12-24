@@ -66,6 +66,7 @@ export function loadCorpus(raw) {
         ref: requireString(segRaw, "ref", segContext),
         text: requireString(segRaw, "text", segContext),
         order: requireNumber(segRaw, "order", segContext),
+        number: requireNumber(segRaw, "number", segContext),
       };
     });
 

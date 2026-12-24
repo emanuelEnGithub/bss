@@ -1,7 +1,26 @@
 import { hello } from "./core/hello.js";
-import { loadCorpus, getDocument } from "./core/corpus.ts";
+import {
+  loadCorpus,
+  getDocument,
+  getSegment,
+  Corpus,
+  Document,
+  Segment,
+} from "./core/corpus.ts";
+import {
+  TOOLS,
+  toolById,
+  renderMenu,
+  getNote,
+  saveNote,
+  ToolDef,
+} from "./core/tools.ts";
 
 const CORPUS_URL = "/public/data/genesis-rvr1909.json";
+
+let corpus: Corpus | null = null;
+let selectedSegmentId: string | null = null;
+let activeToolId: string | null = null;
 
 function escapeHtml(str: string): string {
   const div = document.createElement("div");
@@ -9,8 +28,9 @@ function escapeHtml(str: string): string {
   return div.innerHTML;
 }
 
-function renderLectura(corpus) {
-  const doc = getDocument(corpus, "genesis");
+function renderLectura(c: Corpus) {
+  corpus = c;
+  const doc: Document | undefined = getDocument(corpus, "genesis");
   if (!doc) {
     renderError("No se encontró el documento Génesis.");
     return;
@@ -19,14 +39,23 @@ function renderLectura(corpus) {
   const container = document.getElementById("view-lectura");
   if (!container) return;
 
-  const versesHtml = doc.segments
+  const segments: Segment[] = doc.segments
     .slice()
-    .sort((a, b) => a.order - b.order)
+    .sort((a: Segment, b: Segment) => a.order - b.order);
+
+  const versesHtml = segments
     .map(
-      (s) => `
+      (s: Segment) => `
       <div class="verse">
-        <span class="verse-ref">${escapeHtml(s.ref)}</span>
-        <p class="verse-text">${escapeHtml(s.text)}</p>
+        <div class="verse-line">
+          <span class="verse-number">${s.number}.</span>
+          <p class="verse-text">${escapeHtml(s.text)}</p>
+        </div>
+        <div class="verse-actions">
+          <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
+          <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
+          <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
+        </div>
       </div>
     `
     )
@@ -58,11 +87,75 @@ async function cargaLectura() {
     const resp = await fetch(CORPUS_URL);
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const raw = await resp.json();
-    const corpus = loadCorpus(raw);
-    renderLectura(corpus);
+    const c: Corpus = loadCorpus(raw);
+    renderLectura(c);
   } catch (err) {
     renderError(err.message || String(err));
   }
+}
+
+function openSheet(toolId: string, segmentId: string) {
+  selectedSegmentId = segmentId;
+  activeToolId = toolId;
+
+  const seg: Segment | undefined = getSegment(corpus, segmentId);
+  const ref: string = seg ? seg.ref : "";
+
+  const titleEl = document.getElementById("sheet-title");
+  const bodyEl = document.getElementById("sheet-body");
+  const sheet = document.getElementById("bottom-sheet");
+
+  if (toolId === "menu") {
+    titleEl.textContent = `Herramientas — ${ref}`;
+    bodyEl.innerHTML = renderMenu(segmentId);
+  } else {
+    const tool: ToolDef | undefined = toolById(toolId);
+    if (!tool) return;
+    titleEl.textContent = `${tool.label} — ${ref}`;
+    bodyEl.innerHTML = tool.render(segmentId);
+  }
+
+  sheet.classList.add("open");
+  initSheetInteractions();
+}
+
+function closeSheet() {
+  document.getElementById("bottom-sheet").classList.remove("open");
+  selectedSegmentId = null;
+  activeToolId = null;
+}
+
+function initSheetInteractions() {
+  const body = document.getElementById("sheet-body");
+  body.removeEventListener("click", onSheetClick);
+  body.removeEventListener("input", onSheetInput);
+  body.addEventListener("click", onSheetClick);
+  body.addEventListener("input", onSheetInput);
+}
+
+function onSheetClick(e: Event) {
+  const close = (e.target as Element).closest("[data-action='close']");
+  if (close) {
+    closeSheet();
+    return;
+  }
+
+  const btn = (e.target as Element).closest("[data-tool]");
+  if (!btn) return;
+
+  const toolId: string | null = btn.getAttribute("data-tool");
+  const segmentId: string | null =
+    btn.getAttribute("data-segment-id") || selectedSegmentId;
+  if (!toolId || !segmentId) return;
+  openSheet(toolId, segmentId);
+}
+
+function onSheetInput(e: Event) {
+  const ta = (e.target as Element).closest("textarea[data-segment-id]");
+  if (!ta) return;
+  const segmentId = ta.getAttribute("data-segment-id");
+  if (!segmentId) return;
+  saveNote(segmentId, ta.value);
 }
 
 function initRouter() {
@@ -85,6 +178,8 @@ function initRouter() {
         cargaLectura();
         lecturaCargada = true;
       }
+
+      if (target !== "lectura") closeSheet();
     });
   });
 }

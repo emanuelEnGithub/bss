@@ -6,6 +6,7 @@ export interface Segment {
   ref: string;
   text: string;
   order: number;
+  number: number;
 }
 
 export interface Document {
