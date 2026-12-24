@@ -172,3 +172,28 @@ button.hello-btn:hover {
     padding: 20px;
   }
 }
+
+.verse {
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.verse:last-child {
+  border-bottom: none;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.verse-ref {
+  font-weight: 700;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-right: 8px;
+  user-select: none;
+}
+
+.verse-text {
+  margin: 0;
+  line-height: 1.6;
+}

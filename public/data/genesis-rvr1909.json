@@ -1,0 +1,45 @@
+{
+  "id": "rvr1909-sample",
+  "title": "Biblia Reina-Valera 1909 (muestra)",
+  "language": "es",
+  "sourceNote": "Texto de muestra basado en la RVR1909 clásico, no verificado contra edición impresa; sustituir por módulo SWORD real cuando esté disponible.",
+  "documents": [
+    {
+      "id": "genesis",
+      "title": "Génesis",
+      "segments": [
+        { "id": "gn-1-1", "ref": "Gn 1:1", "text": "En el principio creó Dios los cielos y la tierra.", "order": 1 },
+        { "id": "gn-1-2", "ref": "Gn 1:2", "text": "Y la tierra era desierta y vacía, y las tinieblas estaban sobre la faz del abismo, y el Espíritu de Dios se cernía sobre las aguas.", "order": 2 },
+        { "id": "gn-1-3", "ref": "Gn 1:3", "text": "Y dijo Dios: Sea la luz. Y fue la luz.", "order": 3 },
+        { "id": "gn-1-4", "ref": "Gn 1:4", "text": "Y vio Dios que la luz era buena; y separó Dios la luz de las tinieblas.", "order": 4 },
+        { "id": "gn-1-5", "ref": "Gn 1:5", "text": "Y llamó Dios a la luz Día, y a las tinieblas llamó Noche. Y fue la tarde y la mañana un día.", "order": 5 },
+        { "id": "gn-1-6", "ref": "Gn 1:6", "text": "Y dijo Dios: Haya un firmamento en medio de las aguas, y sea el que separe las aguas de las aguas.", "order": 6 },
+        { "id": "gn-1-7", "ref": "Gn 1:7", "text": "E hizo Dios el firmamento, y separó las aguas que estaban debajo del firmamento de las aguas que estaban sobre el firmamento. Y fue así.", "order": 7 },
+        { "id": "gn-1-8", "ref": "Gn 1:8", "text": "Y llamó Dios al firmamento Cielos. Y fue la tarde y la mañana el día segundo.", "order": 8 },
+        { "id": "gn-1-9", "ref": "Gn 1:9", "text": "Y dijo Dios: Júntense las aguas que están debajo de los cielos en un lugar, y descúbrase lo seco. Y fue así.", "order": 9 },
+        { "id": "gn-1-10", "ref": "Gn 1:10", "text": "Y llamó Dios a lo seco Tierra, y a la reunión de las aguas llamó Mares. Y vio Dios que era bueno.", "order": 10 },
+        { "id": "gn-1-11", "ref": "Gn 1:11", "text": "Y dijo Dios: Produzca la tierra hierba, planta que dé semilla, árbol frutal que dé fruto según su género, que contenga su semilla sobre la tierra. Y fue así.", "order": 11 },
+        { "id": "gn-1-12", "ref": "Gn 1:12", "text": "Y produjo la tierra hierba, planta que da semilla según su género, y árbol que da fruto, que contiene su semilla según su género. Y vio Dios que era bueno.", "order": 12 },
+        { "id": "gn-1-13", "ref": "Gn 1:13", "text": "Y fue la tarde y la mañana el día tercero.", "order": 13 },
+        { "id": "gn-1-14", "ref": "Gn 1:14", "text": "Y dijo Dios: Haya lumbreras en la expansión de los cielos para separar el día de la noche; y sean para señales, y para estaciones, y para días y años.", "order": 14 },
+        { "id": "gn-1-15", "ref": "Gn 1:15", "text": "Y sean para lumbreras en la expansión de los cielos para alumbrar sobre la tierra. Y fue así.", "order": 15 },
+        { "id": "gn-1-16", "ref": "Gn 1:16", "text": "E hizo Dios las dos lumbreras grandes: la lumbrera mayor para que señorease en el día, y la lumbrera menor para que señorease en la noche; hizo también las estrellas.", "order": 16 },
+        { "id": "gn-1-17", "ref": "Gn 1:17", "text": "Y las puso Dios en la expansión de los cielos para alumbrar sobre la tierra,", "order": 17 },
+        { "id": "gn-1-18", "ref": "Gn 1:18", "text": "y para señorear en el día y en la noche, y para separar la luz de las tinieblas. Y vio Dios que era bueno.", "order": 18 },
+        { "id": "gn-1-19", "ref": "Gn 1:19", "text": "Y fue la tarde y la mañana el día cuarto.", "order": 19 },
+        { "id": "gn-1-20", "ref": "Gn 1:20", "text": "Y dijo Dios: Produzcan las aguas seres vivientes en abundancia, y aves que vuelen sobre la tierra en la expansión de los cielos.", "order": 20 },
+        { "id": "gn-1-21", "ref": "Gn 1:21", "text": "E hizo Dios los grandes monstruos marinos, y todo ser viviente que se mueve, con que poblaron las aguas, según sus especies, y toda ave alada según su especie. Y vio Dios que era bueno.", "order": 21 },
+        { "id": "gn-1-22", "ref": "Gn 1:22", "text": "Y los bendijo Dios, diciendo: Fructificad y multiplicaos, y llenad las aguas en los mares, y multiplíquense las aves en la tierra.", "order": 22 },
+        { "id": "gn-1-23", "ref": "Gn 1:23", "text": "Y fue la tarde y la mañana el día quinto.", "order": 23 },
+        { "id": "gn-1-24", "ref": "Gn 1:24", "text": "Y dijo Dios: Produzca la tierra seres vivientes según su especie: bestias, reptiles y animales de la tierra según su especie. Y fue así.", "order": 24 },
+        { "id": "gn-1-25", "ref": "Gn 1:25", "text": "E hizo Dios los animales de la tierra según su especie, y el ganado según su especie, y todo reptil de la tierra según su especie. Y vio Dios que era bueno.", "order": 25 },
+        { "id": "gn-1-26", "ref": "Gn 1:26", "text": "Dijo además Dios: Hagamos al hombre a nuestra imagen, conforme a nuestra semejanza; y señoree sobre los peces del mar, y sobre las aves de los cielos, sobre las bestias, sobre toda la tierra, y sobre todo reptil que se arrastra sobre la tierra.", "order": 26 },
+        { "id": "gn-1-27", "ref": "Gn 1:27", "text": "Y creó Dios al hombre a su imagen, a imagen de Dios lo creó; varón y hembra los creó.", "order": 27 },
+        { "id": "gn-1-28", "ref": "Gn 1:28", "text": "Y los bendijo Dios, y les dijo: Fructificad y multiplicaos, llenad la tierra y sojuzgadla, y señoread sobre los peces del mar, sobre las aves de los cielos, y sobre todo animal que se mueve sobre la tierra.", "order": 28 },
+        { "id": "gn-1-29", "ref": "Gn 1:29", "text": "Dijo también Dios: He aquí os he dado toda planta que da semilla que está sobre la faz de toda la tierra, y todo árbol que tiene fruto de árbol que da semilla; os serán para comer.", "order": 29 },
+        { "id": "gn-1-30", "ref": "Gn 1:30", "text": "Y a todo animal de la tierra, y a toda ave de los cielos, y a todo reptil de la tierra en que hay vida, toda planta verde les será para comer. Y fue así.", "order": 30 },
+        { "id": "gn-1-31", "ref": "Gn 1:31", "text": "Y vio Dios todo lo que había hecho, y he aquí que era bueno en gran manera. Y fue la tarde y la mañana el día sexto.", "order": 31 }
+      ]
+    }
+  ]
+}
