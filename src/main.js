@@ -1,10 +1,16 @@
 import { hello } from "./core/hello.js";
-import { loadCorpus, getDocument, getSegment } from "./core/corpus.js";
-import { TOOLS, toolById, renderMenu, getNote, saveNote } from "./core/tools.js";
+import {
+  loadRV1909Index,
+  loadRV1909Book,
+  loadRV1909Corpus,
+} from "./core/rv1909Loader.js";
+import { toolById, renderMenu, getNote, saveNote } from "./core/tools.js";
 
-const CORPUS_URL = "/public/data/genesis-rvr1909.json";
+const CORPUS_TITLE = "Reina Valera 1909";
 
-let corpus = null;
+let books = [];
+let selectedBookFile = null;
+let currentSegments = [];
 let selectedSegmentId = null;
 
 function escapeHtml(str) {
@@ -13,18 +19,19 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-function renderLectura(c) {
-  corpus = c;
-  const doc = getDocument(corpus, "genesis");
-  if (!doc) {
-    renderError("No se encontró el documento Génesis.");
-    return;
-  }
+function bookOptionsHtml() {
+  return books
+    .map(
+      (b) =>
+        `<option value="${escapeHtml(b.file)}" ${
+          b.file === selectedBookFile ? "selected" : ""
+        }>${escapeHtml(b.bookName)}</option>`
+    )
+    .join("");
+}
 
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-
-  const versesHtml = doc.segments
+function versesHtml(segments) {
+  return segments
     .slice()
     .sort((a, b) => a.order - b.order)
     .map(
@@ -49,34 +56,116 @@ function renderLectura(c) {
     `
     )
     .join("");
+}
+
+function renderCard(bookName, segments) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
 
   container.innerHTML = `
     <div class="card">
-      <h2>${escapeHtml(corpus.title)} &mdash; ${escapeHtml(doc.title)}</h2>
-      <div class="verses">${versesHtml}</div>
+      <h2>${escapeHtml(bookName)}</h2>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+      <select id="book-select">${bookOptionsHtml()}</select>
+      <div class="verses">${versesHtml(segments)}</div>
     </div>
   `;
 
   attachVerseListeners(container);
+  attachBookSelectListener(container);
+}
+
+function renderVersesOnly(segments) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  const versesDiv = container.querySelector(".verses");
+  if (versesDiv) versesDiv.innerHTML = versesHtml(segments);
+  attachVerseListeners(container);
+}
+
+function attachBookSelectListener(container) {
+  const select = container.querySelector("#book-select");
+  if (!select) return;
+  select.removeEventListener("change", onBookChange);
+  select.addEventListener("change", onBookChange);
+}
+
+async function onBookChange(e) {
+  const file = e.target.value;
+  if (!file || file === selectedBookFile) return;
+  selectedBookFile = file;
+  selectedSegmentId = null;
+  currentSegments = [];
+
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  const entry = books.find((b) => b.file === file);
+  container.innerHTML = `
+    <div class="card">
+      <h2>${escapeHtml(entry ? entry.bookName : file)}</h2>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+      <select id="book-select">${bookOptionsHtml()}</select>
+      <div class="card"><p>Cargando...</p></div>
+    </div>
+  `;
+  attachBookSelectListener(container);
+
+  try {
+    const doc = await loadRV1909Book(file);
+    currentSegments = doc.segments;
+    renderCard(doc.title, doc.segments);
+  } catch (err) {
+    renderError(`No se pudo cargar el libro: ${escapeHtml(String(err.message || err))}`);
+  }
+}
+
+function renderError(message) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  container.innerHTML = `<div class="card"><p>${message}</p></div>`;
+}
+
+async function cargaLectura() {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  container.innerHTML = `
+    <div class="card">
+      <h2>Cargando índice...</h2>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+    </div>
+  `;
+
+  try {
+    books = await loadRV1909Index();
+    const genesis = books.find((b) => b.file === "01.content.json") || books[0];
+    if (!genesis) throw new Error("No se encontraron libros en el índice");
+    selectedBookFile = genesis.file;
+    selectedSegmentId = null;
+    currentSegments = [];
+
+    const doc = await loadRV1909Book(genesis.file);
+    currentSegments = doc.segments;
+    renderCard(doc.title, doc.segments);
+  } catch (err) {
+    renderError(`No se pudo cargar el índice: ${escapeHtml(String(err.message || err))}`);
+  }
 }
 
 function attachVerseListeners(container) {
-  // Toggle de selección al tocar el cuerpo del versículo.
   container.querySelectorAll(".verse").forEach((el) => {
     el.addEventListener("click", (e) => {
-      // Si el clic vino de un botón de herramientas, ese botón maneja su propia acción.
       if (e.target.closest("[data-tool]")) return;
       const id = el.getAttribute("data-segment-id");
       toggleSegment(id);
     });
   });
 
-  // Botones de la barra: stopPropagation para no disparar el toggle del versículo.
   container.querySelectorAll(".verse-actions [data-tool]").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
       const toolId = btn.getAttribute("data-tool");
       const segmentId = btn.getAttribute("data-segment-id");
+      if (!toolId || !segmentId) return;
       openSheet(toolId, segmentId);
     });
   });
@@ -88,38 +177,13 @@ function toggleSegment(id) {
   } else {
     selectedSegmentId = id;
   }
-  if (corpus) renderLectura(corpus);
-}
-
-function renderCargando() {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-  container.innerHTML = '<div class="card"><p>Cargando...</p></div>';
-}
-
-function renderError(message) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-  container.innerHTML = `<div class="card"><p>No se pudo cargar el corpus: ${escapeHtml(String(message || ""))}</p></div>`;
-}
-
-async function cargaLectura() {
-  renderCargando();
-  try {
-    const resp = await fetch(CORPUS_URL);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const raw = await resp.json();
-    const c = loadCorpus(raw);
-    renderLectura(c);
-  } catch (err) {
-    renderError(err.message || String(err));
-  }
+  renderVersesOnly(currentSegments);
 }
 
 function openSheet(toolId, segmentId) {
   selectedSegmentId = segmentId;
 
-  const seg = getSegment(corpus, segmentId);
+  const seg = currentSegments.find((s) => s.id === segmentId);
   const ref = seg ? seg.ref : "";
 
   const titleEl = document.getElementById("sheet-title");
@@ -198,6 +262,8 @@ function initRouter() {
       if (target !== "lectura") {
         closeSheet();
         selectedSegmentId = null;
+        selectedBookFile = null;
+        currentSegments = [];
       }
     });
   });

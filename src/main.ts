@@ -1,24 +1,17 @@
 import { hello } from "./core/hello.js";
 import {
-  loadCorpus,
-  getDocument,
-  getSegment,
-  Corpus,
-  Document,
-  Segment,
-} from "./core/corpus.ts";
-import {
-  TOOLS,
-  toolById,
-  renderMenu,
-  getNote,
-  saveNote,
-  ToolDef,
-} from "./core/tools.ts";
+  loadRV1909Index,
+  loadRV1909Book,
+  loadRV1909Corpus,
+} from "./core/rv1909Loader.ts";
+import { Corpus, Document, Segment } from "./core/types.ts";
+import { toolById, renderMenu, getNote, saveNote } from "./core/tools.ts";
 
-const CORPUS_URL = "/public/data/genesis-rvr1909.json";
+const CORPUS_TITLE = "Reina Valera 1909";
 
-let corpus: Corpus | null = null;
+let books: { file: string; bookName: string }[] = [];
+let selectedBookFile: string | null = null;
+let currentSegments: Segment[] = [];
 let selectedSegmentId: string | null = null;
 
 function escapeHtml(str: string): string {
@@ -27,24 +20,23 @@ function escapeHtml(str: string): string {
   return div.innerHTML;
 }
 
-function renderLectura(c: Corpus) {
-  corpus = c;
-  const doc: Document | undefined = getDocument(corpus, "genesis");
-  if (!doc) {
-    renderError("No se encontró el documento Génesis.");
-    return;
-  }
-
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-
-  const segments: Segment[] = doc.segments
-    .slice()
-    .sort((a: Segment, b: Segment) => a.order - b.order);
-
-  const versesHtml = segments
+function bookOptionsHtml(): string {
+  return books
     .map(
-      (s: Segment) => `
+      (b) =>
+        `<option value="${escapeHtml(b.file)}" ${
+          b.file === selectedBookFile ? "selected" : ""
+        }>${escapeHtml(b.bookName)}</option>`
+    )
+    .join("");
+}
+
+function versesHtml(segments: Segment[]): string {
+  return segments
+    .slice()
+    .sort((a, b) => a.order - b.order)
+    .map(
+      (s) => `
       <div class="verse ${s.id === selectedSegmentId ? "selected" : ""}" data-segment-id="${s.id}">
         <div class="verse-line">
           <span class="verse-number">${s.number}.</span>
@@ -65,15 +57,101 @@ function renderLectura(c: Corpus) {
     `
     )
     .join("");
+}
+
+function renderCard(bookName: string, segments: Segment[]) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
 
   container.innerHTML = `
     <div class="card">
-      <h2>${escapeHtml(corpus.title)} &mdash; ${escapeHtml(doc.title)}</h2>
-      <div class="verses">${versesHtml}</div>
+      <h2>${escapeHtml(bookName)}</h2>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+      <select id="book-select">${bookOptionsHtml()}</select>
+      <div class="verses">${versesHtml(segments)}</div>
     </div>
   `;
 
   attachVerseListeners(container);
+  attachBookSelectListener(container);
+}
+
+function renderVersesOnly(segments: Segment[]) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  const versesDiv = container.querySelector(".verses");
+  if (versesDiv) versesDiv.innerHTML = versesHtml(segments);
+  attachVerseListeners(container);
+}
+
+function attachBookSelectListener(container: HTMLElement) {
+  const select = container.querySelector("#book-select");
+  if (!select) return;
+  select.removeEventListener("change", onBookChange);
+  select.addEventListener("change", onBookChange);
+}
+
+async function onBookChange(e: Event) {
+  const target = e.target as HTMLSelectElement;
+  const file = target.value;
+  if (!file || file === selectedBookFile) return;
+  selectedBookFile = file;
+  selectedSegmentId = null;
+  currentSegments = [];
+
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  const entry = books.find((b) => b.file === file);
+  container.innerHTML = `
+    <div class="card">
+      <h2>${escapeHtml(entry ? entry.bookName : file)}</h2>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+      <select id="book-select">${bookOptionsHtml()}</select>
+      <div class="card"><p>Cargando...</p></div>
+    </div>
+  `;
+  attachBookSelectListener(container);
+
+  try {
+    const doc: Document = await loadRV1909Book(file);
+    currentSegments = doc.segments;
+    renderCard(doc.title, doc.segments);
+  } catch (err) {
+    renderError(`No se pudo cargar el libro: ${escapeHtml(String(err.message || err))}`);
+  }
+}
+
+function renderError(message: string) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  container.innerHTML = `<div class="card"><p>${message}</p></div>`;
+}
+
+async function cargaLectura() {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  container.innerHTML = `
+    <div class="card">
+      <h2>Cargando índice...</h2>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+    </div>
+  `;
+
+  try {
+    books = await loadRV1909Index();
+    const genesis =
+      books.find((b) => b.file === "01.content.json") || books[0];
+    if (!genesis) throw new Error("No se encontraron libros en el índice");
+    selectedBookFile = genesis.file;
+    selectedSegmentId = null;
+    currentSegments = [];
+
+    const doc: Document = await loadRV1909Book(genesis.file);
+    currentSegments = doc.segments;
+    renderCard(doc.title, doc.segments);
+  } catch (err) {
+    renderError(`No se pudo cargar el índice: ${escapeHtml(String(err.message || err))}`);
+  }
 }
 
 function attachVerseListeners(container: HTMLElement) {
@@ -81,7 +159,6 @@ function attachVerseListeners(container: HTMLElement) {
     el.addEventListener("click", (e) => {
       if ((e.target as Element).closest("[data-tool]")) return;
       const id = el.getAttribute("data-segment-id");
-      if (!id) return;
       toggleSegment(id);
     });
   });
@@ -103,39 +180,14 @@ function toggleSegment(id: string) {
   } else {
     selectedSegmentId = id;
   }
-  if (corpus) renderLectura(corpus);
-}
-
-function renderCargando() {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-  container.innerHTML = '<div class="card"><p>Cargando...</p></div>';
-}
-
-function renderError(message: string) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-  container.innerHTML = `<div class="card"><p>No se pudo cargar el corpus: ${escapeHtml(String(message || ""))}</p></div>`;
-}
-
-async function cargaLectura() {
-  renderCargando();
-  try {
-    const resp = await fetch(CORPUS_URL);
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const raw = await resp.json();
-    const c: Corpus = loadCorpus(raw);
-    renderLectura(c);
-  } catch (err) {
-    renderError(err.message || String(err));
-  }
+  renderVersesOnly(currentSegments);
 }
 
 function openSheet(toolId: string, segmentId: string) {
   selectedSegmentId = segmentId;
 
-  const seg: Segment | undefined = getSegment(corpus, segmentId);
-  const ref: string = seg ? seg.ref : "";
+  const seg = currentSegments.find((s) => s.id === segmentId);
+  const ref = seg ? seg.ref : "";
 
   const titleEl = document.getElementById("sheet-title");
   const bodyEl = document.getElementById("sheet-body");
@@ -145,7 +197,7 @@ function openSheet(toolId: string, segmentId: string) {
     titleEl.textContent = `Herramientas — ${ref}`;
     bodyEl.innerHTML = renderMenu(segmentId);
   } else {
-    const tool: ToolDef | undefined = toolById(toolId);
+    const tool = toolById(toolId);
     if (!tool) return;
     titleEl.textContent = `${tool.label} — ${ref}`;
     bodyEl.innerHTML = tool.render(segmentId);
@@ -217,6 +269,8 @@ function initRouter() {
       if (target !== "lectura") {
         closeSheet();
         selectedSegmentId = null;
+        selectedBookFile = null;
+        currentSegments = [];
       }
     });
   });

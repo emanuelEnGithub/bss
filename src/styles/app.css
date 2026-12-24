@@ -227,6 +227,35 @@ button.hello-btn:hover {
   flex: 1;
 }
 
+/* Selector de libros */
+#book-select {
+  width: 100%;
+  max-width: 320px;
+  margin: 12px 0 16px 0;
+  padding: 10px 14px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: 10px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  cursor: pointer;
+  appearance: none;
+}
+
+#book-select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+#book-select option {
+  background: var(--glass);
+  color: var(--text);
+  padding: 8px;
+}
+
 /* Barra de acciones por versículo */
 .verse-actions {
   display: flex;
