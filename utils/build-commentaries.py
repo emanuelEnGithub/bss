@@ -27,13 +27,16 @@ Las fuentes se descargan a /tmp/comm-src (o COMM_SRC) si no están; se reutiliza
 import concurrent.futures
 import csv
 import gzip
+import hashlib
 import html as htmlmod
 import json
+import lzma
 import os
 import re
 import shutil
 import sys
 import time
+import unicodedata
 import urllib.request
 from collections import defaultdict
 from pathlib import Path
@@ -44,7 +47,8 @@ SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = SCRIPT_DIR.parent
 RV_DIR = ROOT / "public" / "data" / "rv1909" / "spa"
 OUT_DIR = ROOT / "public" / "data" / "commentaries"
-SRC = Path(os.environ.get("COMM_SRC", "/tmp/comm-src"))
+SRC = Path(os.environ.get("COMM_SRC", str(SCRIPT_DIR / ".cache" / "comm-src")))
+LEGACY_SRC = Path("/tmp/comm-src")  # caché de descargas de ejecuciones anteriores (solo lectura)
 
 LOGIA_CSV_URL = "https://logia.faith/downloads/logia-en.csv"
 LOGIA_WORKS_API = "https://api.github.com/repos/jdegreef/logia/contents/library/works?ref=main"
@@ -142,6 +146,78 @@ SWORD_MODULES = {
     },
 }
 
+# ---------------------------------------------------------------------------
+# Fuentes ya traducidas al español (Infobase, módulos SWORD de dominio público).
+# https://github.com/j0sue-dev/Comentarios — formato: $r = [[libro, cap, v, v_fin, bloques]]
+# Se usan como fuente preferente de su obra: la versión inglesa de esa misma obra se omite
+# para no duplicar el comentario con dos idiomas.
+# ---------------------------------------------------------------------------
+ES_RAW = "https://raw.githubusercontent.com/j0sue-dev/Comentarios/main/"
+ES_MODULES = {
+    "matthew-henry/mhcc": {
+        "file": "es/matthew-henry/mhcc.json.xz",
+        "author": "Matthew Henry",
+        "era": "enlightenment",
+        "work": "Comentario a toda la Biblia",
+        "en_authors": ["Matthew Henry"],
+        "en_modules": [],
+    },
+    "jfb/jfb": {
+        "file": "es/jfb/jfb.json.xz",
+        "author": "Robert Jamieson, A. R. Fausset y David Brown",
+        "era": "modern",
+        "work": "Comentario crítico y explicativo de toda la Biblia (JFB)",
+        "en_authors": ["Robert Jamieson"],
+        "en_modules": ["jfb"],
+    },
+    "ginebra/geneva": {
+        "file": "es/ginebra/geneva.json.xz",
+        "author": "Teodoro de Beza",
+        "era": "reformation",
+        "work": "Notas de la Biblia de Ginebra (1599)",
+        "en_authors": ["Beza, Tomson, Junio y los traductores de Ginebra"],
+        "en_modules": ["geneva-notes"],
+    },
+    "tomas-aquino/catena": {
+        "file": "es/tomas-aquino/catena.json.xz",
+        "author": "Tomás de Aquino",
+        "era": "medieval",
+        "work": "Catena Aurea: los Evangelios según los Padres",
+        "en_authors": [],
+        "en_modules": ["catena-aurea"],
+    },
+    "wesley/wesley": {
+        "file": "es/wesley/wesley.json.xz",
+        "author": "John Wesley",
+        "era": "enlightenment",
+        "work": "Notas explicativas sobre el Nuevo Testamento",
+        "en_authors": ["John Wesley"],
+        "en_modules": [],
+    },
+}
+
+ES_COVERED_AUTHORS = {a for cfg in ES_MODULES.values() for a in cfg.get("en_authors", [])}
+ES_COVERED_MODULES = {m for cfg in ES_MODULES.values() for m in cfg.get("en_modules", [])}
+
+# Autor/obra canónicos: una misma obra no se reparte entre varias etiquetas de autor.
+AUTHOR_CANON = {
+    "C. F. Keil": ("C. F. Keil y Franz Delitzsch", "Comentario del Antiguo Testamento"),
+    "Robert Jamieson": (
+        "Robert Jamieson, A. R. Fausset y David Brown",
+        "Comentario crítico y explicativo de toda la Biblia (JFB)",
+    ),
+    "Tomás de Aquino (Catena Aurea)": ("Tomás de Aquino", "Catena Aurea: los Evangelios según los Padres"),
+    "Beza, Tomson, Junio y los traductores de Ginebra": (
+        "Teodoro de Beza",
+        "Notas de la Biblia de Ginebra (1599)",
+    ),
+    "Matthew Henry": ("Matthew Henry", "Comentario a toda la Biblia"),
+}
+
+# Caché de traducciones al español hechas con LLM (utils/translate-commentaries.mjs).
+# Clave: sha1 de los primeros 16 hex del texto inglés normalizado.
+TRANSLATION_CACHE = SCRIPT_DIR / ".cache" / "commentaries-es.json"
+
 # Obras de bibliaco-dados incluidas (id → autor/temporada/obra en español).
 BIBL_WORKS = {
     "adam-clarke": {
@@ -182,6 +258,19 @@ def download(url: str, dest: Path, timeout: int = 120) -> Path:
         shutil.copyfileobj(resp, fh)
     tmp.replace(dest)
     return dest
+
+
+def seed_sources():
+    """Reutiliza la caché anterior de descargas si existe y aún no hay fuentes locales."""
+    if SRC.exists() and any(SRC.iterdir()):
+        return
+    if LEGACY_SRC.exists() and LEGACY_SRC.resolve() != SRC.resolve():
+        try:
+            SRC.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(LEGACY_SRC, SRC, dirs_exist_ok=True)
+            print(f"Fuentes reutilizadas desde {LEGACY_SRC}")
+        except Exception as exc:  # noqa: BLE001
+            print("AVISO: no se pudo reutilizar la caché anterior:", exc)
 
 
 def download_many(jobs, workers: int = 8):
@@ -344,9 +433,130 @@ def sanitize_html(raw: str) -> str:
 # Datos de referencia de RV1909
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Texto plano, normalización y deduplicación
+# ---------------------------------------------------------------------------
+
+def html_to_text(raw: str) -> str:
+    """HTML ya saneado → texto plano con párrafos separados por línea en blanco."""
+    s = str(raw or "")
+    s = re.sub(r"(?i)<br\s*/?>", "\n", s)
+    s = re.sub(r"(?i)</(p|li|blockquote|h[1-6])\s*>", "\n\n", s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = htmlmod.unescape(s)
+    paras = [re.sub(r"[ \t\r\f\v]+", " ", p).strip() for p in re.split(r"\n{2,}", s)]
+    return "\n\n".join(p for p in paras if p)
+
+
+def norm_text(raw: str) -> str:
+    s = unicodedata.normalize("NFD", str(raw or "").lower())
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-z0-9]+", " ", s)
+    return s.strip()
+
+
+def text_hash(raw: str) -> str:
+    return hashlib.sha1(norm_text(raw).encode("utf-8")).hexdigest()[:16]
+
+
+def shingles(raw: str, size: int = 5) -> set:
+    words = norm_text(raw).split()
+    if len(words) < size:
+        return {" ".join(words)}
+    return {" ".join(words[i:i + size]) for i in range(len(words) - size + 1)}
+
+
+def jaccard(a: str, b: str) -> float:
+    sa, sb = a if isinstance(a, set) else shingles(a), b if isinstance(b, set) else shingles(b)
+    if not sa or not sb:
+        return 0.0
+    inter = len(sa & sb)
+    return inter / (len(sa) + len(sb) - inter)
+
+
+def load_translation_cache() -> dict:
+    try:
+        data = json.loads(TRANSLATION_CACHE.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except FileNotFoundError:
+        return {}
+    except Exception as exc:  # noqa: BLE001
+        print("AVISO: caché de traducciones ilegible:", exc)
+        return {}
+
+
+def es_ref_sub(match: "re.Match") -> str:
+    """[[ref:B:C:V:C2:V2]] → «Génesis 1:1»."""
+    parts = match.group(1).split(":")
+    if len(parts) < 3:
+        return ""
+    name = USFM_BOOK_NAMES.get(parts[0].upper(), parts[0])
+    v1 = parts[2]
+    v2 = parts[4] if len(parts) > 4 else ""
+    rng = v1 if (not v2 or v2 == v1) else f"{v1}-{v2}"
+    return f"{name} {parts[1]}:{rng}"
+
+
+ES_REF_RE = re.compile(r"\[\[ref:([^\]]+)\]\]")
+
+
+def clean_es_text(raw: str) -> str:
+    s = str(raw or "")
+    s = ES_REF_RE.sub(es_ref_sub, s)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = htmlmod.unescape(s)
+    s = re.sub(r"[ \t\r\f\v]+", " ", s).strip()
+    return s
+
+
+USFM_BOOK_NAMES: dict = {}
+
+
+def es_sections(rows) -> list:
+    """Secciones de un módulo Infobase → [(libro, capítulo, v1, v2, texto)]."""
+    out = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, list) or len(row) < 5:
+            continue
+        try:
+            book = int(row[0])
+            chapter = int(row[1])
+            v = int(row[2] or 1)
+            e = int(row[3] or row[2] or 1)
+        except Exception:  # noqa: BLE001
+            continue
+        if chapter < 1:
+            continue
+        groups = [{"v1": v, "v2": e, "texts": []}]
+        cur = groups[0]
+        for blk in row[4] or []:
+            if not isinstance(blk, list) or not blk:
+                continue
+            kind = blk[0]
+            if kind == "p":
+                txt = clean_es_text(str(blk[1] if len(blk) > 1 else ""))
+                if txt:
+                    cur["texts"].append(txt)
+            elif kind == "v" and len(blk) > 1:
+                m = re.match(r"\s*(\d+)\s*(?:[-–]\s*(\d+))?", str(blk[1]))
+                if m:
+                    v1 = int(m.group(1))
+                    v2 = int(m.group(2) or v1)
+                    cur = {"v1": v1, "v2": v2, "texts": []}
+                    groups.append(cur)
+        for g in groups:
+            if g["texts"]:
+                out.append((book, chapter, g["v1"], g["v2"], "\n\n".join(g["texts"])))
+    return out
+
+
 def load_reference():
     books = json.loads((RV_DIR / "index.json").read_text(encoding="utf-8"))
     book_by_file = {b["file"]: b for b in books}
+    USFM_BOOK_NAMES.clear()
+    for code, file in USFM_TO_FILE.items():
+        if file in book_by_file:
+            USFM_BOOK_NAMES[code] = book_by_file[file]["bookName"]
     last_verse = {}
     for b in books:
         for ch in b["chapters"]:
@@ -362,6 +572,7 @@ def load_reference():
 
 def main():
     t0 = time.time()
+    seed_sources()
     SRC.mkdir(parents=True, exist_ok=True)
     books, book_by_file, last_verse = load_reference()
 
@@ -383,7 +594,7 @@ def main():
 
     entries = defaultdict(list)  # (era, bookFile, chapter) → [entry, ...]
 
-    def add_entry(era, book_file, chapter, author, work, v1, v2, html_text, ref=None):
+    def add_entry(era, book_file, chapter, author, work, v1, v2, html_text, ref=None, lang="en", plain_text=None):
         chapter = int(chapter)
         if book_file not in book_by_file or chapter < 1:
             return False
@@ -391,7 +602,14 @@ def main():
         if clamped is None:
             return False
         c1, c2, last = clamped
-        if not html_text or not html_text.strip():
+        author = (author or "").strip()
+        work = (work or "").strip()
+        if author in AUTHOR_CANON:
+            author, canon_work = AUTHOR_CANON[author]
+            work = canon_work or work
+        html_text = (html_text or "").strip()
+        text = (plain_text or "").strip() or html_to_text(html_text)
+        if not text:
             return False
         entries[(era, book_file, chapter)].append(
             {
@@ -401,10 +619,113 @@ def main():
                 "ref": ref or make_ref(book_file, chapter, c1, c2, last),
                 "from": c1,
                 "to": c2,
-                "html": html_text.strip(),
+                "html": html_text,
+                "text": text,
+                "lang": lang,
             }
         )
         return True
+
+    def finalize(records):
+        """Deduplica (exactos y casi idénticos), agrupa por autor/obra/alcance y aplica la caché ES."""
+        kept = []
+        seen = set()
+        for rec in sorted(records, key=lambda r: (r["author"].lower(), r["from"], r["to"], r["work"].lower())):
+            sig = (rec["era"], rec["author"], rec["work"], rec["from"], rec["to"], text_hash(rec["text"]))
+            if sig in seen:
+                continue
+            seen.add(sig)
+            dup = None
+            rec_shingles = shingles(rec["text"])
+            for prev in kept:
+                if (prev["era"], prev["author"], prev["work"]) != (rec["era"], rec["author"], rec["work"]):
+                    continue
+                shorter = min(len(prev["text"]), len(rec["text"]))
+                longer = max(len(prev["text"]), len(rec["text"]))
+                if longer and (longer - shorter) / longer > 0.4:
+                    continue
+                if prev.setdefault("_shingles", shingles(prev["text"])) and jaccard(prev["_shingles"], rec_shingles) >= 0.9:
+                    dup = prev
+                    break
+            if dup is not None:
+                # Si el duplicado era inglés y llega la versión española, se prefiere el español.
+                if rec["lang"] == "es" and dup["lang"] != "es":
+                    dup.update(html=rec["html"], text=rec["text"], lang="es")
+                continue
+            kept.append(dict(rec))
+
+        grouped = {}
+        order = []
+        for rec in kept:
+            key = (rec["era"], rec["author"], rec["work"], rec["from"], rec["to"])
+            if key not in grouped:
+                grouped[key] = {"era": rec["era"], "author": rec["author"], "work": rec["work"],
+                                "ref": rec["ref"], "from": rec["from"], "to": rec["to"],
+                                "en": [], "es": []}
+                order.append(key)
+            grouped[key][rec["lang"]].append(rec)
+
+        cache = load_translation_cache()
+        out = []
+        for key in order:
+            g = grouped[key]
+            es_recs, en_recs = g["es"], g["en"]
+            text_es = "\n\n".join(r["text"] for r in es_recs) or ""
+            text_en = "\n\n".join(r["text"] for r in en_recs) or ""
+            html_en = "\n".join(r["html"] for r in en_recs) or ""
+            if not text_es and text_en:
+                cached = cache.get(text_hash(text_en))
+                if isinstance(cached, str) and cached.strip():
+                    text_es = cached.strip()
+            entry = {
+                "era": g["era"],
+                "author": g["author"],
+                "work": g["work"],
+                "ref": g["ref"],
+                "from": g["from"],
+                "to": g["to"],
+                "key": text_hash(text_en or text_es),
+            }
+            # El español se guarda como texto (text_es) y la UI lo pinta por párrafos;
+            # así no se duplica el mismo contenido en html + text_es.
+            if text_es:
+                entry["text_es"] = text_es
+            else:
+                entry["html"] = html_en
+            if text_en:
+                entry["text_en"] = text_en
+            out.append(entry)
+        return out
+
+    # ------------------------------------------------------------------
+    # 0) Fuentes en español (Infobase / módulos SWORD de dominio público)
+    #    Se cargan primero: si una obra existe en español, se omite su edición inglesa.
+    # ------------------------------------------------------------------
+    es_entries = 0
+    es_ready_authors = set()
+    es_ready_modules = set()
+    for mid, cfg in ES_MODULES.items():
+        dest = SRC / "es" / (mid.replace("/", "-") + ".json.xz")
+        try:
+            download(ES_RAW + cfg["file"], dest, timeout=180)
+            with lzma.open(dest, "rt", encoding="utf-8") as fh:
+                payload = json.loads(fh.read())
+        except Exception as exc:  # noqa: BLE001
+            print(f"AVISO: no se pudo cargar el módulo en español {mid}: {exc}")
+            continue
+        rows = payload.get("$r") if isinstance(payload, dict) else None
+        added = 0
+        for book, chapter, v1, v2, text in es_sections(rows):
+            if not (1 <= book <= 66):
+                continue
+            if add_entry(cfg["era"], f"{book:02d}", chapter, cfg["author"], cfg["work"], v1, v2,
+                         md_to_html(text), lang="es", plain_text=text):
+                added += 1
+        if added:
+            es_entries += added
+            es_ready_authors.update(cfg.get("en_authors", []))
+            es_ready_modules.update(cfg.get("en_modules", []))
+    print(f"fuentes en español: {es_entries} secciones añadidas ({', '.join(ES_MODULES)})")
 
     # ------------------------------------------------------------------
     # 1) Logia
@@ -442,6 +763,9 @@ def main():
                 logia_skip += 1
                 continue
             author, era, _dates = info
+            if author in es_ready_authors:
+                logia_skip += 1  # ya cubierto por una fuente en español
+                continue
             try:
                 sb, sc, sv = row["start"].split(".")
                 eb, ec, ev = row["end"].split(".")
@@ -486,6 +810,8 @@ def main():
 
     sword_entries = 0
     for abbr, cfg in SWORD_MODULES.items():
+        if abbr in es_ready_modules:
+            continue  # se usa la versión española del mismo módulo
         mod = by_abbr.get(abbr)
         if not mod:
             continue
@@ -592,10 +918,13 @@ def main():
     total_bytes = 0
     largest = ("", 0)
 
-    for (era, book_file, chapter), lst in sorted(entries.items()):
+    for (era, book_file, chapter), raw_list in sorted(entries.items()):
         if era not in era_books:
             continue
-        # Orden estable: autor, luego versículo inicial, luego obra.
+        # Deduplicación, agrupación por autor/obra/alcance y español cuando existe.
+        lst = finalize(raw_list)
+        if not lst:
+            continue
         lst.sort(key=lambda e: (e["author"].lower(), e["from"], e["work"].lower()))
         payload = {"era": era, "book": book_file, "chapter": chapter, "entries": lst}
         raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")

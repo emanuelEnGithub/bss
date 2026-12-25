@@ -29,8 +29,14 @@ export interface CommentaryEntry {
   from: number;
   /** Último versículo del capítulo al que aplica el comentario. */
   to: number;
-  /** HTML pre-renderizado en el build. */
-  html: string;
+  /** HTML pre-renderizado del original. Ausente cuando el build ya trae `text_es`. */
+  html?: string;
+  /** Clave estable del bloque (hash del texto), usada para la caché de traducción. */
+  key?: string;
+  /** Texto original en inglés, cuando la fuente no es española. */
+  text_en?: string;
+  /** Traducción al español incluida en el build (fuente ES o caché del pipeline). */
+  text_es?: string;
 }
 
 /** Metadatos de una temporada dentro de index.json. */

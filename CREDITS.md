@@ -67,6 +67,33 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
 ## Comentarios históricos por temporadas
 `public/data/commentaries/` se genera con `utils/build-commentaries.py` a partir de:
 
+### Fuentes en español (preferentes)
+- **j0sue-dev/Comentarios** — <https://github.com/j0sue-dev/Comentarios> (Infobase).
+  Módulos de comentarios de dominio público (CrossWire) con **traducción al español de Infobase**.
+  Módulos usados: `es/matthew-henry/mhcc`, `es/jfb/jfb`, `es/ginebra/geneva`,
+  `es/tomas-aquino/catena` y `es/wesley/wesley`. Cuando existe la versión española de una obra,
+  esa versión sustituye a la edición inglesa (no se muestran las dos).
+- Obras afectadas y atribución resultante: *Comentario a toda la Biblia* (Matthew Henry);
+  *Comentario crítico y explicativo de toda la Biblia (JFB)* (Robert Jamieson, A. R. Fausset y David Brown);
+  *Notas de la Biblia de Ginebra (1599)* (Teodoro de Beza); *Catena Aurea* (Tomás de Aquino);
+  *Notas explicativas sobre el Nuevo Testamento* (John Wesley).
+
+### Traducciones al español con LLM
+- Los comentarios que **solo existen en inglés** (Padres de la Iglesia, Calvino, Adam Clarke,
+  Keil-Delitzsch, Haydock, etc.) se traducen con un modelo de lenguaje (LLM) a través de un
+  endpoint compatible con OpenAI, configurable con `TRANSLATE_BASE_URL`, `TRANSLATE_API_KEY` y
+  `TRANSLATE_MODEL`.
+- Script de lote: `utils/translate-commentaries.mjs`. Caché incremental en
+  `utils/.cache/commentaries-es.json` (clave: hash del texto inglés normalizado), de modo que
+  cada bloque se traduce una sola vez. Los JSON finales guardan `text_es` y conservan `text_en`.
+- Traducción bajo demanda: si un bloque no tiene `text_es`, la UI muestra el original con un botón
+  «Traducir». Ese botón traduce solo ese bloque y lo guarda en IndexedDB; nunca se traduce todo el
+  corpus al cargar.
+- **Aviso:** estas traducciones son automáticas y pueden contener errores; no son traducciones
+  oficiales ni revisadas por las iglesias o editoriales citadas.
+
+### Fuentes en inglés (texto original, se conserva como `text_en`)
+
 - **Logia open data** — <https://logia.faith/open-data> (código y datos: <https://github.com/jdegreef/logia>).
   78.163 excerpts de 35 autores, 21 libros; **CC0 1.0**. Textos originales en inglés; los títulos de obra
   y los nombres de autor mostrados en la app se presentan en español como etiqueta de UI.
@@ -80,7 +107,12 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   se genera vacía con `"pending": true` (aviso «En preparación» en la UI).
 
 Cambios hechos por el pipeline:
-- Normalización de cada comentario a `{ era, author, work, ref, from, to, html }`.
+- Normalización de cada comentario a `{ era, author, work, ref, from, to, html, text_en?, text_es?, key }`.
+- Autor y obra canónicos por obra (JFB, Keil-Delitzsch, Catena Aurea, Ginebra): un mismo comentario
+  no se reparte entre varias etiquetas de autor.
+- Deduplicación por `(temporada, autor, obra, from-to, hash del texto normalizado)` y similitud de
+  texto (Jaccard ≥ 0,90) para eliminar duplicados casi idénticos.
+- Agrupación de los fragmentos de una misma obra que cubren el mismo pasaje en una sola entrada.
 - Conversión de Markdown/texto plano a HTML en el build (conversor propio, sin dependencias); el HTML
   de los módulos sword se sanea (etiquetas seguras, sin atributos ni scripts).
 - Agrupación en archivos por temporada, libro y capítulo (`{era}/{bookFile}/{chapter}.json`); índice
