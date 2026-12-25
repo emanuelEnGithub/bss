@@ -1,3 +1,7 @@
+import { normalizeQuery, tokenizeNormalized } from "./text.ts";
+
+export { normalizeQuery };
+
 export interface SearchItem {
   id: string;
   ref: string;
@@ -21,80 +25,119 @@ export interface LexicalSearchOptions {
   signal?: AbortSignal;
 }
 
-const SEARCH_BASE = "/data/rv1909/search";
+/**
+ * Cliente del Web Worker de búsqueda (src/workers/search.worker.ts).
+ * El hilo principal nunca descarga ni parsea el índice: solo envía la consulta y renderiza lotes.
+ * Cada búsqueda tiene un jobId; al lanzar otra o abortar, el worker cancela la anterior y
+ * sus resultados tardíos se ignoran.
+ */
 
-// Cache de archivos descargados en memoria
-const fileCache = new Map<string, SearchItem[]>();
-
-export function normalizeQuery(q: string): string {
-  return String(q ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+interface PendingJob {
+  jobId: number;
+  onBatch: LexicalSearchOptions["onBatch"];
+  results: SearchMatch[];
+  resolve: (results: SearchMatch[]) => void;
+  reject: (err: Error) => void;
+  cleanup: () => void;
 }
 
-async function loadSearchFile(bookFile: string, signal?: AbortSignal): Promise<SearchItem[]> {
-  const cached = fileCache.get(bookFile);
-  if (cached) return cached;
-  const resp = await fetch(`${SEARCH_BASE}/${bookFile}.json`, { signal });
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando ${bookFile}.json`);
-  const data = (await resp.json()) as SearchItem[];
-  fileCache.set(bookFile, data);
-  return data;
+let worker: Worker | null = null;
+let workerFailed = false;
+let jobSeq = 0;
+const pending = new Map<number, PendingJob>();
+
+function failAllPending(message: string) {
+  for (const job of pending.values()) {
+    job.cleanup();
+    job.reject(new Error(message));
+  }
+  pending.clear();
 }
 
-export async function searchLexical(
-  query: string,
-  { onBatch, signal }: LexicalSearchOptions
-): Promise<SearchMatch[]> {
-  const queryNorm = normalizeQuery(query);
-  if (queryNorm.length < 2) {
-    return [];
+function ensureWorker(): Worker | null {
+  if (workerFailed) return null;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL("../../workers/search.worker.ts", import.meta.url), { type: "module" });
+  } catch {
+    workerFailed = true;
+    return null;
   }
-
-  const bookFiles: string[] = [];
-  for (let i = 1; i <= 66; i++) {
-    bookFiles.push(String(i).padStart(2, "0"));
-  }
-
-  const accumulated: SearchMatch[] = [];
-  const total = bookFiles.length;
-  let done = 0;
-
-  // Lotes de 6 en paralelo
-  const batchSize = 6;
-  for (let i = 0; i < bookFiles.length; i += batchSize) {
-    if (signal?.aborted) break;
-    const batch = bookFiles.slice(i, i + batchSize);
-    const results = await Promise.all(
-      batch.map(async (bf) => {
-        if (signal?.aborted) return [];
-        const items = await loadSearchFile(bf, signal);
-        const matches: SearchMatch[] = [];
-        for (const item of items) {
-          if (item.norm.includes(queryNorm)) {
-            matches.push({
-              id: item.id,
-              ref: item.ref,
-              number: item.number,
-              chapter: item.chapter,
-              text: item.text,
-              bookFile: bf,
-            });
-          }
-        }
-        return matches;
-      })
-    );
-    if (signal?.aborted) break;
-    for (const r of results) {
-      accumulated.push(...r);
+  worker.onmessage = (ev: MessageEvent) => {
+    const msg = ev.data as {
+      type?: string;
+      jobId?: number;
+      results?: SearchMatch[];
+      progress?: { done: number; total: number };
+      total?: number;
+      message?: string;
+    };
+    if (!msg || typeof msg.jobId !== "number") return;
+    const job = pending.get(msg.jobId);
+    if (!job) return;
+    if (msg.type === "batch") {
+      if (Array.isArray(msg.results)) job.results.push(...msg.results);
+      job.onBatch(job.results.slice(), msg.progress ?? { done: 0, total: 66 });
+    } else if (msg.type === "done") {
+      pending.delete(job.jobId);
+      job.cleanup();
+      job.resolve(job.results);
+    } else if (msg.type === "error") {
+      pending.delete(job.jobId);
+      job.cleanup();
+      job.reject(new Error(msg.message || "error del buscador"));
     }
-    done += batch.length;
-    onBatch([...accumulated], { done, total });
-  }
+  };
+  worker.onerror = () => {
+    workerFailed = true;
+    worker = null;
+    failAllPending("No se pudo iniciar el buscador en segundo plano");
+  };
+  return worker;
+}
 
-  return accumulated;
+/**
+ * Busca una palabra o frase. Devuelve todos los resultados al terminar.
+ * onBatch recibe el acumulado y el progreso (libros procesados / 66).
+ */
+export function searchLexical(query: string, { onBatch, signal }: LexicalSearchOptions): Promise<SearchMatch[]> {
+  return new Promise<SearchMatch[]>((resolve, reject) => {
+    if (signal?.aborted) {
+      resolve([]);
+      return;
+    }
+    const qnorm = normalizeQuery(query);
+    if (qnorm.length < 2 || tokenizeNormalized(qnorm).length === 0) {
+      resolve([]);
+      return;
+    }
+    const w = ensureWorker();
+    if (!w) {
+      reject(new Error("Buscador no disponible en este navegador"));
+      return;
+    }
+    const jobId = ++jobSeq;
+    const job: PendingJob = {
+      jobId,
+      onBatch,
+      results: [],
+      resolve,
+      reject,
+      cleanup: () => {},
+    };
+    const onAbort = () => {
+      pending.delete(jobId);
+      job.cleanup();
+      try {
+        w.postMessage({ type: "cancel", jobId });
+      } catch {
+        /* ignore */
+      }
+      resolve([]);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+    job.cleanup = () => signal?.removeEventListener("abort", onAbort);
+    pending.set(jobId, job);
+    w.postMessage({ type: "search", jobId, query });
+  });
 }

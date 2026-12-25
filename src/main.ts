@@ -750,6 +750,7 @@ async function runSearch() {
 
   searchAbortController = new AbortController();
   const signal = searchAbortController.signal;
+  const perfStart = performance.now();
   if (statusEl) statusEl.textContent = "Buscando... (0/66 libros)";
 
   try {
@@ -757,12 +758,16 @@ async function runSearch() {
       signal,
       onBatch: (results, progress) => {
         if (signal.aborted) return;
+        const changed = results.length !== searchResults.length;
         searchResults = results;
         if (statusEl) statusEl.textContent = `Buscando... (${progress.done}/66 libros)`;
-        renderSearchResults();
+        if (changed) renderSearchResults();
       },
     });
     if (statusEl && !signal.aborted) {
+      console.debug(
+        `[perf] búsqueda «${searchQuery}»: ${(performance.now() - perfStart).toFixed(1)} ms, ${searchResults.length} resultado(s)`
+      );
       if (searchResults.length === 0) {
         statusEl.textContent = `Sin resultados para «${searchQuery}».`;
       } else {
