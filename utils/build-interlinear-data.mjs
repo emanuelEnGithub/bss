@@ -5,8 +5,7 @@
  *
  * Salida:
  *   public/data/interlinear/{bookFile}/{chapter}.json  → array de versículos
- *       [{ verse, ref, words: [{ original, translit, strongs, morph, gloss }] }]
- *   public/data/interlinear/index.json                 → cobertura por libro
+ *       [{ verse, words: [{ original, translit, strongs, gloss }] }]
  *   public/data/strongs/lexicon.json                   → mapa strong -> entrada de léxico
  *
  * Uso:
@@ -65,52 +64,30 @@ function resolveSource(srcArg) {
   return inner;
 }
 
-function isGrammaticalMarker(code) {
-  return /^[HG]9\d{3}/.test(code);
-}
-
+/** Código Strong principal de un token (primero no gramatical). */
 function mainStrong(strongs) {
   const codes = (String(strongs ?? "").toUpperCase().match(/[HG]\s*\d{1,5}[A-Z]?/g) ?? []).map((c) =>
     c.replace(/\s+/g, "")
   );
-  return codes.find((c) => !isGrammaticalMarker(c)) ?? codes[0] ?? "";
+  return codes.find((c) => !/^[HG]9\d{3}/.test(c)) ?? codes[0] ?? "";
 }
 
-/** Candidatos de búsqueda en el léxico para un código Strong (p. ej. H7225G, G26, H776). */
+/** Claves del léxico que pueden corresponder a un código Strong (misma lógica que src/core/interlinear.ts). */
 function strongCandidates(code) {
-  const m = String(code).toUpperCase().match(/^([HG])0*(\d+)([A-Z]?)$/);
-  if (!m) return [String(code).toUpperCase()];
-  const [, lang, num, suffix] = m;
-  const pad = (width) => String(parseInt(num, 10)).padStart(width, "0");
-  const out = new Set();
-  const add = (s) => out.add(s);
-  add(`${lang}${pad(5)}${suffix}`);
-  add(`${lang}${num}${suffix}`);
-  add(`${lang}${pad(4)}${suffix}`);
-  add(`${lang}${num}`);
-  add(`${lang}${pad(4)}`);
-  add(`${lang}${pad(5)}`);
-  if (suffix) {
-    add(`${lang}${num}`);
-    add(`${lang}${pad(4)}`);
-  } else {
-    for (const s of ["G", "A", "H", "B"]) {
-      add(`${lang}${pad(4)}${s}`);
-      add(`${lang}${num}${s}`);
-    }
-  }
-  return [...out];
+  const m = String(code).toUpperCase().replace(/\s+/g, "").match(/^([HG])0*(\d+)([A-Z]?)$/);
+  if (!m) return [];
+  const base = `${m[1]}${String(parseInt(m[2], 10)).padStart(4, "0")}`;
+  return m[3]
+    ? [`${base}${m[3]}`, `${base}A`, `${base}B`, base]
+    : [base, `${base}G`, `${base}H`, `${base}A`, `${base}B`];
 }
 
 function buildInterlinear(srcRoot, rvBooks) {
   rmSync(OUT_INTERLINEAR, { recursive: true, force: true });
   mkdirSync(OUT_INTERLINEAR, { recursive: true });
 
-  const index = { source: "GabeBrPierce/bible-interlinear (STEPBible TAHOT/TAGNT, CC BY 4.0)", books: [] };
+  const coverage = { books: 0, chapters: 0, verses: 0, words: 0 };
   const tokenStrongs = new Set();
-  let totalChapters = 0;
-  let totalVerses = 0;
-  let totalWords = 0;
   const missingChapters = [];
 
   for (let i = 0; i < rvBooks.length; i++) {
@@ -126,9 +103,9 @@ function buildInterlinear(srcRoot, rvBooks) {
     const outBookDir = join(OUT_INTERLINEAR, book.file);
     mkdirSync(outBookDir, { recursive: true });
 
+    let bookChapters = 0;
     let bookVerses = 0;
     let bookWords = 0;
-    let bookChapters = 0;
 
     for (const chapter of book.chapters) {
       const chapterDir = join(bookDir, String(chapter));
@@ -144,20 +121,18 @@ function buildInterlinear(srcRoot, rvBooks) {
       for (const vf of verseFiles) {
         const raw = JSON.parse(readFileSync(join(chapterDir, vf), "utf8"));
         const words = (raw.words ?? []).map((w) => {
-          const token = {
+          const strongs = String(w.strongs ?? "");
+          const main = mainStrong(strongs);
+          if (main) tokenStrongs.add(main);
+          return {
             original: String(w.original ?? ""),
             translit: String(w.translit ?? ""),
-            strongs: String(w.strongs ?? ""),
-            morph: String(w.morph ?? ""),
+            strongs,
             gloss: String(w.gloss ?? ""),
           };
-          const main = mainStrong(token.strongs);
-          if (main) tokenStrongs.add(main);
-          return token;
         });
         verses.push({
           verse: parseInt(raw.verse ?? vf.replace(/\.json$/, ""), 10),
-          ref: String(raw.ref ?? ""),
           words,
         });
         bookVerses += 1;
@@ -171,35 +146,22 @@ function buildInterlinear(srcRoot, rvBooks) {
       bookChapters += 1;
     }
 
-    totalChapters += bookChapters;
-    totalVerses += bookVerses;
-    totalWords += bookWords;
-    index.books.push({
-      book: book.file,
-      usfm,
-      chapters: bookChapters,
-      verses: bookVerses,
-      words: bookWords,
-    });
+    coverage.books += 1;
+    coverage.chapters += bookChapters;
+    coverage.verses += bookVerses;
+    coverage.words += bookWords;
     console.log(
       `OK ${book.file} ${usfm.padEnd(3)} ${book.bookName.padEnd(14)} ${String(bookChapters).padStart(3)} cap. ${String(bookVerses).padStart(5)} vers. ${String(bookWords).padStart(6)} palabras`
     );
   }
 
-  index.coverage = {
-    books: index.books.length,
-    chapters: totalChapters,
-    verses: totalVerses,
-    words: totalWords,
-  };
-  writeFileSync(join(OUT_INTERLINEAR, "index.json"), JSON.stringify(index));
-  return { index, tokenStrongs, missingChapters };
+  return { coverage, tokenStrongs, missingChapters };
 }
 
 function buildLexicon(srcRoot) {
   const lexDir = join(srcRoot, "lexicon");
   if (!existsSync(lexDir)) throw new Error(`No existe la carpeta de léxico: ${lexDir}`);
-  rmSync(OUT_STRONGS, { recursive: true, force: true });
+  // Solo se reescribe lexicon.json; la subcarpeta es/ se genera con utils/build-strong-lexicon-es.mjs.
   mkdirSync(OUT_STRONGS, { recursive: true });
 
   const lexicon = {};
@@ -222,7 +184,6 @@ function buildLexicon(srcRoot) {
       gloss: String(raw.gloss ?? ""),
       definition: String(raw.definition ?? ""),
       morph: String(raw.morph ?? ""),
-      testament: String(raw.testament ?? ""),
     };
     if (raw.source) {
       entry.source = String(raw.source);
@@ -245,26 +206,24 @@ function main() {
   }
   console.log(`Fuente: ${srcRoot}`);
 
-  const { index, tokenStrongs, missingChapters } = buildInterlinear(srcRoot, rvBooks);
+  const { coverage, tokenStrongs, missingChapters } = buildInterlinear(srcRoot, rvBooks);
 
-  let lexiconInfo = null;
+  let lexSize = 0;
   if (args.lexicon) {
-    lexiconInfo = buildLexicon(srcRoot);
+    const lexiconInfo = buildLexicon(srcRoot);
     console.log(`\nLéxico: ${lexiconInfo.entries} entradas, fuentes: ${JSON.stringify(lexiconInfo.sources)}`);
+    lexSize = statSync(join(OUT_STRONGS, "lexicon.json")).size;
 
     // Comprobación de cobertura: Strong principales de los tokens que existen en el léxico.
-    const lexicon = lexiconInfo.lexicon;
-    const unmatched = [];
-    for (const code of tokenStrongs) {
-      if (!strongCandidates(code).some((c) => lexicon[c])) unmatched.push(code);
-    }
+    const unmatched = [...tokenStrongs].filter(
+      (code) => !strongCandidates(code).some((c) => lexiconInfo.lexicon[c])
+    );
     console.log(
       `Strong principales usados en tokens: ${tokenStrongs.size}; sin definición en el léxico: ${unmatched.length}${unmatched.length ? " → " + unmatched.slice(0, 25).join(", ") : ""}`
     );
   }
 
-  const lexSize = lexiconInfo ? statSync(join(OUT_STRONGS, "lexicon.json")).size : 0;
-  console.log(`\nCobertura: ${index.coverage.books} libros, ${index.coverage.chapters} capítulos, ${index.coverage.verses} versículos, ${index.coverage.words} palabras`);
+  console.log(`\nCobertura: ${coverage.books} libros, ${coverage.chapters} capítulos, ${coverage.verses} versículos, ${coverage.words} palabras`);
   console.log(`Capítulos ausentes: ${missingChapters.length}${missingChapters.length ? " → " + missingChapters.slice(0, 10).join("; ") : ""}`);
   console.log(`Salida: ${OUT_INTERLINEAR} (${basename(OUT_INTERLINEAR)}) y ${OUT_STRONGS} (lexicon.json ${(lexSize / 1048576).toFixed(2)} MB)`);
 }

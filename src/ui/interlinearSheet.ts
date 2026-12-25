@@ -93,18 +93,21 @@ function showInterlinearTokens(host: SheetHost, ctx: VerseContext, verse: Interl
   const title = `Interlineal — ${ctx.ref}`;
   const handler = (e: Event) => {
     const el = (e.target as Element).closest("[data-strong]");
-    if (!el) return;
-    const code = el.getAttribute("data-strong");
-    if (!code) return;
-    showLexiconDetail(host, code, () => showInterlinearTokens(host, ctx, verse));
+    const code = el?.getAttribute("data-strong");
+    if (code) showLexiconDetail(host, code, () => showInterlinearTokens(host, ctx, verse));
   };
   host.setSheet(title, tokensHtml(verse), handler);
+}
+
+function glossHtml(gloss: string, lang?: "es" | "en"): string {
+  const tag = lang === "en" ? ` <span class="gloss-lang">(en inglés)</span>` : "";
+  return `${escapeHtml(gloss)}${tag}`;
 }
 
 function tokenInnerHtml(word: WordToken, main: string): string {
   const { cls, attr } = langAttrs(word.original);
   const translit = word.translit ? escapeHtml(word.translit) : "—";
-  const gloss = word.gloss ? `<span class="token-gloss">${escapeHtml(word.gloss)}</span>` : "";
+  const gloss = word.gloss ? `<span class="token-gloss">${glossHtml(word.gloss, word.glossLang)}</span>` : "";
   return `
     <span class="token-original ${cls}" ${attr}>${escapeHtml(word.original)}</span>
     <span class="token-meta">
@@ -117,11 +120,11 @@ function tokenInnerHtml(word: WordToken, main: string): string {
 function tokensHtml(verse: InterlinearVerse): string {
   const items = verse.words
     .map((word) => {
-      const main = normalizeStrongs(word.strongs).main;
+      const main = normalizeStrongs(word.strongs);
       if (!main) {
         return `<div class="token-card token-static">${tokenInnerHtml(word, "")}</div>`;
       }
-      return `<button type="button" class="token-card" data-strong="${escapeHtml(main)}" data-raw-strong="${escapeHtml(word.strongs)}">${tokenInnerHtml(word, main)}</button>`;
+      return `<button type="button" class="token-card" data-strong="${escapeHtml(main)}">${tokenInnerHtml(word, main)}</button>`;
     })
     .join("");
 
@@ -135,21 +138,23 @@ function tokensHtml(verse: InterlinearVerse): string {
  * ========================================================= */
 
 function lexiconSourceLine(entry: LexiconEntry): string {
-  if (entry.source === "BDB") {
-    return "Léxico: STEPBible TBESH · BDB (dominio público) · CC BY 4.0";
+  if (entry.lang === "es") {
+    return entry.strongs.startsWith("H")
+      ? "Léxico: Door43 es-419 UHL (UBS) · CC BY-SA 4.0"
+      : "Léxico: Door43 es-419 UGL (UBS) · CC BY-SA 4.0";
   }
-  if (entry.abbottSmith) {
-    return "Léxico: STEPBible TBESG · Abbott-Smith · CC BY 4.0";
-  }
-  if (entry.strongs.startsWith("H")) {
-    return "Léxico: STEPBible TBESH (resumen de BDB) · CC BY 4.0";
-  }
-  return "Léxico: STEPBible · CC BY 4.0";
+  const base =
+    entry.source === "BDB"
+      ? "Léxico: STEPBible TBESH · BDB (dominio público) · CC BY 4.0"
+      : entry.strongs.startsWith("H")
+        ? "Léxico: STEPBible TBESH (resumen de BDB) · CC BY 4.0"
+        : "Léxico: STEPBible TBESG · Abbott-Smith · CC BY 4.0";
+  return `${base} · en inglés`;
 }
 
 function lexiconEntryHtml(entry: LexiconEntry): string {
   const { cls, attr } = langAttrs(entry.lemma || entry.strongs);
-  const gloss = entry.gloss ? `<div class="lex-gloss">${escapeHtml(entry.gloss)}</div>` : "";
+  const gloss = entry.gloss ? `<div class="lex-gloss">${glossHtml(entry.gloss, entry.lang)}</div>` : "";
   const meta = [
     entry.translit ? `<span class="lex-translit">${escapeHtml(entry.translit)}</span>` : "",
     entry.morph ? `<span class="lex-morph">${escapeHtml(entry.morph)}</span>` : "",
@@ -175,17 +180,10 @@ function lexiconEntryHtml(entry: LexiconEntry): string {
 }
 
 function showLexiconDetail(host: SheetHost, strong: string, onBack: () => void) {
-  const code = normalizeStrongs(strong).main || strong;
+  const code = normalizeStrongs(strong) || strong;
   const title = `Léxico — ${code}`;
   const handler = (e: Event) => {
-    const target = e.target as Element;
-    if (target.closest("[data-action='back']")) {
-      onBack();
-      return;
-    }
-    if (target.closest("[data-action='retry']")) {
-      showLexiconDetail(host, strong, onBack);
-    }
+    if ((e.target as Element).closest("[data-action='back']")) onBack();
   };
 
   const shell = (inner: string) => `<div class="lexicon-detail">${backButtonHtml("Volver")}${inner}</div>`;
@@ -220,8 +218,10 @@ function showLexiconDetail(host: SheetHost, strong: string, onBack: () => void) 
  * Diccionario Strong
  * ========================================================= */
 
-interface DictRenderOptions {
-  status?: "idle" | "loading" | "found" | "notfound" | "error";
+type DictStatus = "idle" | "loading" | "found" | "notfound" | "invalid" | "error";
+
+interface DictState {
+  status: DictStatus;
   entry?: LexiconEntry | null;
   message?: string;
 }
@@ -232,8 +232,7 @@ export async function openDictionarySheet(host: SheetHost, ctx: VerseContext): P
   let verseFailed = false;
   let lastQuery = "";
 
-  const render = (opts: DictRenderOptions = {}): number => {
-    const state = { status: opts.status ?? "idle", entry: opts.entry ?? null, message: opts.message ?? "" };
+  const render = (state: DictState = { status: "idle" }): number => {
     const token = host.setSheet(title, dictionaryHtml(verse, verseFailed, lastQuery, state), (e) => {
       const target = e.target as Element;
 
@@ -251,21 +250,17 @@ export async function openDictionarySheet(host: SheetHost, ctx: VerseContext): P
         return;
       }
       const strongEl = target.closest("[data-strong]");
-      if (strongEl) {
-        const code = strongEl.getAttribute("data-strong");
-        if (code) showLexiconDetail(host, code, () => render(opts));
-      }
+      const code = strongEl?.getAttribute("data-strong");
+      if (code) showLexiconDetail(host, code, () => render(state));
     });
 
     const input = host.body()?.querySelector<HTMLInputElement>("#lex-search-input");
-    if (input) {
-      input.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          void doSearch(input.value);
-        }
-      });
-    }
+    input?.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        void doSearch(input.value);
+      }
+    });
     return token;
   };
 
@@ -274,7 +269,7 @@ export async function openDictionarySheet(host: SheetHost, ctx: VerseContext): P
     const query = normalizeStrongQuery(raw);
     if (!query) {
       render({
-        status: "error",
+        status: "invalid",
         message: "Código no válido. Usa H#### o G#### (por ejemplo H7225 o G26).",
       });
       return;
@@ -304,19 +299,19 @@ export async function openDictionarySheet(host: SheetHost, ctx: VerseContext): P
     if (host.token() !== token) return;
     verseFailed = true;
   }
-  render({});
+  render({ status: "idle" });
 }
 
 function strongChipsHtml(verse: InterlinearVerse): string {
   const seen = new Set<string>();
   const chips = verse.words
     .map((word) => {
-      const main = normalizeStrongs(word.strongs).main;
+      const main = normalizeStrongs(word.strongs);
       if (!main || seen.has(main)) return "";
       seen.add(main);
       return `<button type="button" class="dict-strong-chip" data-strong="${escapeHtml(main)}">
         <span class="strong-pill">${escapeHtml(main)}</span>
-        <span class="dict-chip-gloss">${escapeHtml(word.gloss || word.translit || word.original)}</span>
+        <span class="dict-chip-gloss">${word.gloss ? glossHtml(word.gloss, word.glossLang) : escapeHtml(word.translit || word.original)}</span>
       </button>`;
     })
     .filter(Boolean)
@@ -328,7 +323,7 @@ function dictionaryHtml(
   verse: InterlinearVerse | null,
   verseFailed: boolean,
   query: string,
-  state: { status: string; entry: LexiconEntry | null; message: string }
+  state: DictState
 ): string {
   let verseBlock: string;
   if (verseFailed) {
@@ -346,12 +341,13 @@ function dictionaryHtml(
   } else if (state.status === "found" && state.entry) {
     resultBlock = `<div class="lex-result">${lexiconEntryHtml(state.entry)}</div>`;
   } else if (state.status === "notfound") {
-    resultBlock = `<div class="sheet-state"><p class="sheet-placeholder">${escapeHtml(state.message)}</p></div>`;
+    resultBlock = `<div class="sheet-state"><p class="sheet-placeholder">${escapeHtml(state.message ?? "")}</p></div>`;
+  } else if (state.status === "invalid") {
+    resultBlock = errorHtml(state.message ?? "");
   } else if (state.status === "error") {
-    const isLexiconFailure = state.message.startsWith("No se pudo cargar el léxico");
     resultBlock = errorHtml(
-      state.message,
-      isLexiconFailure ? `<button type="button" class="action-pill action-primary" data-action="retry-search">Reintentar</button>` : ""
+      state.message ?? "",
+      `<button type="button" class="action-pill action-primary" data-action="retry-search">Reintentar</button>`
     );
   }
 

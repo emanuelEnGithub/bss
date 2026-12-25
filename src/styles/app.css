@@ -1000,6 +1000,13 @@ textarea.note-input:focus {
   color: rgba(244, 248, 253, 0.92);
 }
 
+.gloss-lang {
+  font-size: 0.72rem;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--text-soft);
+}
+
 /* Detalle de léxico */
 .lexicon-detail {
   display: flex;
