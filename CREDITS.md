@@ -14,9 +14,10 @@ Los archivos de `public/data/interlinear/` se derivan de:
   - Repositorio fuente: <https://github.com/STEPBible/STEPBible-Data>.
 - **Licencia: Creative Commons Attribution 4.0 International (CC BY 4.0)** — <https://creativecommons.org/licenses/by/4.0/>.
 
-Cambios hechos para esta app (`utils/build-interlinear-data.mjs`):
-- Agrupación de los versículos por libro y capítulo de la RV1909 (`{bookFile}/{chapter}.json`).
-- Conservación solo de los campos `original`, `translit`, `strongs` y `gloss` de cada palabra.
+Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-interlinear-compact.mjs`):
+- Agrupación de los versículos en un archivo compacto por capítulo de la RV1909 (`{bookFile}_{chapter}.json`).
+- Formato por palabra: `[original, translit, strongs, morph, gloss]` (morph queda vacío si la fuente no lo trae).
+- Conservación solo de esos campos; el runtime sigue aceptando el formato anterior `{bookFile}/{chapter}.json` como respaldo.
 
 ## Léxico Strong en español (predeterminado)
 `public/data/strongs/es/lexicon_es.json` y `public/data/strongs/es/glosses_es.json` se generan con
@@ -38,16 +39,17 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs`):
 - **Licencia: Creative Commons Atribución-CompartirIgual 4.0 Internacional (CC BY-SA 4.0)** —
   <https://creativecommons.org/licenses/by-sa/4.0/>.
 
-Cambios hechos para esta app (`utils/build-strong-lexicon-es.mjs`):
-- Fusión de las fichas individuales de Door43 en un solo mapa `strong → { lemma, translit, gloss, definition, morph, source? }`.
+Cambios hechos para esta app (`utils/build-strong-lexicon-es.mjs` y `utils/build-strong-shards.mjs`):
+- Fusión de las fichas individuales de Door43 en un mapa `strong → { lemma, translit, gloss, definition, morph, source? }`.
+- División del mapa en shards deterministas `public/data/strongs/es/shards/{H0..H9,G0..G9}.json` + `manifest.json` (letra + primer dígito de la base a 4 dígitos). El runtime carga solo el shard del código consultado.
 - Definición por entrada a partir de sus sentidos (`definition: glosas`); se omiten referencias y códigos de dominio.
 - Glosa corta: la de `bcv-commons` (prefiriendo `ubs-dict`/`lexicon` sobre LLM) o, si falta, la del léxico Door43.
 - Transliteración y categoría gramatical de respaldo tomadas del léxico inglés (STEPBible) cuando faltan.
 - `glosses_es.json`: mapa `strong → glosa corta` para las glosas de los tokens del interlineal.
 
 ## Léxico Strong en inglés (respaldo)
-`public/data/strongs/lexicon.json` se usa cuando un código Strong no tiene entrada en español
-(la UI lo marca con «(en inglés)»). Se deriva de la carpeta `lexicon/` del mismo repositorio
+`public/data/strongs/en/shards/{H0..H9,G0..G9}.json` + `manifest.json` se usan cuando un código Strong
+no tiene entrada en español (la UI lo marca con «(en inglés)»). Se derivan de la carpeta `lexicon/` del mismo repositorio
 **GabeBrPierce/bible-interlinear**, a su vez derivada de los léxicos de **STEPBible**:
 
 - **TBESH** — Translators Brief lexicon of Extended Strongs for Hebrew (hebreo), resumen de
@@ -57,6 +59,7 @@ Cambios hechos para esta app (`utils/build-strong-lexicon-es.mjs`):
 - Fuente: **STEPBible** — <https://stepbible.org/>.
 - **Licencia: CC BY 4.0** — <https://creativecommons.org/licenses/by/4.0/>.
 
-Cambios hechos para esta app (`utils/build-interlinear-data.mjs`):
-- Fusión de las 24.091 fichas individuales en un solo mapa `strong → { lemma, translit, gloss, definition, morph, source? }`.
+Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-strong-shards.mjs`):
+- Fusión de las 24.091 fichas individuales en un mapa `strong → { lemma, translit, gloss, definition, morph, source? }`.
+- División del mapa en shards deterministas `public/data/strongs/en/shards/` + `manifest.json`; el runtime carga solo el shard necesario.
 - Sin cambios en el texto de las definiciones.

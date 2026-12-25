@@ -169,13 +169,26 @@ function buildSpanishLexicon(contentDir, glossMap, enLexicon, langCode, out) {
   return entries;
 }
 
+/** Léxico inglés de respaldo: completo (lexicon.json) o reunido desde sus shards. */
+function loadEnglishLexicon(file) {
+  if (existsSync(file)) return JSON.parse(readFileSync(file, "utf8"));
+  const shardsDir = join(ROOT, "public", "data", "strongs", "en", "shards");
+  const out = {};
+  if (existsSync(shardsDir)) {
+    for (const f of readdirSync(shardsDir)) {
+      if (f.endsWith(".json")) Object.assign(out, JSON.parse(readFileSync(join(shardsDir, f), "utf8")));
+    }
+  }
+  return out;
+}
+
 function main() {
   const args = parseArgs(process.argv.slice(2));
   mkdirSync(join(tmpdir(), "eslex"), { recursive: true });
   const uhlDir = resolveRepo(args.uhl, "es-419_uhl");
   const uglDir = resolveRepo(args.ugl, "es-419_ugl");
   const glossesFile = resolveGlosses(args.glosses);
-  const enLexicon = existsSync(args.en) ? JSON.parse(readFileSync(args.en, "utf8")) : {};
+  const enLexicon = loadEnglishLexicon(args.en);
 
   const glossMap = readGlosses(glossesFile);
   const out = {};

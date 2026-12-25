@@ -4,9 +4,9 @@
  * (derivada de STEPBible TAHOT/TAGNT y del léxico STEPBible TBESH/TBESG, CC BY 4.0).
  *
  * Salida:
- *   public/data/interlinear/{bookFile}/{chapter}.json  → array de versículos
- *       [{ verse, words: [{ original, translit, strongs, gloss }] }]
- *   public/data/strongs/lexicon.json                   → mapa strong -> entrada de léxico
+ *   public/data/interlinear/{bookFile}_{chapter}.json  → capítulo compacto
+ *       [[verse, [[original, translit, strongs, morph, gloss], ...]], ...]
+ *   public/data/strongs/lexicon.json                   → léxico inglés completo (luego utils/build-strong-shards.mjs lo divide en shards)
  *
  * Uso:
  *   node utils/build-interlinear-data.mjs [--src <carpeta del repo>] [--no-lexicon]
@@ -100,9 +100,6 @@ function buildInterlinear(srcRoot, rvBooks) {
       continue;
     }
 
-    const outBookDir = join(OUT_INTERLINEAR, book.file);
-    mkdirSync(outBookDir, { recursive: true });
-
     let bookChapters = 0;
     let bookVerses = 0;
     let bookWords = 0;
@@ -142,7 +139,12 @@ function buildInterlinear(srcRoot, rvBooks) {
         missingChapters.push(`${book.file}/${usfm} ${chapter} (vacío)`);
         continue;
       }
-      writeFileSync(join(outBookDir, `${chapter}.json`), JSON.stringify(verses));
+      // Formato compacto plano por capítulo: [[verse, [[original, translit, strongs, morph, gloss], ...]], ...]
+      const compact = verses.map((v) => [
+        v.verse,
+        v.words.map((w) => [w.original, w.translit, w.strongs, "", w.gloss]),
+      ]);
+      writeFileSync(join(OUT_INTERLINEAR, `${book.file}_${chapter}.json`), JSON.stringify(compact));
       bookChapters += 1;
     }
 
