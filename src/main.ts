@@ -120,26 +120,46 @@ function buildVersesHtml(segments: Segment[]): string {
     .sort((a, b) => a.number - b.number)
     .map(
       (s) => `
-      <div class="verse ${s.id === selectedSegmentId ? "selected" : ""}" data-segment-id="${s.id}">
+      <div class="verse" data-segment-id="${s.id}">
         <div class="verse-line">
           <span class="verse-number">${s.number}.</span>
           <p class="verse-text">${escapeHtml(s.text)}</p>
         </div>
-        ${
-          s.id === selectedSegmentId
-            ? `
-        <div class="verse-actions">
-          <button type="button" class="action-pill" data-action="tool" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
-          <button type="button" class="action-pill" data-action="tool" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
-          <button type="button" class="action-pill action-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}" aria-label="Más herramientas">+</button>
-        </div>
-        `
-            : ""
-        }
       </div>
     `
     )
     .join("");
+}
+
+/* Barra de herramientas única que se mueve al versículo activo (sin re-renderizar el capítulo) */
+let verseActionsEl: HTMLElement | null = null;
+function ensureVerseActions(): HTMLElement {
+  if (!verseActionsEl) {
+    verseActionsEl = document.createElement("div");
+    verseActionsEl.className = "verse-actions";
+    verseActionsEl.innerHTML = `
+      <button type="button" class="action-pill" data-action="tool" data-tool="comentarios">Comentarios</button>
+      <button type="button" class="action-pill" data-action="tool" data-tool="interlineal">Interlineal</button>
+      <button type="button" class="action-pill action-plus" data-action="tool" data-tool="menu" aria-label="Más herramientas">+</button>`;
+  }
+  return verseActionsEl;
+}
+
+/** Aplica la selección visual del versículo con cambios mínimos en el DOM. */
+function applySegmentSelection(id: string | null, scrollIntoView = false) {
+  const container = document.getElementById("view-lectura");
+  const versesDiv = container?.querySelector("#verses-container");
+  if (!versesDiv) return;
+  versesDiv.querySelectorAll(".verse.selected").forEach((el) => el.classList.remove("selected"));
+  const actions = versesDiv.querySelector(".verse-actions");
+  if (actions && actions.parentElement) actions.parentElement.removeChild(actions);
+  if (!id) return;
+  const verseEl = versesDiv.querySelector<HTMLElement>(`[data-segment-id="${id}"]`);
+  if (!verseEl) return;
+  verseEl.classList.add("selected");
+  const toolbar = ensureVerseActions();
+  verseEl.appendChild(toolbar);
+  if (scrollIntoView) verseEl.scrollIntoView({ block: "nearest" });
 }
 
 function dockHtml(prev: ChapterRef | null, next: ChapterRef | null): string {
@@ -199,7 +219,7 @@ function onReadingClick(e: Event) {
   if (toolBtn) {
     e.stopPropagation();
     const toolId = toolBtn.getAttribute("data-tool");
-    const segmentId = toolBtn.getAttribute("data-segment-id");
+    const segmentId = toolBtn.getAttribute("data-segment-id") || selectedSegmentId;
     if (toolId && segmentId) {
       openSheet(toolId, segmentId);
     }
@@ -274,6 +294,7 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
     const scrollEl = container.querySelector<HTMLElement>("#reading-scroll");
     if (scrollEl) scrollEl.scrollTop = 0;
     if (targetSegmentId && scrollEl) {
+      applySegmentSelection(targetSegmentId, false);
       requestAnimationFrame(() => {
         const verseEl = scrollEl.querySelector(`[data-segment-id="${targetSegmentId}"]`);
         verseEl?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -339,25 +360,9 @@ function renderError(message: string) {
 }
 
 function toggleSegment(id: string) {
-  if (selectedSegmentId === id) {
-    selectedSegmentId = null;
-  } else {
-    selectedSegmentId = id;
-  }
-  const container = document.getElementById("view-lectura");
-  if (!container || !selectedBookFile || selectedChapter === null) return;
-  const versesDiv = container.querySelector("#verses-container");
-  if (!versesDiv) return;
-  const key = `${selectedBookFile}_${selectedChapter}`;
-  const segments = chapterCache.get(key);
-  if (!segments) return;
-  versesDiv.innerHTML = buildVersesHtml(segments);
-  attachDelegateListeners(container);
-  // Mantener el versículo tocado a la vista cuando la barra de herramientas crece.
-  if (selectedSegmentId) {
-    const verseEl = versesDiv.querySelector(`[data-segment-id="${selectedSegmentId}"]`);
-    verseEl?.scrollIntoView({ block: "nearest" });
-  }
+  const nextId = selectedSegmentId === id ? null : id;
+  selectedSegmentId = nextId;
+  applySegmentSelection(nextId, nextId !== null);
 }
 
 /* ---------- Hojas inferiores ---------- */
@@ -780,6 +785,7 @@ function switchTab(target: string) {
   if (target !== "lectura") {
     closeSheet();
     selectedSegmentId = null;
+    applySegmentSelection(null);
   }
 
   if (target === "lectura" && !lecturaCargada) {
