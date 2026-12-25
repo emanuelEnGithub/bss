@@ -2,58 +2,74 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Study Suite</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2636" />
+    <title>BBS · Study Suite</title>
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
-    <div class="shell">
-      <header>
-        <h1>Study Suite</h1>
-        <p class="subtitle">Suite de estudio — prototipo</p>
+    <div class="app">
+      <header class="topbar">
+        <div class="brand" aria-label="BBS">BBS</div>
+        <div class="topbar-actions">
+          <button type="button" class="glass-pill book-pill" id="book-pill" aria-label="Elegir libro">
+            <span class="pill-label" id="book-pill-label">Génesis</span>
+            <svg class="pill-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button type="button" class="glass-pill chapter-pill" id="chapter-pill" aria-label="Elegir capítulo">
+            <span class="pill-label" id="chapter-pill-label">1</span>
+            <svg class="pill-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button type="button" class="glass-pill menu-pill" id="menu-pill" aria-label="Menú">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="19" cy="12" r="1.9" /></svg>
+          </button>
+        </div>
       </header>
-      <nav>
-        <button class="tab active" data-tab="inicio">Inicio</button>
-        <button class="tab" data-tab="lectura">Lectura</button>
-        <button class="tab" data-tab="buscador">Buscador</button>
-        <button class="tab" data-tab="notas">Notas</button>
-      </nav>
-      <div class="views">
-        <section id="view-inicio" class="view active">
-          <div class="card">
+
+      <main class="stage">
+        <section id="view-lectura" class="view active">
+          <div class="glass-panel reading-panel">
+            <div class="reading-scroll" id="reading-scroll">
+              <div class="reading-head">
+                <h2 class="reading-title">Cargando…</h2>
+                <p class="reading-subtitle">Reina Valera 1909</p>
+              </div>
+              <div class="verses" id="verses-container"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-inicio" class="view">
+          <div class="glass-panel view-panel">
             <h2>Bienvenido</h2>
-            <p>Selecciona una vista desde las pestañas superiores. Esta es la versión base de la suite.</p>
+            <p>Selecciona una vista desde el menú (⋯). Esta es la versión base de la suite.</p>
             <div class="hello-row">
               <button class="hello-btn" id="hello-btn">Saludar al core</button>
               <p id="hello-out" class="hello-out"></p>
             </div>
           </div>
         </section>
-        <section id="view-lectura" class="view">
-          <div class="card">
-            <h2>Lectura</h2>
-            <p>Área de lectura del corpus. Placeholder sin lógica todavía.</p>
-          </div>
-        </section>
+
         <section id="view-buscador" class="view">
-          <div class="card">
+          <div class="glass-panel view-panel">
             <h2>Buscador</h2>
-            <p class="subtitle" style="text-align:left;margin-bottom:12px">Busca palabras o frases en la Reina-Valera 1909.</p>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input id="search-input" type="search" placeholder="Buscar palabra o frase..." style="flex:1;padding:10px 12px;border:1px solid var(--glass-border);border-radius:var(--radius);background:var(--glass);font-size:1rem;" />
-              <button id="search-btn" class="action-pill">Buscar</button>
+            <p class="view-lead">Busca palabras o frases en la Reina-Valera 1909.</p>
+            <div class="search-bar">
+              <input id="search-input" type="search" placeholder="Buscar palabra o frase..." />
+              <button id="search-btn" class="action-pill action-primary">Buscar</button>
             </div>
-            <div id="search-status" style="margin-top:12px;color:var(--text-muted);font-size:0.9rem;"></div>
-            <div id="search-results" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+            <div id="search-status" class="search-status"></div>
+            <div id="search-results" class="search-results"></div>
           </div>
         </section>
+
         <section id="view-notas" class="view">
-          <div class="card">
+          <div class="glass-panel view-panel">
             <h2>Notas</h2>
             <p>Anotaciones y marcadores del usuario. Placeholder sin lógica todavía.</p>
           </div>
         </section>
-      </div>
+      </main>
     </div>
 
     <div class="bottom-sheet" id="bottom-sheet">
@@ -62,7 +78,9 @@
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <h3 id="sheet-title">Título</h3>
-          <button class="sheet-close" data-action="close">✕</button>
+          <button type="button" class="sheet-close" data-action="close" aria-label="Cerrar">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
         </div>
         <div class="sheet-body" id="sheet-body"></div>
       </div>

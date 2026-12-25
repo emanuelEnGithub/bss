@@ -3,14 +3,25 @@ import {
   loadRV1909Index,
   loadRV1909Chapter,
 } from "./core/rv1909Loader.ts";
-import { toolById, renderMenu, getNote, saveNote } from "./core/tools.ts";
+import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery } from "./core/search/lexical.ts";
+import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
+import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 
 const CORPUS_TITLE = "Reina Valera 1909";
 const LOAD_TIMEOUT_MS = 10000;
 
-let books: { file: string; bookName: string; chapters: number[] }[] = [];
-let chapterCache = new Map<string, { id: string; ref: string; text: string; number: number }[]>();
+type BookEntry = { file: string; bookName: string; chapters: number[] };
+type Segment = { id: string; ref: string; text: string; number: number };
+type ChapterRef = { file: string; chapter: number };
+
+const ICON_PREV = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>`;
+const ICON_NEXT = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>`;
+const ICON_GRID = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2" /><rect x="13.5" y="3.5" width="7" height="7" rx="2" /><rect x="3.5" y="13.5" width="7" height="7" rx="2" /><rect x="13.5" y="13.5" width="7" height="7" rx="2" /></svg>`;
+const ICON_BACK = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l-7 7 7 7" /></svg>`;
+
+let books: BookEntry[] = [];
+let chapterCache = new Map<string, Segment[]>();
 let selectedBookFile: string | null = null;
 let selectedChapter: number | null = null;
 let selectedSegmentId: string | null = null;
@@ -22,6 +33,8 @@ let searchVisibleCount: number = 50;
 let searchAbortController: AbortController | null = null;
 let lecturaCargada = false;
 let booksPromise: Promise<typeof books> | null = null;
+// Cambia cada vez que se pinta o se cierra la hoja inferior (invalida cargas asíncronas viejas).
+let sheetToken = 0;
 
 async function ensureBooks(): Promise<typeof books> {
   if (books.length > 0) return books;
@@ -45,11 +58,11 @@ function escapeHtml(str: string): string {
   return div.innerHTML;
 }
 
-function bookEntry(file: string): { file: string; bookName: string; chapters: number[] } | undefined {
+function bookEntry(file: string): BookEntry | undefined {
   return books.find((b) => b.file === file);
 }
 
-function prevChapterRef(file: string, chapter: number): { file: string; chapter: number } | null {
+function prevChapterRef(file: string, chapter: number): ChapterRef | null {
   const idx = books.findIndex((b) => b.file === file);
   if (idx < 0) return null;
   const book = books[idx];
@@ -63,7 +76,7 @@ function prevChapterRef(file: string, chapter: number): { file: string; chapter:
   return null;
 }
 
-function nextChapterRef(file: string, chapter: number): { file: string; chapter: number } | null {
+function nextChapterRef(file: string, chapter: number): ChapterRef | null {
   const idx = books.findIndex((b) => b.file === file);
   if (idx < 0) return null;
   const book = books[idx];
@@ -77,7 +90,7 @@ function nextChapterRef(file: string, chapter: number): { file: string; chapter:
   return null;
 }
 
-async function loadChapter(bookFile: string, chapter: number) {
+async function loadChapter(bookFile: string, chapter: number): Promise<Segment[]> {
   const key = `${bookFile}_${chapter}`;
   const cached = chapterCache.get(key);
   if (cached) return cached;
@@ -86,7 +99,22 @@ async function loadChapter(bookFile: string, chapter: number) {
   return segments;
 }
 
-function buildVersesHtml(segments: { id: string; ref: string; text: string; number: number }[]): string {
+/* ---------- Cabecera: píldoras de libro y capítulo ---------- */
+
+function updateTopbar(bookName?: string, chapter?: number) {
+  if (bookName !== undefined) {
+    const bookEl = document.getElementById("book-pill-label");
+    if (bookEl) bookEl.textContent = bookName;
+  }
+  if (chapter !== undefined) {
+    const chapterEl = document.getElementById("chapter-pill-label");
+    if (chapterEl) chapterEl.textContent = String(chapter);
+  }
+}
+
+/* ---------- Lienzo de lectura ---------- */
+
+function buildVersesHtml(segments: Segment[]): string {
   return segments
     .slice()
     .sort((a, b) => a.number - b.number)
@@ -101,9 +129,9 @@ function buildVersesHtml(segments: { id: string; ref: string; text: string; numb
           s.id === selectedSegmentId
             ? `
         <div class="verse-actions">
-          <button class="action-pill" data-action="tool" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
-          <button class="action-pill" data-action="tool" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
-          <button class="action-pill action-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}">+</button>
+          <button type="button" class="action-pill" data-action="tool" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
+          <button type="button" class="action-pill" data-action="tool" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
+          <button type="button" class="action-pill action-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}" aria-label="Más herramientas">+</button>
         </div>
         `
             : ""
@@ -114,32 +142,46 @@ function buildVersesHtml(segments: { id: string; ref: string; text: string; numb
     .join("");
 }
 
-function renderLectura(bookName: string, chapterNumber: number, segments: { id: string; ref: string; text: string; number: number }[]) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
+function dockHtml(prev: ChapterRef | null, next: ChapterRef | null): string {
+  const prevAttrs = prev
+    ? `data-file="${prev.file}" data-chapter="${prev.chapter}"`
+    : "disabled";
+  const nextAttrs = next
+    ? `data-file="${next.file}" data-chapter="${next.chapter}"`
+    : "disabled";
+  return `
+    <div class="dock" role="navigation" aria-label="Navegación de capítulo">
+      <button type="button" class="dock-btn side-btn nav-btn nav-prev" aria-label="Capítulo anterior" ${prevAttrs}>${ICON_PREV}</button>
+      <button type="button" class="dock-btn dock-center" aria-label="Abrir índice de libros y capítulos" data-action="choose">${ICON_GRID}</button>
+      <button type="button" class="dock-btn side-btn nav-btn nav-next" aria-label="Capítulo siguiente" ${nextAttrs}>${ICON_NEXT}</button>
+    </div>`;
+}
 
-  const prev = prevChapterRef(selectedBookFile!, chapterNumber);
-  const next = nextChapterRef(selectedBookFile!, chapterNumber);
-
-  container.innerHTML = `
-    <div class="card reading-card">
-      <div class="reading-header">
-        <div class="reading-title">
-          <span class="reading-book">${escapeHtml(bookName)}</span>
-          <span class="reading-chapter"> ${chapterNumber}</span>
+function readingPanelHtml(
+  bookName: string,
+  chapter: number | null,
+  bodyHtml: string,
+  prev: ChapterRef | null,
+  next: ChapterRef | null
+): string {
+  const title =
+    chapter !== null
+      ? `${escapeHtml(bookName)}<span class="reading-chapter">${chapter}</span>`
+      : escapeHtml(bookName);
+  return `
+    <div class="glass-panel reading-panel">
+      <div class="reading-scroll" id="reading-scroll">
+        <div class="reading-head">
+          <h2 class="reading-title">${title}</h2>
+          <p class="reading-subtitle">${escapeHtml(CORPUS_TITLE)}</p>
         </div>
-        <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
+        <div class="verses" id="verses-container">${bodyHtml}</div>
       </div>
-      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-      <div class="verses" id="verses-container">${buildVersesHtml(segments)}</div>
-      <div class="chapter-nav">
-        <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev ? prev.file : ""}" data-chapter="${prev ? prev.chapter : ""}">◀ Anterior</button>
-        <button class="nav-btn nav-index" data-action="choose">Índice</button>
-        <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next ? next.file : ""}" data-chapter="${next ? next.chapter : ""}">Siguiente ▶</button>
-      </div>
-    </div>
-  `;
+      ${dockHtml(prev, next)}
+    </div>`;
+}
 
+function attachReadingListeners(container: HTMLElement) {
   attachDelegateListeners(container);
   attachNavListeners(container);
   attachChooseListener(container);
@@ -174,14 +216,13 @@ function onReadingClick(e: Event) {
 async function cargaLectura() {
   const container = document.getElementById("view-lectura");
   if (!container) return;
-  container.innerHTML = `
-    <div class="card reading-card">
-      <div class="reading-header">
-        <div class="reading-title"><span class="reading-book">Cargando índice...</span></div>
-      </div>
-      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-    </div>
-  `;
+  container.innerHTML = readingPanelHtml(
+    "Cargando…",
+    null,
+    `<div class="reading-state">Cargando índice…</div>`,
+    null,
+    null
+  );
 
   try {
     await ensureBooks();
@@ -190,10 +231,11 @@ async function cargaLectura() {
     selectedBookFile = genesis.file;
     selectedChapter = genesis.chapters[0];
     selectedSegmentId = null;
+    updateTopbar(genesis.bookName, genesis.chapters[0]);
     await goToChapter(genesis.file, genesis.chapters[0]);
   } catch (err) {
     console.error(err);
-    renderError(`No se pudo cargar el índice: ${escapeHtml(String(err.message || err))}`);
+    renderError(`No se pudo cargar el índice: ${escapeHtml(String((err as Error).message || err))}`);
   }
 }
 
@@ -203,75 +245,51 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
   selectedBookFile = file;
   selectedChapter = chapter;
   selectedSegmentId = targetSegmentId;
+  updateTopbar(entry.bookName, chapter);
 
   const container = document.getElementById("view-lectura");
   if (!container) return;
-  container.innerHTML = `
-    <div class="card reading-card">
-      <div class="reading-header">
-        <div class="reading-title">
-          <span class="reading-book">${escapeHtml(entry.bookName)}</span>
-          <span class="reading-chapter"> ${chapter}</span>
-        </div>
-        <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
-      </div>
-      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-      <div class="verses" id="verses-container">
-        <div style="padding:16px;color:var(--text-muted)">Cargando capítulo...</div>
-      </div>
-      <div class="chapter-nav">
-        <button class="nav-btn nav-prev" disabled>◀ Anterior</button>
-        <button class="nav-btn nav-index" data-action="choose">Índice</button>
-        <button class="nav-btn nav-next" disabled>Siguiente ▶</button>
-      </div>
-    </div>
-  `;
+  container.innerHTML = readingPanelHtml(
+    entry.bookName,
+    chapter,
+    `<div class="reading-state">Cargando capítulo…</div>`,
+    null,
+    null
+  );
 
   try {
     const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
-    const book = entry;
     const prev = prevChapterRef(file, chapter);
     const next = nextChapterRef(file, chapter);
-    container.innerHTML = `
-      <div class="card reading-card">
-        <div class="reading-header">
-          <div class="reading-title">
-            <span class="reading-book">${escapeHtml(book.bookName)}</span>
-            <span class="reading-chapter"> ${chapter}</span>
-          </div>
-          <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
-        </div>
-        <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-        <div class="verses" id="verses-container">${buildVersesHtml(segments)}</div>
-        <div class="chapter-nav">
-          <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev ? prev.file : ""}" data-chapter="${prev ? prev.chapter : ""}">◀ Anterior</button>
-          <button class="nav-btn nav-index" data-action="choose">Índice</button>
-          <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next ? next.file : ""}" data-chapter="${next ? next.chapter : ""}">Siguiente ▶</button>
-        </div>
-      </div>
-    `;
-    attachDelegateListeners(container);
-    attachNavListeners(container);
-    attachChooseListener(container);
-    container.scrollTop = 0;
-    if (targetSegmentId) {
+    // Si el usuario ya cambió de capítulo mientras cargaba, no pisar la vista.
+    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    container.innerHTML = readingPanelHtml(
+      entry.bookName,
+      chapter,
+      buildVersesHtml(segments),
+      prev,
+      next
+    );
+    attachReadingListeners(container);
+    const scrollEl = container.querySelector<HTMLElement>("#reading-scroll");
+    if (scrollEl) scrollEl.scrollTop = 0;
+    if (targetSegmentId && scrollEl) {
       requestAnimationFrame(() => {
-        const verseEl = container.querySelector(`[data-segment-id="${targetSegmentId}"]`);
+        const verseEl = scrollEl.querySelector(`[data-segment-id="${targetSegmentId}"]`);
         verseEl?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
   } catch (err) {
     console.error(err);
-    container.innerHTML = `
-      <div class="card reading-card">
-        <div class="reading-header">
-          <div class="reading-title"><span class="reading-book">${escapeHtml(entry.bookName)}</span></div>
-        </div>
-        <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-        <div style="padding:16px;color:var(--text-muted)">Error cargando capítulo: ${escapeHtml(String(err.message || err))}</div>
-        <button class="hello-btn" style="margin-top:12px" onclick="location.reload()">Reintentar</button>
-      </div>
-    `;
+    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    container.innerHTML = readingPanelHtml(
+      entry.bookName,
+      chapter,
+      `<div class="reading-state">Error cargando capítulo: ${escapeHtml(String((err as Error).message || err))}</div>
+       <button type="button" class="hello-btn" style="margin:14px 6px 0" onclick="location.reload()">Reintentar</button>`,
+      null,
+      null
+    );
   }
 }
 
@@ -283,29 +301,41 @@ function attachNavListeners(container: HTMLElement) {
 }
 
 async function onNavClick(e: Event) {
-  const btn = (e.target as HTMLElement).closest(".nav-btn");
-  if (!btn || btn.hasAttribute("disabled")) return;
+  const btn = (e.target as HTMLElement).closest(".nav-btn") as HTMLButtonElement | null;
+  if (!btn || btn.disabled || btn.hasAttribute("disabled")) return;
   const action = btn.getAttribute("data-action");
   if (action === "choose") {
     openChooser();
     return;
   }
-  const file = btn.getAttribute("data-file")!;
-  const chapter = parseInt(btn.getAttribute("data-chapter")!, 10);
+  const file = btn.getAttribute("data-file");
+  const chapter = parseInt(btn.getAttribute("data-chapter") || "", 10);
+  if (!file || Number.isNaN(chapter)) return;
   await goToChapter(file, chapter);
 }
 
 function attachChooseListener(container: HTMLElement) {
-  const btn = container.querySelector("#choose-book-btn");
-  if (!btn) return;
-  btn.removeEventListener("click", openChooser);
-  btn.addEventListener("click", openChooser);
+  container.querySelectorAll('[data-action="choose"]').forEach((btn) => {
+    btn.removeEventListener("click", onChooseClick);
+    btn.addEventListener("click", onChooseClick);
+  });
+}
+
+function onChooseClick(e: Event) {
+  e.preventDefault();
+  openChooser();
 }
 
 function renderError(message: string) {
   const container = document.getElementById("view-lectura");
   if (!container) return;
-  container.innerHTML = `<div class="card"><p>${message}</p></div>`;
+  container.innerHTML = readingPanelHtml(
+    "Lectura",
+    null,
+    `<div class="reading-state">${message}</div>`,
+    null,
+    null
+  );
 }
 
 function toggleSegment(id: string) {
@@ -323,47 +353,78 @@ function toggleSegment(id: string) {
   if (!segments) return;
   versesDiv.innerHTML = buildVersesHtml(segments);
   attachDelegateListeners(container);
+  // Mantener el versículo tocado a la vista cuando la barra de herramientas crece.
+  if (selectedSegmentId) {
+    const verseEl = versesDiv.querySelector(`[data-segment-id="${selectedSegmentId}"]`);
+    verseEl?.scrollIntoView({ block: "nearest" });
+  }
+}
+
+/* ---------- Hojas inferiores ---------- */
+
+type SheetHandler = (e: Event) => void;
+
+function showSheet(title: string, html: string, handler: SheetHandler): number {
+  sheetToken += 1;
+  const sheet = document.getElementById("bottom-sheet");
+  const titleEl = document.getElementById("sheet-title");
+  const bodyEl = document.getElementById("sheet-body");
+  if (!sheet || !titleEl || !bodyEl) return sheetToken;
+
+  titleEl.textContent = title;
+  bodyEl.innerHTML = html;
+  bodyEl.scrollTop = 0;
+  bodyEl.removeEventListener("click", onSheetClick);
+  bodyEl.removeEventListener("input", onSheetInput);
+  bodyEl.removeEventListener("click", onChooserClick);
+  bodyEl.removeEventListener("click", onMenuClick);
+  bodyEl.addEventListener("click", handler);
+  sheet.classList.add("open");
+  return sheetToken;
 }
 
 function openSheet(toolId: string, segmentId: string) {
   selectedSegmentId = segmentId;
 
-  let ref = "";
   const key = `${selectedBookFile}_${selectedChapter}`;
   const segments = chapterCache.get(key);
-  if (segments && selectedChapter !== null) {
-    const seg = segments.find((s) => s.id === segmentId);
-    ref = seg ? seg.ref : "";
+  const seg = segments?.find((s) => s.id === segmentId);
+  const ref = seg ? seg.ref : "";
+
+  // Interlineal y Diccionario Strong: datos reales bajo demanda (src/core/interlinear.ts).
+  if ((toolId === "interlineal" || toolId === "diccionario") && seg && selectedBookFile && selectedChapter !== null) {
+    const ctx: VerseContext = {
+      bookFile: selectedBookFile,
+      chapter: selectedChapter,
+      verse: seg.number,
+      ref: seg.ref,
+    };
+    const host: SheetHost = {
+      setSheet: showSheet,
+      token: () => sheetToken,
+      body: () => document.getElementById("sheet-body"),
+    };
+    if (toolId === "interlineal") void openInterlinearSheet(host, ctx);
+    else void openDictionarySheet(host, ctx);
+    return;
   }
 
-  const titleEl = document.getElementById("sheet-title");
   const bodyEl = document.getElementById("sheet-body");
-  const sheet = document.getElementById("bottom-sheet");
+  if (!bodyEl) return;
 
   if (toolId === "menu") {
-    titleEl.textContent = `Herramientas — ${ref}`;
-    bodyEl.innerHTML = renderMenu(segmentId);
+    showSheet(`Herramientas — ${ref}`, renderMenu(segmentId), onSheetClick);
   } else {
     const tool = toolById(toolId);
     if (!tool) return;
-    titleEl.textContent = `${tool.label} — ${ref}`;
-    bodyEl.innerHTML = tool.render(segmentId);
+    showSheet(`${tool.label} — ${ref}`, tool.render(segmentId), onSheetClick);
   }
-
-  sheet.classList.add("open");
-  initSheetInteractions();
+  bodyEl.addEventListener("input", onSheetInput);
 }
 
 function closeSheet() {
-  document.getElementById("bottom-sheet").classList.remove("open");
-}
-
-function initSheetInteractions() {
-  const body = document.getElementById("sheet-body");
-  body.removeEventListener("click", onSheetClick);
-  body.removeEventListener("input", onSheetInput);
-  body.addEventListener("click", onSheetClick);
-  body.addEventListener("input", onSheetInput);
+  sheetToken += 1;
+  document.getElementById("bottom-sheet")?.classList.remove("open");
 }
 
 function onSheetClick(e: Event) {
@@ -388,26 +449,67 @@ function onSheetInput(e: Event) {
   if (!ta) return;
   const segmentId = ta.getAttribute("data-segment-id");
   if (!segmentId) return;
-  saveNote(segmentId, ta.value);
+  saveNote(segmentId, (ta as HTMLTextAreaElement).value);
+}
+
+/* ---------- Menú principal (⋯) ---------- */
+
+function openMenuSheet() {
+  const items: [string, string][] = [
+    ["lectura", "Lectura"],
+    ["inicio", "Inicio"],
+    ["buscador", "Buscador"],
+    ["notas", "Notas"],
+  ];
+  const html = `<div class="sheet-tool-list">${items
+    .map(([tab, label]) => `<button type="button" class="sheet-tool-btn" data-tab="${tab}">${label}</button>`)
+    .join("")}</div>`;
+  showSheet("Menú", html, onMenuClick);
+}
+
+function onMenuClick(e: Event) {
+  const btn = (e.target as Element).closest("[data-tab]");
+  if (!btn) return;
+  const tab = btn.getAttribute("data-tab");
+  if (!tab) return;
+  closeSheet();
+  switchTab(tab);
+}
+
+/* ---------- Selector propio de libros y capítulos ---------- */
+
+async function openChooserFromTop(kind: "book" | "chapter") {
+  try {
+    await ensureBooks();
+  } catch (err) {
+    console.error(err);
+    return;
+  }
+  if (kind === "chapter" && selectedBookFile) {
+    openChaptersSheet(selectedBookFile);
+  } else {
+    openChooser();
+  }
 }
 
 function openChooser() {
-  const sheet = document.getElementById("bottom-sheet");
-  const titleEl = document.getElementById("sheet-title");
-  const bodyEl = document.getElementById("sheet-body");
-  if (!sheet || !titleEl || !bodyEl) return;
+  showSheet("Elegir libro", chooserBooksHtml(), onChooserClick);
+}
 
-  titleEl.textContent = "Elegir libro";
-  bodyEl.innerHTML = chooserBooksHtml();
-  sheet.classList.add("open");
-  initChooserInteractions();
+function openChaptersSheet(file: string) {
+  const book = bookEntry(file);
+  if (!book) {
+    openChooser();
+    return;
+  }
+  showSheet(book.bookName, chooserChaptersHtml(book.chapters, file), onChooserClick);
 }
 
 function chooserBooksHtml(): string {
   const list = books
     .map(
       (b) => `
-      <button class="chooser-book-btn" data-file="${escapeHtml(b.file)}">
+      <button type="button" class="chooser-book-btn" data-file="${escapeHtml(b.file)}">
         <span class="chooser-book-name">${escapeHtml(b.bookName)}</span>
         <span class="chooser-book-chapters">${b.chapters.length} cap.</span>
       </button>
@@ -415,36 +517,25 @@ function chooserBooksHtml(): string {
     )
     .join("");
   return `<div class="chooser-view" id="chooser-books">
-    <div class="chooser-header">
-      <button class="sheet-close" data-action="close">✕</button>
-      <h3>Libros</h3>
-    </div>
     <div class="chooser-list">${list}</div>
   </div>`;
 }
 
-function chooserChaptersHtml(bookName: string, chapters: number[]): string {
+function chooserChaptersHtml(chapters: number[], bookFile: string): string {
   const grid = chapters
     .map(
       (n) => `
-      <button class="chooser-chapter-btn" data-chapter="${n}">${n}</button>
+      <button type="button" class="chooser-chapter-btn" data-chapter="${n}">${n}</button>
     `
     )
     .join("");
   return `<div class="chooser-view" id="chooser-chapters">
     <div class="chooser-header">
-      <button class="chooser-back" data-action="back">◀</button>
-      <button class="sheet-close" data-action="close">✕</button>
-      <h3>${escapeHtml(bookName)}</h3>
+      <button type="button" class="chooser-back" data-action="back" data-file="${escapeHtml(bookFile)}" aria-label="Volver a libros">${ICON_BACK}</button>
+      <h3>Capítulos</h3>
     </div>
     <div class="chooser-grid">${grid}</div>
   </div>`;
-}
-
-function initChooserInteractions() {
-  const body = document.getElementById("sheet-body");
-  body.removeEventListener("click", onChooserClick);
-  body.addEventListener("click", onChooserClick);
 }
 
 async function onChooserClick(e: Event) {
@@ -472,7 +563,9 @@ async function onChooserClick(e: Event) {
     const chaptersView = target.closest("#chooser-chapters");
     const backBtn = chaptersView ? chaptersView.querySelector(".chooser-back") : null;
     const fileAttr = backBtn ? backBtn.getAttribute("data-file") : (selectedBookFile || "");
+    if (!fileAttr) return;
     closeSheet();
+    switchTab("lectura");
     await goToChapter(fileAttr, parseInt(chapter, 10));
     return;
   }
@@ -484,29 +577,29 @@ function showBooksView() {
   const titleEl = document.getElementById("sheet-title");
   if (titleEl) titleEl.textContent = "Elegir libro";
   body.innerHTML = chooserBooksHtml();
-  initChooserInteractions();
+  body.scrollTop = 0;
 }
 
 function showChaptersView(file: string) {
-  const book = books.find((b) => b.file === file);
+  const book = bookEntry(file);
   if (!book) return;
   const body = document.getElementById("sheet-body");
   if (!body) return;
   const titleEl = document.getElementById("sheet-title");
   if (titleEl) titleEl.textContent = book.bookName;
-  body.innerHTML = chooserChaptersHtml(book.bookName, book.chapters);
-  const backBtn = body.querySelector(".chooser-back");
-  if (backBtn) backBtn.setAttribute("data-file", file);
-  initChooserInteractions();
+  body.innerHTML = chooserChaptersHtml(book.chapters, file);
+  body.scrollTop = 0;
 }
 
-function withTimeout(promise: Promise<any>, ms: number): Promise<any> {
-  let timeoutId: any;
-  const timeout = new Promise((_, reject) => {
+/* ---------- Utilidades ---------- */
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => reject(new Error("Tiempo de espera agotado")), ms);
   });
-  return Promise.race([promise, timeout]).then((result: any) => {
-    clearTimeout(timeoutId);
+  return Promise.race([promise, timeout]).then((result: T) => {
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
     return result;
   });
 }
@@ -538,8 +631,6 @@ function highlightMatch(text: string, query: string): string {
       map.push(i);
     }
   }
-  // trim leading
-  // (norm ya sin trim extra; indexOf sobre normText que está trimmeado/colapsado coincide con norm sin trim inicial si no hay espacios iniciales; texto limpio no tiene espacios iniciales)
   const startOrig = map[idx];
   const endOrig = map[idx + q.length - 1];
   const before = text.slice(0, startOrig);
@@ -547,6 +638,8 @@ function highlightMatch(text: string, query: string): string {
   const after = text.slice(endOrig + 1);
   return escapeHtml(before) + "<mark>" + escapeHtml(match) + "</mark>" + escapeHtml(after);
 }
+
+/* ---------- Buscador ---------- */
 
 function renderSearchResults() {
   const resultsEl = document.getElementById("search-results");
@@ -571,7 +664,7 @@ function renderSearchResults() {
     .join("");
 
   if (searchVisibleCount < searchResults.length) {
-    html += `<button id="search-more" class="action-pill" style="align-self:flex-start;margin-top:8px;">Ver más</button>`;
+    html += `<button type="button" id="search-more" class="action-pill" style="align-self:flex-start;margin-top:8px;">Ver más</button>`;
   }
 
   resultsEl.innerHTML = html;
@@ -594,12 +687,8 @@ function renderSearchResults() {
 
 async function navigateToVerse(file: string, chapter: number, segId: string) {
   lecturaCargada = true;
-  const lecturaTab = document.querySelector<HTMLElement>('[data-tab="lectura"]');
-  lecturaTab?.click();
-  const container = document.getElementById("view-lectura");
-  if (container) {
-    container.innerHTML = `<div class="card"><p class="subtitle" style="text-align:left">Cargando...</p></div>`;
-  }
+  closeSheet();
+  switchTab("lectura");
   try {
     await ensureBooks();
     await goToChapter(file, chapter, segId);
@@ -680,31 +769,38 @@ function initSearch() {
   });
 }
 
-function initRouter() {
-  const tabs = document.querySelectorAll<HTMLElement>('[data-tab]');
-  const views = document.querySelectorAll<HTMLElement>('.view');
+/* ---------- Vistas y cabecera ---------- */
 
-  tabs.forEach((tab) => {
-    tab.addEventListener("click", () => {
-      const target = tab.getAttribute("data-tab")!;
+function switchTab(target: string) {
+  const views = document.querySelectorAll<HTMLElement>(".view");
+  views.forEach((v) => v.classList.remove("active"));
+  const targetView = document.getElementById(`view-${target}`);
+  targetView?.classList.add("active");
 
-      tabs.forEach((t) => t.classList.remove("active"));
-      views.forEach((v) => v.classList.remove("active"));
+  if (target !== "lectura") {
+    closeSheet();
+    selectedSegmentId = null;
+  }
 
-      tab.classList.add("active");
-      const targetView = document.getElementById(`view-${target}`);
-      targetView?.classList.add("active");
+  if (target === "lectura" && !lecturaCargada) {
+    lecturaCargada = true;
+    void cargaLectura();
+  }
+}
 
-      if (target === "lectura" && !lecturaCargada) {
-        cargaLectura();
-        lecturaCargada = true;
-      }
+function initTopbar() {
+  document.getElementById("book-pill")?.addEventListener("click", () => {
+    void openChooserFromTop("book");
+  });
+  document.getElementById("chapter-pill")?.addEventListener("click", () => {
+    void openChooserFromTop("chapter");
+  });
+  document.getElementById("menu-pill")?.addEventListener("click", openMenuSheet);
 
-      if (target !== "lectura") {
-        closeSheet();
-        selectedSegmentId = null;
-      }
-    });
+  // Cierre por overlay o botones ✕ (cabecera de hoja y selector).
+  document.addEventListener("click", (e) => {
+    const closeEl = (e.target as Element | null)?.closest?.("[data-action='close']");
+    if (closeEl) closeSheet();
   });
 }
 
@@ -717,6 +813,7 @@ function initHello() {
   });
 }
 
-initRouter();
+initTopbar();
 initHello();
 initSearch();
+switchTab("lectura");
