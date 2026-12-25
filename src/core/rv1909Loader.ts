@@ -30,7 +30,7 @@ function bookNameFromScope(scope: string): string {
  * Extrae el número de capítulo de una referencia tipo "Génesis 1:1" → 1.
  */
 function chapterFromScope(scope: string): number | null {
-  const m = scope.match(/:(\d+)$/);
+  const m = scope.match(/(\d+):(\d+)$/);
   return m ? parseInt(m[1], 10) : null;
 }
 
@@ -60,7 +60,8 @@ export async function loadRV1909Index(): Promise<RVBookIndexEntry[]> {
     const scopeEntries = Object.values(scopeObj).flat() as string[];
     if (scopeEntries.length === 0) continue;
 
-    const baseFile = file.split("/").pop() ?? file;
+    const m = file.match(/^json\/(\d+)\.content\.json$/);
+    const baseFile = m ? m[1] : file;
     const firstScope = scopeEntries[0];
     const bookName = bookNameFromScope(firstScope);
 
@@ -172,6 +173,18 @@ export async function loadRV1909Book(file: string): Promise<RVBook> {
 /**
  * Devuelve un Corpus vacío (los documentos se cargan bajo demanda).
  */
+/**
+ * Carga un capítulo individual desde chapters/XX_Y.json.
+ * Devuelve el array de segmentos (versículos) del capítulo.
+ */
+export async function loadRV1909Chapter(bookFile: string, chapter: number): Promise<Segment[]> {
+  const resp = await fetch(`${RV1909_BASE}/chapters/${bookFile}_${chapter}.json`);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando capítulo ${bookFile}_${chapter}`);
+  const verses = await resp.json();
+  if (!Array.isArray(verses)) throw new Error(`El contenido de ${bookFile}_${chapter} no es un array`);
+  return verses as Segment[];
+}
+
 export async function loadRV1909Corpus(): Promise<Corpus> {
   return {
     id: "rv1909",

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "10019070001",
+    "ref": "Salmos 70:1",
+    "text": "Al Músico principal: Salmo de David, para conmemorar. OH Dios, acude á librarme; apresúrate, oh Dios, á socorrerme.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019070002",
+    "ref": "Salmos 70:2",
+    "text": "Sean avergonzados y confusos los que buscan mi vida; sean vueltos atrás y avergonzados los que mi mal desean.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019070003",
+    "ref": "Salmos 70:3",
+    "text": "Sean vueltos, en pago de su afrenta hecha, los que dicen: ¡Ah! ¡ah!",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019070004",
+    "ref": "Salmos 70:4",
+    "text": "Gócense y alégrense en ti todos los que te buscan; y digan siempre los que aman tu salud: Engrandecido sea Dios.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019070005",
+    "ref": "Salmos 70:5",
+    "text": "Yo estoy afligido y menesteroso; apresúrate á mí, oh Dios: ayuda mía y mi libertador eres tú; oh Jehová, no te detengas.",
+    "order": 5,
+    "number": 5
+  }
+]

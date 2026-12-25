@@ -1,0 +1,464 @@
+[
+  {
+    "id": "10025003001",
+    "ref": "Lamentaciones 3:1",
+    "text": "YO soy el hombre que ha visto aflicción en la vara de su enojo.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10025003002",
+    "ref": "Lamentaciones 3:2",
+    "text": "Guióme y llevóme en tinieblas, mas no en luz.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10025003003",
+    "ref": "Lamentaciones 3:3",
+    "text": "Ciertamente contra mí volvió y revolvió su mano todo el día.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10025003004",
+    "ref": "Lamentaciones 3:4",
+    "text": "Hizo envejecer mi carne y mi piel; quebrantó mis huesos.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10025003005",
+    "ref": "Lamentaciones 3:5",
+    "text": "Edificó contra mí, y cercóme de tósigo y de trabajo.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10025003006",
+    "ref": "Lamentaciones 3:6",
+    "text": "Asentóme en oscuridades, como los ya muertos de mucho tiempo.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10025003007",
+    "ref": "Lamentaciones 3:7",
+    "text": "Cercóme por todos lados, y no puedo salir; agravó mis grillos.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10025003008",
+    "ref": "Lamentaciones 3:8",
+    "text": "Aun cuando clamé y dí voces, cerro los oídos á mi oración.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10025003009",
+    "ref": "Lamentaciones 3:9",
+    "text": "Cercó mis caminos con piedra tajada, torció mis senderos.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10025003010",
+    "ref": "Lamentaciones 3:10",
+    "text": "Como oso que acecha fué para mí, como león en escondrijos.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10025003011",
+    "ref": "Lamentaciones 3:11",
+    "text": "Torció mis caminos, y depedazóme; tornóme asolado.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10025003012",
+    "ref": "Lamentaciones 3:12",
+    "text": "Su arco entesó, y púsome como blanco á la saeta.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10025003013",
+    "ref": "Lamentaciones 3:13",
+    "text": "Hizo entrar en mis riñones las saetas de su aljaba.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10025003014",
+    "ref": "Lamentaciones 3:14",
+    "text": "Fuí escarnio á todo mi pueblo, canción de ellos todos los días.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10025003015",
+    "ref": "Lamentaciones 3:15",
+    "text": "Hartóme de amarguras, embriagóme de ajenjos.",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10025003016",
+    "ref": "Lamentaciones 3:16",
+    "text": "Quebróme los dientes con cascajo, cubrióme de ceniza.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10025003017",
+    "ref": "Lamentaciones 3:17",
+    "text": "Y mi alma se alejó de la paz, olvidéme del bien.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10025003018",
+    "ref": "Lamentaciones 3:18",
+    "text": "Y dije: Pereció mi fortaleza, y mi esperanza de Jehová.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10025003019",
+    "ref": "Lamentaciones 3:19",
+    "text": "Acuérdate de mi aflicción y de mi abatimiento, del ajenjo y de la hiel.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10025003020",
+    "ref": "Lamentaciones 3:20",
+    "text": "Tendrálo aún en memoria mi alma, porque en mí está humillada.",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10025003021",
+    "ref": "Lamentaciones 3:21",
+    "text": "Esto reduciré á mi corazón, por lo cual esperaré.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10025003022",
+    "ref": "Lamentaciones 3:22",
+    "text": "Es por la misericordia de Jehová que no somos consumidos, porque nunca decayeron sus misericordias.",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10025003023",
+    "ref": "Lamentaciones 3:23",
+    "text": "Nuevas son cada mañana; grande es tu fidelidad.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10025003024",
+    "ref": "Lamentaciones 3:24",
+    "text": "Mi parte es Jehová, dijo mi alma; por tanto en él esperaré.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10025003025",
+    "ref": "Lamentaciones 3:25",
+    "text": "Bueno es Jehová á los que en él esperan, al alma que le buscare.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10025003026",
+    "ref": "Lamentaciones 3:26",
+    "text": "Bueno es esperar callando en la salud de Jehová.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10025003027",
+    "ref": "Lamentaciones 3:27",
+    "text": "Bueno es al hombre, si llevare el yugo desde su mocedad.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10025003028",
+    "ref": "Lamentaciones 3:28",
+    "text": "Sentaráse solo, y callará, porque lo llevó sobre sí.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10025003029",
+    "ref": "Lamentaciones 3:29",
+    "text": "Pondrá su boca en el polvo, por si quizá hay esperanza.",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10025003030",
+    "ref": "Lamentaciones 3:30",
+    "text": "Dará la mejilla al que le hiriere; hartaráse de afrenta.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10025003031",
+    "ref": "Lamentaciones 3:31",
+    "text": "Porque el Señor no desechará para siempre:",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10025003032",
+    "ref": "Lamentaciones 3:32",
+    "text": "Antes si afligiere, también se compadecerá según la multitud de sus misericordias.",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10025003033",
+    "ref": "Lamentaciones 3:33",
+    "text": "Porque no aflige ni congoja de su corazón á los hijos de los hombres.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10025003034",
+    "ref": "Lamentaciones 3:34",
+    "text": "Desmenuzar bajo de sus pies todos los encarcelados de la tierra,",
+    "order": 34,
+    "number": 34
+  },
+  {
+    "id": "10025003035",
+    "ref": "Lamentaciones 3:35",
+    "text": "Hacer apartar el derecho del hombre ante la presencia del Altísimo,",
+    "order": 35,
+    "number": 35
+  },
+  {
+    "id": "10025003036",
+    "ref": "Lamentaciones 3:36",
+    "text": "Trastornar al hombre en su causa, el Señor no lo sabe.",
+    "order": 36,
+    "number": 36
+  },
+  {
+    "id": "10025003037",
+    "ref": "Lamentaciones 3:37",
+    "text": "¿Quién será aquel que diga, que vino algo que el Señor no mandó?",
+    "order": 37,
+    "number": 37
+  },
+  {
+    "id": "10025003038",
+    "ref": "Lamentaciones 3:38",
+    "text": "¿De la boca del Altísimo no saldrá malo y bueno?",
+    "order": 38,
+    "number": 38
+  },
+  {
+    "id": "10025003039",
+    "ref": "Lamentaciones 3:39",
+    "text": "¿Por qué murmura el hombre viviente, el hombre en su pecado?",
+    "order": 39,
+    "number": 39
+  },
+  {
+    "id": "10025003040",
+    "ref": "Lamentaciones 3:40",
+    "text": "Escudriñemos nuestros caminos, y busquemos, y volvámonos á Jehová.",
+    "order": 40,
+    "number": 40
+  },
+  {
+    "id": "10025003041",
+    "ref": "Lamentaciones 3:41",
+    "text": "Levantemos nuestros corazones con las manos á Dios en los cielos.",
+    "order": 41,
+    "number": 41
+  },
+  {
+    "id": "10025003042",
+    "ref": "Lamentaciones 3:42",
+    "text": "Nosotros nos hemos rebelado, y fuimos desleales; tú no perdonaste.",
+    "order": 42,
+    "number": 42
+  },
+  {
+    "id": "10025003043",
+    "ref": "Lamentaciones 3:43",
+    "text": "Desplegaste la ira, y nos perseguiste; mataste, no perdonaste.",
+    "order": 43,
+    "number": 43
+  },
+  {
+    "id": "10025003044",
+    "ref": "Lamentaciones 3:44",
+    "text": "Te cubriste de nube, porque no pasase la oración nuestra.",
+    "order": 44,
+    "number": 44
+  },
+  {
+    "id": "10025003045",
+    "ref": "Lamentaciones 3:45",
+    "text": "Raedura y abominación nos tornaste en medio de los pueblos.",
+    "order": 45,
+    "number": 45
+  },
+  {
+    "id": "10025003046",
+    "ref": "Lamentaciones 3:46",
+    "text": "Todos nuestros enemigos abrieron sobre nosotros su boca.",
+    "order": 46,
+    "number": 46
+  },
+  {
+    "id": "10025003047",
+    "ref": "Lamentaciones 3:47",
+    "text": "Temor y lazo fué para nosotros, asolamiento y quebrantamiento.",
+    "order": 47,
+    "number": 47
+  },
+  {
+    "id": "10025003048",
+    "ref": "Lamentaciones 3:48",
+    "text": "Ríos de aguas echan mis ojos, por el quebrantamiento de la hija de mi pueblo.",
+    "order": 48,
+    "number": 48
+  },
+  {
+    "id": "10025003049",
+    "ref": "Lamentaciones 3:49",
+    "text": "Mis ojos destilan, y no cesan, porque no hay alivio,",
+    "order": 49,
+    "number": 49
+  },
+  {
+    "id": "10025003050",
+    "ref": "Lamentaciones 3:50",
+    "text": "Hasta que Jehová mire y vea desde los cielos.",
+    "order": 50,
+    "number": 50
+  },
+  {
+    "id": "10025003051",
+    "ref": "Lamentaciones 3:51",
+    "text": "Mis ojos contristaron mi alma, por todas las hijas de mi ciudad.",
+    "order": 51,
+    "number": 51
+  },
+  {
+    "id": "10025003052",
+    "ref": "Lamentaciones 3:52",
+    "text": "Mis enemigos me dieron caza como á ave, sin por qué.",
+    "order": 52,
+    "number": 52
+  },
+  {
+    "id": "10025003053",
+    "ref": "Lamentaciones 3:53",
+    "text": "Ataron mi vida en mazmorra, pusieron piedra sobre mí.",
+    "order": 53,
+    "number": 53
+  },
+  {
+    "id": "10025003054",
+    "ref": "Lamentaciones 3:54",
+    "text": "Aguas de avenida vinieron sobre mi cabeza; yo dije: Muerto soy.",
+    "order": 54,
+    "number": 54
+  },
+  {
+    "id": "10025003055",
+    "ref": "Lamentaciones 3:55",
+    "text": "Invoqué tu nombre, oh Jehová, desde la cárcel profunda.",
+    "order": 55,
+    "number": 55
+  },
+  {
+    "id": "10025003056",
+    "ref": "Lamentaciones 3:56",
+    "text": "Oiste mi voz; no escondas tu oído á mi clamor, para mi respiro.",
+    "order": 56,
+    "number": 56
+  },
+  {
+    "id": "10025003057",
+    "ref": "Lamentaciones 3:57",
+    "text": "Acercástete el día que te invoqué: dijiste: No temas.",
+    "order": 57,
+    "number": 57
+  },
+  {
+    "id": "10025003058",
+    "ref": "Lamentaciones 3:58",
+    "text": "Abogaste, Señor, la causa de mi alma; redimiste mi vida.",
+    "order": 58,
+    "number": 58
+  },
+  {
+    "id": "10025003059",
+    "ref": "Lamentaciones 3:59",
+    "text": "Tú has visto, oh Jehová, mi agravio; defiende mi causa.",
+    "order": 59,
+    "number": 59
+  },
+  {
+    "id": "10025003060",
+    "ref": "Lamentaciones 3:60",
+    "text": "Tú has visto toda su venganza; todos sus pensamientos contra mí.",
+    "order": 60,
+    "number": 60
+  },
+  {
+    "id": "10025003061",
+    "ref": "Lamentaciones 3:61",
+    "text": "Tú has oído el oprobio de ellos, oh Jehová, todas sus maquinaciones contra mí;",
+    "order": 61,
+    "number": 61
+  },
+  {
+    "id": "10025003062",
+    "ref": "Lamentaciones 3:62",
+    "text": "Los dichos de los que contra mí se levantaron, y su designio contra mí todo el día.",
+    "order": 62,
+    "number": 62
+  },
+  {
+    "id": "10025003063",
+    "ref": "Lamentaciones 3:63",
+    "text": "Su sentarse, y su levantarse mira: yo soy su canción.",
+    "order": 63,
+    "number": 63
+  },
+  {
+    "id": "10025003064",
+    "ref": "Lamentaciones 3:64",
+    "text": "Dales el pago, oh Jehová, según la obra de sus manos.",
+    "order": 64,
+    "number": 64
+  },
+  {
+    "id": "10025003065",
+    "ref": "Lamentaciones 3:65",
+    "text": "Dales ansia de corazón, tu maldición á ellos.",
+    "order": 65,
+    "number": 65
+  },
+  {
+    "id": "10025003066",
+    "ref": "Lamentaciones 3:66",
+    "text": "Persíguelos en tu furor, y quebrántalos de debajo de los cielos, oh Jehová.",
+    "order": 66,
+    "number": 66
+  }
+]

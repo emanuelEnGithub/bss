@@ -1,0 +1,240 @@
+[
+  {
+    "id": "10003027001",
+    "ref": "Levítico 27:1",
+    "text": "Y HABLÓ Jehová á Moisés, diciendo:",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10003027002",
+    "ref": "Levítico 27:2",
+    "text": "Habla á los hijos de Israel, y diles: Cuando alguno hiciere especial voto á Jehová, según la estimación de las personas que se hayan de redimir, así será tu estimación:",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10003027003",
+    "ref": "Levítico 27:3",
+    "text": "En cuanto al varón de veinte años hasta sesenta, tu estimación será cincuenta siclos de plata, según el siclo del santuario.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10003027004",
+    "ref": "Levítico 27:4",
+    "text": "Y si fuere hembra, la estimación será treinta siclos.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10003027005",
+    "ref": "Levítico 27:5",
+    "text": "Y si fuere de cinco años hasta veinte, tu estimación será respecto al varón veinte siclos, y á la hembra diez siclos.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10003027006",
+    "ref": "Levítico 27:6",
+    "text": "Y si fuere de un mes hasta cinco años, tu estimación será en orden al varón, cinco siclos de plata; y por la hembra será tu estimación tres siclos de plata.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10003027007",
+    "ref": "Levítico 27:7",
+    "text": "Mas si fuere de sesenta años arriba, por el varón tu estimación será quince siclos, y por la hembra diez siclos.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10003027008",
+    "ref": "Levítico 27:8",
+    "text": "Pero si fuere más pobre que tu estimación, entonces comparecerá ante el sacerdote, y el sacerdote le pondrá tasa: conforme á la facultad del votante le impondrá tasa el sacerdote.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10003027009",
+    "ref": "Levítico 27:9",
+    "text": "Y si fuere animal de que se ofrece ofrenda á Jehová, todo lo que se diere de él á Jehová será santo.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10003027010",
+    "ref": "Levítico 27:10",
+    "text": "No será mudado ni trocado, bueno por malo, ni malo por bueno: y si se permutare un animal por otro, él y el dado por él en cambio serán sagrados.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10003027011",
+    "ref": "Levítico 27:11",
+    "text": "Y si fuere algún animal inmundo, de que no se ofrece ofrenda á Jehová, entonces el animal será puesto delante del sacerdote:",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10003027012",
+    "ref": "Levítico 27:12",
+    "text": "Y el sacerdote lo apreciará, sea bueno ó sea malo; conforme á la estimación del sacerdote, así será.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10003027013",
+    "ref": "Levítico 27:13",
+    "text": "Y si lo hubieren de redimir, añadirán su quinto sobre tu valuación.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10003027014",
+    "ref": "Levítico 27:14",
+    "text": "Y cuando alguno santificare su casa consagrándola á Jehová, la apreciará el sacerdote, sea buena ó sea mala: según la apreciare el sacerdote, así quedará.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10003027015",
+    "ref": "Levítico 27:15",
+    "text": "Mas si el santificante redimiere su casa, añadirá á tu valuación el quinto del dinero de ella, y será suya.",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10003027016",
+    "ref": "Levítico 27:16",
+    "text": "Y si alguno santificare de la tierra de su posesión á Jehová, tu estimación será conforme á su sembradura: un omer de sembradura de cebada se apreciará en cincuenta siclos de plata.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10003027017",
+    "ref": "Levítico 27:17",
+    "text": "Y si santificare su tierra desde el año del jubileo, conforme á tu estimación quedará.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10003027018",
+    "ref": "Levítico 27:18",
+    "text": "Mas si después del jubileo santificare su tierra, entonces el sacerdote hará la cuenta del dinero conforme á los años que quedaren hasta el año del jubileo, y se rebajará de tu estimación.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10003027019",
+    "ref": "Levítico 27:19",
+    "text": "Y si el que santificó la tierra quisiere redimirla, añadirá á tu estimación el quinto del dinero de ella, y quedaráse para él.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10003027020",
+    "ref": "Levítico 27:20",
+    "text": "Mas si él no redimiere la tierra, y la tierra se vendiere á otro, no la redimirá más;",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10003027021",
+    "ref": "Levítico 27:21",
+    "text": "Sino que cuando saliere en el jubileo, la tierra será santa á Jehová, como tierra consagrada: la posesión de ella será del sacerdote.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10003027022",
+    "ref": "Levítico 27:22",
+    "text": "Y si santificare alguno á Jehová la tierra que él compró, que no era de la tierra de su herencia,",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10003027023",
+    "ref": "Levítico 27:23",
+    "text": "Entonces el sacerdote calculará con él la suma de tu estimación hasta el año del jubileo, y aquel día dará tu señalado precio, cosa consagrada á Jehová.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10003027024",
+    "ref": "Levítico 27:24",
+    "text": "En el año del jubileo, volverá la tierra á aquél de quien él la compró, cuya es la herencia de la tierra.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10003027025",
+    "ref": "Levítico 27:25",
+    "text": "Y todo lo que apreciares será conforme al siclo del santuario: el siclo tiene veinte óbolos.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10003027026",
+    "ref": "Levítico 27:26",
+    "text": "Empero el primogénito de los animales, que por la primogenitura es de Jehová, nadie lo santificará; sea buey ú oveja, de Jehová es.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10003027027",
+    "ref": "Levítico 27:27",
+    "text": "Mas si fuere de los animales inmundos, lo redimirán conforme á tu estimación, y añadirán sobre ella su quinto: y si no lo redimieren, se venderá conforme á tu estimación.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10003027028",
+    "ref": "Levítico 27:28",
+    "text": "Pero ninguna cosa consagrada, que alguno hubiere santificado á Jehová de todo lo que tuviere, de hombres y animales, y de las tierras de su posesión, no se venderá, ni se redimirá: todo lo consagrado será cosa santísima á Jehová.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10003027029",
+    "ref": "Levítico 27:29",
+    "text": "Cualquier anatema (cosa consagrada) de hombres que se consagrare, no será redimido: indefectiblemente ha de ser muerto.",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10003027030",
+    "ref": "Levítico 27:30",
+    "text": "Y todas las décimas de la tierra, así de la simiente de la tierra como del fruto de los árboles, de Jehová son: es cosa consagrada á Jehová.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10003027031",
+    "ref": "Levítico 27:31",
+    "text": "Y si alguno quisiere redimir algo de sus décimas, añadirá su quinto á ello.",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10003027032",
+    "ref": "Levítico 27:32",
+    "text": "Y toda décima de vacas ó de ovejas, de todo lo que pasa bajo la vara, la décima será consagrada á Jehová.",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10003027033",
+    "ref": "Levítico 27:33",
+    "text": "No mirará si es bueno ó malo, ni lo trocará: y si lo trocare, ello y su trueque serán cosas sagradas; no se redimirá.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10003027034",
+    "ref": "Levítico 27:34",
+    "text": "Estos son los mandamientos que ordenó Jehová á Moisés, para los hijos de Israel, en el monte de Sinaí.",
+    "order": 34,
+    "number": 34
+  }
+]

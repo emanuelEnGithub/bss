@@ -1,0 +1,240 @@
+[
+  {
+    "id": "10003016001",
+    "ref": "Levítico 16:1",
+    "text": "Y HABLÓ Jehová á Moisés, después que murieron los dos hijos de Aarón, cuando se llegaron delante de Jehová, y murieron;",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10003016002",
+    "ref": "Levítico 16:2",
+    "text": "Y Jehová dijo á Moisés: Di á Aarón tu hermano, que no en todo tiempo entre en el santuario del velo adentro, delante de la cubierta que está sobre el arca, para que no muera: porque yo apareceré en la nube sobre la cubierta.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10003016003",
+    "ref": "Levítico 16:3",
+    "text": "Con esto entrará Aarón en el santuario: con un becerro por expiación, y un carnero en holocausto.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10003016004",
+    "ref": "Levítico 16:4",
+    "text": "La túnica santa de lino se vestirá, y sobre su carne tendrá pañetes de lino, y ceñiráse el cinto de lino; y con la mitra de lino se cubrirá: son las santas vestiduras: con ellas, después de lavar su carne con agua, se ha de vestir.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10003016005",
+    "ref": "Levítico 16:5",
+    "text": "Y de la congregación de los hijos de Israel tomará dos machos de cabrío para expiación, y un carnero para holocausto.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10003016006",
+    "ref": "Levítico 16:6",
+    "text": "Y hará allegar Aarón el becerro de la expiación, que es suyo, y hará la reconciliación por sí y por su casa.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10003016007",
+    "ref": "Levítico 16:7",
+    "text": "Después tomará los dos machos de cabrío, y los presentará delante de Jehová á la puerta del tabernáculo del testimonio.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10003016008",
+    "ref": "Levítico 16:8",
+    "text": "Y echará suertes Aarón sobre los dos machos de cabrío; la una suerte por Jehová, y la otra suerte por Azazel.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10003016009",
+    "ref": "Levítico 16:9",
+    "text": "Y hará allegar Aarón el macho cabrío sobre el cual cayere la suerte por Jehová, y ofrecerálo en expiación.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10003016010",
+    "ref": "Levítico 16:10",
+    "text": "Mas el macho cabrío, sobre el cual cayere la suerte por Azazel, lo presentará vivo delante de Jehová, para hacer la reconciliación sobre él, para enviarlo á Azazel al desierto.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10003016011",
+    "ref": "Levítico 16:11",
+    "text": "Y hará llegar Aarón el becerro que era suyo para expiación, y hará la reconciliación por sí y por su casa, y degollará en expiación el becerro que es suyo.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10003016012",
+    "ref": "Levítico 16:12",
+    "text": "Después tomará el incensario lleno de brasas de fuego, del altar de delante de Jehová, y sus puños llenos del perfume aromático molido, y meterálo del velo adentro:",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10003016013",
+    "ref": "Levítico 16:13",
+    "text": "Y pondrá el perfume sobre el fuego delante de Jehová, y la nube del perfume cubrirá la cubierta que está sobre el testimonio, y no morirá.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10003016014",
+    "ref": "Levítico 16:14",
+    "text": "Tomará luego de la sangre del becerro, y rociará con su dedo hacia la cubierta al lado oriental: hacia la cubierta esparcirá siete veces de aquella sangre con su dedo.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10003016015",
+    "ref": "Levítico 16:15",
+    "text": "Después degollará en expiación el macho cabrío, que era del pueblo, y meterá la sangre de él del velo adentro; y hará de su sangre como hizo de la sangre del becerro, y esparcirá sobre la cubierta y delante de la cubierta:",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10003016016",
+    "ref": "Levítico 16:16",
+    "text": "Y limpiará el santuario, de las inmundicias de los hijos de Israel, y de sus rebeliones, y de todos sus pecados: de la misma manera hará también al tabernáculo del testimonio, el cual reside entre ellos en medio de sus inmundicias.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10003016017",
+    "ref": "Levítico 16:17",
+    "text": "Y ningún hombre estará en el tabernáculo del testimonio cuando él entrare á hacer la reconciliación en el santuario, hasta que él salga, y haya hecho la reconciliación por sí, y por su casa, y por toda la congregación de Israel.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10003016018",
+    "ref": "Levítico 16:18",
+    "text": "Y saldrá al altar que está delante de Jehová, y lo expiará; y tomará de la sangre del becerro, y de la sangre del macho cabrío, y pondrá sobre los cuernos del altar alrededor.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10003016019",
+    "ref": "Levítico 16:19",
+    "text": "Y esparcirá sobre él de la sangre con su dedo siete veces, y lo limpiará, y lo santificará de las inmundicias de los hijos de Israel.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10003016020",
+    "ref": "Levítico 16:20",
+    "text": "Y cuando hubiere acabado de expiar el santuario, y el tabernáculo del testimonio, y el altar, hará llegar el macho cabrío vivo:",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10003016021",
+    "ref": "Levítico 16:21",
+    "text": "Y pondrá Aarón ambas manos suyas sobre la cabeza del macho cabrío vivo, y confesará sobre él todas las iniquidades de los hijos de Israel, y todas sus rebeliones, y todos sus pecados, poniéndolos así sobre la cabeza del macho cabrío, y lo enviará al desierto por mano de un hombre destinado para esto.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10003016022",
+    "ref": "Levítico 16:22",
+    "text": "Y aquel macho cabrío llevará sobre sí todas las iniquidades de ellos á tierra inhabitada: y dejará ir el macho cabrío por el desierto.",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10003016023",
+    "ref": "Levítico 16:23",
+    "text": "Después vendrá Aarón al tabernáculo del testimonio, y se desnudará las vestimentas de lino, que había vestido para entrar en el santuario, y pondrálas allí.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10003016024",
+    "ref": "Levítico 16:24",
+    "text": "Lavará luego su carne con agua en el lugar del santuario, y después de ponerse sus vestidos saldrá, y hará su holocausto, y el holocausto del pueblo, y hará la reconciliación por sí y por el pueblo.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10003016025",
+    "ref": "Levítico 16:25",
+    "text": "Y quemará el sebo de la expiación sobre el altar.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10003016026",
+    "ref": "Levítico 16:26",
+    "text": "Y el que hubiere llevado el macho cabrío á Azazel, lavará sus vestidos, lavará también con agua su carne, y después entrará en el real.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10003016027",
+    "ref": "Levítico 16:27",
+    "text": "Y sacará fuera del real el becerro del pecado, y el macho cabrío de la culpa, la sangre de los cuales fué metida para hacer la expiación en el santuario; y quemarán en el fuego sus pellejos, y sus carnes, y su estiércol.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10003016028",
+    "ref": "Levítico 16:28",
+    "text": "Y el que los quemare, lavará sus vestidos, lavará también su carne con agua, y después entrará en el real.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10003016029",
+    "ref": "Levítico 16:29",
+    "text": "Y esto tendréis por estatuto perpetuo: En el mes séptimo, á los diez del mes, afligiréis vuestras almas, y ninguna obra haréis, ni el natural ni el extranjero que peregrina entre vosotros:",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10003016030",
+    "ref": "Levítico 16:30",
+    "text": "Porque en este día se os reconciliará para limpiaros; y seréis limpios de todos vuestros pecados delante de Jehová.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10003016031",
+    "ref": "Levítico 16:31",
+    "text": "Sábado de reposo es para vosotros, y afligiréis vuestras almas, por estatuto perpetuo.",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10003016032",
+    "ref": "Levítico 16:32",
+    "text": "Y hará la reconciliación el sacerdote que fuere ungido, y cuya mano hubiere sido llena para ser sacerdote en lugar de su padre; y se vestirá las vestimentas de lino, las vestiduras sagradas:",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10003016033",
+    "ref": "Levítico 16:33",
+    "text": "Y expiará el santuario santo, y el tabernáculo del testimonio; expiará también el altar, y á los sacerdotes, y á todo el pueblo de la congregación.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10003016034",
+    "ref": "Levítico 16:34",
+    "text": "Y esto tendréis por estatuto perpetuo, para expiar á los hijos de Israel de todos sus pecados una vez en el año. Y Moisés lo hizo como Jehová le mandó.",
+    "order": 34,
+    "number": 34
+  }
+]

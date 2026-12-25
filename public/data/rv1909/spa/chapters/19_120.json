@@ -1,0 +1,51 @@
+[
+  {
+    "id": "10019120001",
+    "ref": "Salmos 120:1",
+    "text": "Cántico gradual. A JEHOVÁ llamé estando en angustia, y él me respondió.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019120002",
+    "ref": "Salmos 120:2",
+    "text": "Libra mi alma, oh Jehová, de labio mentiroso, de la lengua fraudulenta.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019120003",
+    "ref": "Salmos 120:3",
+    "text": "¿Qué te dará, ó qué te aprovechará, oh lengua engañosa?",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019120004",
+    "ref": "Salmos 120:4",
+    "text": "Agudas saetas de valiente, con brasas de enebro.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019120005",
+    "ref": "Salmos 120:5",
+    "text": "¡Ay de mí, que peregrino en Mesech, y habito entre las tiendas de Kedar!",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019120006",
+    "ref": "Salmos 120:6",
+    "text": "Mucho se detiene mi alma con los que aborrecen la paz.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10019120007",
+    "ref": "Salmos 120:7",
+    "text": "Yo soy pacífico: mas ellos, así que hablo, me hacen guerra.",
+    "order": 7,
+    "number": 7
+  }
+]

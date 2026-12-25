@@ -1,14 +1,15 @@
 import { hello } from "./core/hello.js";
 import {
   loadRV1909Index,
-  loadRV1909Book,
+  loadRV1909Chapter,
 } from "./core/rv1909Loader.js";
 import { toolById, renderMenu, getNote, saveNote } from "./core/tools.js";
 
 const CORPUS_TITLE = "Reina Valera 1909";
+const LOAD_TIMEOUT_MS = 10000;
 
 let books = [];
-let bookCache = new Map();
+let chapterCache = new Map(); // key: "01_1" → Segment[]
 let selectedBookFile = null;
 let selectedChapter = null;
 let selectedSegmentId = null;
@@ -51,19 +52,17 @@ function nextChapterRef(file, chapter) {
   return null;
 }
 
-async function loadBook(file) {
-  const cached = bookCache.get(file);
+async function loadChapter(bookFile, chapter) {
+  const key = `${bookFile}_${chapter}`;
+  const cached = chapterCache.get(key);
   if (cached) return cached;
-  const book = await loadRV1909Book(file);
-  bookCache.set(file, book);
-  return book;
+  const segments = await loadRV1909Chapter(bookFile, chapter);
+  chapterCache.set(key, segments);
+  return segments;
 }
 
-function renderLectura(bookName, chapterNumber, segments) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-
-  const versesHtml = segments
+function buildVersesHtml(segments) {
+  return segments
     .slice()
     .sort((a, b) => a.number - b.number)
     .map(
@@ -77,9 +76,9 @@ function renderLectura(bookName, chapterNumber, segments) {
           s.id === selectedSegmentId
             ? `
         <div class="verse-actions">
-          <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
-          <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
-          <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
+          <button class="action-pill" data-action="tool" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
+          <button class="action-pill" data-action="tool" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
+          <button class="action-pill action-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}">+</button>
         </div>
         `
             : ""
@@ -88,6 +87,11 @@ function renderLectura(bookName, chapterNumber, segments) {
     `
     )
     .join("");
+}
+
+function renderLectura(bookName, chapterNumber, segments) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
 
   const prev = prevChapterRef(selectedBookFile, chapterNumber);
   const next = nextChapterRef(selectedBookFile, chapterNumber);
@@ -102,72 +106,41 @@ function renderLectura(bookName, chapterNumber, segments) {
         <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
       </div>
       <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-      <div class="verses">${versesHtml}</div>
+      <div class="verses" id="verses-container">${buildVersesHtml(segments)}</div>
       <div class="chapter-nav">
         <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev ? prev.file : ""}" data-chapter="${prev ? prev.chapter : ""}">◀ Anterior</button>
+        <button class="nav-btn nav-index" data-action="choose">Índice</button>
         <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next ? next.file : ""}" data-chapter="${next ? next.chapter : ""}">Siguiente ▶</button>
       </div>
     </div>
   `;
-
-  attachVerseListeners(container);
-  attachChooseListener(container);
-  attachNavListeners(container);
 }
 
-function attachVerseListeners(container) {
-  container.querySelectorAll(".verse").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      if (e.target.closest("[data-tool]")) return;
-      const id = el.getAttribute("data-segment-id");
-      toggleSegment(id);
-    });
-  });
+function attachDelegateListeners() {
+  const container = document.getElementById("verses-container");
+  if (!container) return;
 
-  container.querySelectorAll(".verse-actions [data-tool]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const toolId = btn.getAttribute("data-tool");
-      const segmentId = btn.getAttribute("data-segment-id");
-      if (!toolId || !segmentId) return;
+  // Un solo listener de click con delegación
+  container.removeEventListener("click", onReadingClick);
+  container.addEventListener("click", onReadingClick);
+}
+
+function onReadingClick(e) {
+  const toolBtn = e.target.closest("[data-action='tool']");
+  if (toolBtn) {
+    e.stopPropagation();
+    const toolId = toolBtn.getAttribute("data-tool");
+    const segmentId = toolBtn.getAttribute("data-segment-id");
+    if (toolId && segmentId) {
       openSheet(toolId, segmentId);
-    });
-  });
-}
+    }
+    return;
+  }
 
-function attachChooseListener(container) {
-  const btn = container.querySelector("#choose-book-btn");
-  if (!btn) return;
-  btn.removeEventListener("click", openChooser);
-  btn.addEventListener("click", openChooser);
-}
-
-function attachNavListeners(container) {
-  container.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.removeEventListener("click", onNavClick);
-    btn.addEventListener("click", onNavClick);
-  });
-}
-
-async function onNavClick(e) {
-  const btn = e.target.closest(".nav-btn");
-  if (!btn || btn.hasAttribute("disabled")) return;
-  const file = btn.getAttribute("data-file");
-  const chapter = parseInt(btn.getAttribute("data-chapter"), 10);
-  await goToChapter(file, chapter);
-}
-
-async function goToChapter(file, chapter) {
-  const entry = bookEntry(file);
-  if (!entry) return;
-  selectedBookFile = file;
-  selectedChapter = chapter;
-  selectedSegmentId = null;
-
-  const book = await loadBook(file);
-  const ch = book.chapters.find((c) => c.number === chapter);
-  if (!ch) return;
-  renderLectura(book.bookName, chapter, ch.segments);
+  const verseEl = e.target.closest("[data-segment-id]");
+  if (!verseEl) return;
+  const id = verseEl.getAttribute("data-segment-id");
+  toggleSegment(id);
 }
 
 async function cargaLectura() {
@@ -183,13 +156,117 @@ async function cargaLectura() {
   `;
 
   try {
-    books = await loadRV1909Index();
-    const genesis = books.find((b) => b.file === "01.content.json") || books[0];
+    books = await withTimeout(loadRV1909Index(), LOAD_TIMEOUT_MS);
+    const genesis = books.find((b) => b.file === "01") || books[0];
     if (!genesis) throw new Error("No se encontraron libros en el índice");
+    selectedBookFile = genesis.file;
+    selectedChapter = genesis.chapters[0];
+    selectedSegmentId = null;
     await goToChapter(genesis.file, genesis.chapters[0]);
   } catch (err) {
+    console.error(err);
     renderError(`No se pudo cargar el índice: ${escapeHtml(String(err.message || err))}`);
   }
+}
+
+async function goToChapter(file, chapter) {
+  const entry = bookEntry(file);
+  if (!entry) return;
+  selectedBookFile = file;
+  selectedChapter = chapter;
+  selectedSegmentId = null;
+
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  container.innerHTML = `
+    <div class="card reading-card">
+      <div class="reading-header">
+        <div class="reading-title">
+          <span class="reading-book">${escapeHtml(entry.bookName)}</span>
+          <span class="reading-chapter"> ${chapter}</span>
+        </div>
+        <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
+      </div>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+      <div class="verses" id="verses-container">
+        <div style="padding:16px;color:var(--text-muted)">Cargando capítulo...</div>
+      </div>
+      <div class="chapter-nav">
+        <button class="nav-btn nav-prev" disabled>◀ Anterior</button>
+        <button class="nav-btn nav-index" data-action="choose">Índice</button>
+        <button class="nav-btn nav-next" disabled>Siguiente ▶</button>
+      </div>
+    </div>
+  `;
+
+  try {
+    const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
+    const book = entry;
+    const prev = prevChapterRef(file, chapter);
+    const next = nextChapterRef(file, chapter);
+    container.innerHTML = `
+      <div class="card reading-card">
+        <div class="reading-header">
+          <div class="reading-title">
+            <span class="reading-book">${escapeHtml(book.bookName)}</span>
+            <span class="reading-chapter"> ${chapter}</span>
+          </div>
+          <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
+        </div>
+        <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+        <div class="verses" id="verses-container">${buildVersesHtml(segments)}</div>
+        <div class="chapter-nav">
+          <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev ? prev.file : ""}" data-chapter="${prev ? prev.chapter : ""}">◀ Anterior</button>
+          <button class="nav-btn nav-index" data-action="choose">Índice</button>
+          <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next ? next.file : ""}" data-chapter="${next ? next.chapter : ""}">Siguiente ▶</button>
+        </div>
+      </div>
+    `;
+    attachDelegateListeners();
+    attachNavListeners(container);
+    attachChooseListener(container);
+    // Scroll al inicio
+    container.scrollTop = 0;
+  } catch (err) {
+    console.error(err);
+    container.innerHTML = `
+      <div class="card reading-card">
+        <div class="reading-header">
+          <div class="reading-title"><span class="reading-book">${escapeHtml(entry.bookName)}</span></div>
+        </div>
+        <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+        <div style="padding:16px;color:var(--text-muted)">Error cargando capítulo: ${escapeHtml(String(err.message || err))}</div>
+        <button class="hello-btn" style="margin-top:12px" onclick="location.reload()">Reintentar</button>
+      </div>
+    `;
+  }
+}
+
+function attachNavListeners(container) {
+  container.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.removeEventListener("click", onNavClick);
+    btn.addEventListener("click", onNavClick);
+  });
+}
+
+async function onNavClick(e) {
+  const btn = e.target.closest(".nav-btn");
+  if (!btn || btn.hasAttribute("disabled")) return;
+  const action = btn.getAttribute("data-action");
+  if (action === "choose") {
+    openChooser();
+    return;
+  }
+  const file = btn.getAttribute("data-file");
+  const chapter = parseInt(btn.getAttribute("data-chapter"), 10);
+  await goToChapter(file, chapter);
+}
+
+function attachChooseListener(container) {
+  const btn = container.querySelector("#choose-book-btn");
+  if (!btn) return;
+  btn.removeEventListener("click", openChooser);
+  btn.addEventListener("click", openChooser);
 }
 
 function renderError(message) {
@@ -206,61 +283,24 @@ function toggleSegment(id) {
   }
   const container = document.getElementById("view-lectura");
   if (!container || !selectedBookFile || selectedChapter === null) return;
-  const entry = bookEntry(selectedBookFile);
-  if (!entry) return;
-  const book = bookCache.get(selectedBookFile);
-  if (!book) return;
-  const ch = book.chapters.find((c) => c.number === selectedChapter);
-  if (!ch) return;
-  renderVersesOnly(ch.segments);
-}
-
-function renderVersesOnly(segments) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-  const versesDiv = container.querySelector(".verses");
-  if (versesDiv) {
-    versesDiv.innerHTML = segments
-      .slice()
-      .sort((a, b) => a.number - b.number)
-      .map(
-        (s) => `
-        <div class="verse ${s.id === selectedSegmentId ? "selected" : ""}" data-segment-id="${s.id}">
-          <div class="verse-line">
-            <span class="verse-number">${s.number}.</span>
-            <p class="verse-text">${escapeHtml(s.text)}</p>
-          </div>
-          ${
-            s.id === selectedSegmentId
-              ? `
-          <div class="verse-actions">
-            <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
-            <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
-            <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
-          </div>
-          `
-              : ""
-          }
-        </div>
-      `
-      )
-      .join("");
-  }
-  attachVerseListeners(container);
+  const versesDiv = container.querySelector("#verses-container");
+  if (!versesDiv) return;
+  const key = `${selectedBookFile}_${selectedChapter}`;
+  const segments = chapterCache.get(key);
+  if (!segments) return;
+  versesDiv.innerHTML = buildVersesHtml(segments);
+  attachDelegateListeners();
 }
 
 function openSheet(toolId, segmentId) {
   selectedSegmentId = segmentId;
 
   let ref = "";
-  const currentFile = selectedBookFile;
-  if (currentFile && selectedChapter !== null) {
-    const book = bookCache.get(currentFile);
-    if (book) {
-      const ch = book.chapters.find((c) => c.number === selectedChapter);
-      const seg = ch ? ch.segments.find((s) => s.id === segmentId) : null;
-      ref = seg ? seg.ref : "";
-    }
+  const key = `${selectedBookFile}_${selectedChapter}`;
+  const segments = chapterCache.get(key);
+  if (segments && selectedChapter !== null) {
+    const seg = segments.find((s) => s.id === segmentId);
+    ref = seg ? seg.ref : "";
   }
 
   const titleEl = document.getElementById("sheet-title");
@@ -315,6 +355,8 @@ function onSheetInput(e) {
   if (!segmentId) return;
   saveNote(segmentId, ta.value);
 }
+
+/* ---------- Selector propio de libros y capítulos ---------- */
 
 function openChooser() {
   const sheet = document.getElementById("bottom-sheet");
@@ -424,6 +466,21 @@ function showChaptersView(file) {
   if (backBtn) backBtn.setAttribute("data-file", file);
   initChooserInteractions();
 }
+
+/* ---------- Utilidad ---------- */
+
+function withTimeout(promise, ms) {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error("Tiempo de espera agotado")), ms);
+  });
+  return Promise.race([promise, timeout]).then((result) => {
+    clearTimeout(timeoutId);
+    return result;
+  });
+}
+
+/* ---------- Router global ---------- */
 
 function initRouter() {
   const tabs = document.querySelectorAll('[data-tab]');

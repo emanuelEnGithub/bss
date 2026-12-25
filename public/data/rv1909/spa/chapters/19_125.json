@@ -1,0 +1,37 @@
+[
+  {
+    "id": "10019125001",
+    "ref": "Salmos 125:1",
+    "text": "Cántico gradual. LOS que confían en Jehová son como el monte de Sión, que no deslizará: estará para siempre.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019125002",
+    "ref": "Salmos 125:2",
+    "text": "Como Jerusalem tiene montes alrededor de ella, así Jehová alrededor de su pueblo desde ahora y para siempre.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019125003",
+    "ref": "Salmos 125:3",
+    "text": "Porque no reposará la vara de la impiedad sobre la suerte de los justos; porque no extiendan los justos sus manos á la iniquidad.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019125004",
+    "ref": "Salmos 125:4",
+    "text": "Haz bien, oh Jehová, á los buenos, y á los que son rectos en sus corazones.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019125005",
+    "ref": "Salmos 125:5",
+    "text": "Mas á los que se apartan tras sus perversidades, Jehová los llevará con los que obran iniquidad: y paz sea sobre Israel.",
+    "order": 5,
+    "number": 5
+  }
+]

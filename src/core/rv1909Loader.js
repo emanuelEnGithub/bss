@@ -9,7 +9,7 @@ function bookNameFromScope(scope) {
 }
 
 function chapterFromScope(scope) {
-  const m = scope.match(/:(\d+)$/);
+  const m = scope.match(/(\d+):(\d+)$/);
   return m ? parseInt(m[1], 10) : null;
 }
 
@@ -34,7 +34,8 @@ async function loadRV1909Index() {
     const scopeEntries = Object.values(scopeObj).flat();
     if (scopeEntries.length === 0) continue;
 
-    const baseFile = file.split("/").pop() ?? file;
+    const m = file.match(/^json\/(\d+)\.content\.json$/);
+    const baseFile = m ? m[1] : file;
     const firstScope = scopeEntries[0];
     const bookName = bookNameFromScope(firstScope);
 
@@ -129,6 +130,14 @@ async function loadRV1909Book(file) {
   return { file, bookName, chapters };
 }
 
+async function loadRV1909Chapter(bookFile, chapter) {
+  const resp = await fetch(`${RV1909_BASE}/chapters/${bookFile}_${chapter}.json`);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando capítulo ${bookFile}_${chapter}`);
+  const verses = await resp.json();
+  if (!Array.isArray(verses)) throw new Error(`El contenido de ${bookFile}_${chapter} no es un array`);
+  return verses;
+}
+
 async function loadRV1909Corpus() {
   return {
     id: "rv1909",
@@ -138,4 +147,4 @@ async function loadRV1909Corpus() {
   };
 }
 
-export { loadRV1909Index, loadRV1909Book, loadRV1909Corpus };
+export { loadRV1909Index, loadRV1909Book, loadRV1909Chapter, loadRV1909Corpus };

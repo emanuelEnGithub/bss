@@ -1,0 +1,51 @@
+[
+  {
+    "id": "10019110001",
+    "ref": "Salmos 110:1",
+    "text": "Salmo de David. JEHOVÁ dijo á mi Señor: Siéntate á mi diestra, en tanto que pongo tus enemigos por estrado de tus pies.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019110002",
+    "ref": "Salmos 110:2",
+    "text": "La vara de tu fortaleza enviará Jehová desde Sión: domina en medio de tus enemigos.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019110003",
+    "ref": "Salmos 110:3",
+    "text": "Tu pueblo serálo de buena voluntad en el día de tu poder, en la hermosura de la santidad: desde el seno de la aurora, tienes tú el rocío de tu juventud.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019110004",
+    "ref": "Salmos 110:4",
+    "text": "Juró Jehová, y no se arrepentirá: Tú eres sacerdote para siempre según el orden de Melchîsedech.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019110005",
+    "ref": "Salmos 110:5",
+    "text": "El Señor á tu diestra herirá á los reyes en el día de su furor.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019110006",
+    "ref": "Salmos 110:6",
+    "text": "Juzgará en las gentes, llenarálas de cadáveres: herirá las cabezas en muchas tierras.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10019110007",
+    "ref": "Salmos 110:7",
+    "text": "Del arroyo beberá en el camino: por lo cual levantará cabeza.",
+    "order": 7,
+    "number": 7
+  }
+]

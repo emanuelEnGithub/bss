@@ -1,0 +1,65 @@
+[
+  {
+    "id": "10019122001",
+    "ref": "Salmos 122:1",
+    "text": "Cántico gradual: de David. YO me alegré con los que me decían: A la casa de Jehová iremos.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019122002",
+    "ref": "Salmos 122:2",
+    "text": "Nuestros pies estuvieron en tus puertas, oh Jerusalem;",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019122003",
+    "ref": "Salmos 122:3",
+    "text": "Jerusalem, que se ha edificado como una ciudad que está bien unida entre sí.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019122004",
+    "ref": "Salmos 122:4",
+    "text": "Y allá subieron las tribus, las tribus de JAH, conforme al testimonio dado á Israel, para alabar el nombre de Jehová.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019122005",
+    "ref": "Salmos 122:5",
+    "text": "Porque allá están las sillas del juicio, las sillas de la casa de David.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019122006",
+    "ref": "Salmos 122:6",
+    "text": "Pedid la paz de Jerusalem: sean prosperados los que te aman.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10019122007",
+    "ref": "Salmos 122:7",
+    "text": "Haya paz en tu antemuro, y descanso en tus palacios.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10019122008",
+    "ref": "Salmos 122:8",
+    "text": "Por amor de mis hermanos y mis compañeros hablaré ahora paz de ti.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10019122009",
+    "ref": "Salmos 122:9",
+    "text": "A causa de la casa de Jehová nuestro Dios, buscaré bien para ti.",
+    "order": 9,
+    "number": 9
+  }
+]

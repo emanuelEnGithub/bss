@@ -1,0 +1,506 @@
+[
+  {
+    "id": "10019078001",
+    "ref": "Salmos 78:1",
+    "text": "Masquil de Asaph. ESCUCHA, pueblo mío, mi ley: inclinad vuestro oído á las palabras de mi boca.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019078002",
+    "ref": "Salmos 78:2",
+    "text": "Abriré mi boca en parábola; hablaré cosas reservadas de antiguo:",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019078003",
+    "ref": "Salmos 78:3",
+    "text": "Las cuales hemos oído y entendido; que nuestros padres nos las contaron.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019078004",
+    "ref": "Salmos 78:4",
+    "text": "No las encubriremos á sus hijos, contando á la generación venidera las alabanzas de Jehová, y su fortaleza, y sus maravillas que hizo.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019078005",
+    "ref": "Salmos 78:5",
+    "text": "El estableció testimonio en Jacob, y pusó ley en Israel; la cual mandó á nuestros padres que la notificasen á sus hijos;",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019078006",
+    "ref": "Salmos 78:6",
+    "text": "Para que lo sepa la generación venidera, y los hijos que nacerán; y los que se levantarán, lo cuenten á sus hijos;",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10019078007",
+    "ref": "Salmos 78:7",
+    "text": "A fin de que pongan en Dios su confianza, y no se olviden de las obras de Dios, y guarden sus mandamientos:",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10019078008",
+    "ref": "Salmos 78:8",
+    "text": "Y no sean como sus padres, generación contumaz y rebelde; generación que no apercibió su corazón, ni fué fiel para con Dios su espíritu.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10019078009",
+    "ref": "Salmos 78:9",
+    "text": "Los hijos de Ephraim armados, flecheros, volvieron las espaldas el día de la batalla.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10019078010",
+    "ref": "Salmos 78:10",
+    "text": "No guardaron el pacto de Dios, ni quisieron andar en su ley:",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10019078011",
+    "ref": "Salmos 78:11",
+    "text": "Antes se olvidaron de sus obras, y de sus maravillas que les había mostrado.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10019078012",
+    "ref": "Salmos 78:12",
+    "text": "Delante de sus padres hizo maravillas en la tierra de Egipto, en el campo de Zoán.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10019078013",
+    "ref": "Salmos 78:13",
+    "text": "Rompió la mar, é hízolos pasar; é hizo estar las aguas como en un montón.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10019078014",
+    "ref": "Salmos 78:14",
+    "text": "Y llevólos de día con nube, y toda la noche con resplandor de fuego.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10019078015",
+    "ref": "Salmos 78:15",
+    "text": "Hendió las peñas en el desierto: y dióles á beber como de grandes abismos;",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10019078016",
+    "ref": "Salmos 78:16",
+    "text": "Pues sacó de la peña corrientes, é hizo descender aguas como ríos.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10019078017",
+    "ref": "Salmos 78:17",
+    "text": "Empero aun tornaron á pecar contra él, enojando en la soledad al Altísimo.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10019078018",
+    "ref": "Salmos 78:18",
+    "text": "Pues tentaron á Dios en su corazón, pidiendo comida á su gusto.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10019078019",
+    "ref": "Salmos 78:19",
+    "text": "Y hablaron contra Dios, diciendo: ¿Podrá poner mesa en el desierto?",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10019078020",
+    "ref": "Salmos 78:20",
+    "text": "He aquí ha herido la peña, y corrieron aguas, y arroyos salieron ondeando: ¿podrá también dar pan? ¿aparejará carne á su pueblo?",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10019078021",
+    "ref": "Salmos 78:21",
+    "text": "Por tanto oyó Jehová, é indignóse: y encendióse el fuego contra Jacob, y el furor subió también contra Israel;",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10019078022",
+    "ref": "Salmos 78:22",
+    "text": "Por cuanto no habían creído á Dios, ni habían confiado en su salud:",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10019078023",
+    "ref": "Salmos 78:23",
+    "text": "A pesar de que mandó á las nubes de arriba, y abrió las puertas de los cielos,",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10019078024",
+    "ref": "Salmos 78:24",
+    "text": "E hizo llover sobre ellos maná para comer, y dióles trigo de los cielos.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10019078025",
+    "ref": "Salmos 78:25",
+    "text": "Pan de nobles comió el hombre: envióles comida á hartura.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10019078026",
+    "ref": "Salmos 78:26",
+    "text": "Movió el solano en el cielo, y trajo con su fortaleza el austro.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10019078027",
+    "ref": "Salmos 78:27",
+    "text": "E hizo llover sobre ellos carne como polvo, y aves de alas como arena de la mar.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10019078028",
+    "ref": "Salmos 78:28",
+    "text": "E hízolas caer en medio de su campo, alrededor de sus tiendas.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10019078029",
+    "ref": "Salmos 78:29",
+    "text": "Y comieron, y hartáronse mucho: cumplióles pues su deseo.",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10019078030",
+    "ref": "Salmos 78:30",
+    "text": "No habían quitado de sí su deseo, aun estaba su vianda en su boca,",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10019078031",
+    "ref": "Salmos 78:31",
+    "text": "Cuando vino sobre ellos el furor de Dios, y mató los más robustos de ellos, y derribó los escogidos de Israel.",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10019078032",
+    "ref": "Salmos 78:32",
+    "text": "Con todo esto pecaron aún, y no dieron crédito á sus maravillas.",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10019078033",
+    "ref": "Salmos 78:33",
+    "text": "Consumió por tanto en nada sus días, y sus años en la tribulación.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10019078034",
+    "ref": "Salmos 78:34",
+    "text": "Si los mataba, entonces buscaban á Dios; entonces se volvían solícitos en busca suya.",
+    "order": 34,
+    "number": 34
+  },
+  {
+    "id": "10019078035",
+    "ref": "Salmos 78:35",
+    "text": "Y acordábanse que Dios era su refugio, y el Dios Alto su redentor.",
+    "order": 35,
+    "number": 35
+  },
+  {
+    "id": "10019078036",
+    "ref": "Salmos 78:36",
+    "text": "Mas le lisonjeaban con su boca, y con su lengua le mentían:",
+    "order": 36,
+    "number": 36
+  },
+  {
+    "id": "10019078037",
+    "ref": "Salmos 78:37",
+    "text": "Pues sus corazones no eran rectos con él, ni estuvieron firmes en su pacto.",
+    "order": 37,
+    "number": 37
+  },
+  {
+    "id": "10019078038",
+    "ref": "Salmos 78:38",
+    "text": "Empero él misericordioso, perdonaba la maldad, y no los destruía: y abundó para apartar su ira, y no despertó todo su enojo.",
+    "order": 38,
+    "number": 38
+  },
+  {
+    "id": "10019078039",
+    "ref": "Salmos 78:39",
+    "text": "Y acordóse que eran carne; soplo que va y no vuelve.",
+    "order": 39,
+    "number": 39
+  },
+  {
+    "id": "10019078040",
+    "ref": "Salmos 78:40",
+    "text": "¡Cuántas veces lo ensañaron en el desierto, lo enojaron en la soledad!",
+    "order": 40,
+    "number": 40
+  },
+  {
+    "id": "10019078041",
+    "ref": "Salmos 78:41",
+    "text": "Y volvían, y tentaban á Dios, y ponían límite al Santo de Israel.",
+    "order": 41,
+    "number": 41
+  },
+  {
+    "id": "10019078042",
+    "ref": "Salmos 78:42",
+    "text": "No se acordaron de su mano, del día que los redimió de angustia;",
+    "order": 42,
+    "number": 42
+  },
+  {
+    "id": "10019078043",
+    "ref": "Salmos 78:43",
+    "text": "Cuando puso en Egipto sus señales, y sus maravillas en el campo de Zoán;",
+    "order": 43,
+    "number": 43
+  },
+  {
+    "id": "10019078044",
+    "ref": "Salmos 78:44",
+    "text": "Y volvió sus ríos en sangre, y sus corrientes, porque no bebiesen.",
+    "order": 44,
+    "number": 44
+  },
+  {
+    "id": "10019078045",
+    "ref": "Salmos 78:45",
+    "text": "Envió entre ellos una mistura de moscas que los comían, y ranas que los destruyeron.",
+    "order": 45,
+    "number": 45
+  },
+  {
+    "id": "10019078046",
+    "ref": "Salmos 78:46",
+    "text": "Dió también al pulgón sus frutos, y sus trabajos á la langosta.",
+    "order": 46,
+    "number": 46
+  },
+  {
+    "id": "10019078047",
+    "ref": "Salmos 78:47",
+    "text": "Sus viñas destruyó con granizo, y sus higuerales con piedra;",
+    "order": 47,
+    "number": 47
+  },
+  {
+    "id": "10019078048",
+    "ref": "Salmos 78:48",
+    "text": "Y entregó al pedrisco sus bestias, y al fuego sus ganados.",
+    "order": 48,
+    "number": 48
+  },
+  {
+    "id": "10019078049",
+    "ref": "Salmos 78:49",
+    "text": "Envió sobre ellos el furor de su saña, ira y enojo y angustia, con misión de malos ángeles.",
+    "order": 49,
+    "number": 49
+  },
+  {
+    "id": "10019078050",
+    "ref": "Salmos 78:50",
+    "text": "Dispuso el camino á su furor; no eximió la vida de ellos de la muerte, sino que entregó su vida á la mortandad.",
+    "order": 50,
+    "number": 50
+  },
+  {
+    "id": "10019078051",
+    "ref": "Salmos 78:51",
+    "text": "E hirió á todo primogénito en Egipto, las primicias de las fuerzas en las tiendas de Châm.",
+    "order": 51,
+    "number": 51
+  },
+  {
+    "id": "10019078052",
+    "ref": "Salmos 78:52",
+    "text": "Empero hizo salir á su pueblo como ovejas, y llevólos por el desierto, como un rebaño.",
+    "order": 52,
+    "number": 52
+  },
+  {
+    "id": "10019078053",
+    "ref": "Salmos 78:53",
+    "text": "Y guiólos con seguridad, que no tuvieron miedo; y la mar cubrió á sus enemigos.",
+    "order": 53,
+    "number": 53
+  },
+  {
+    "id": "10019078054",
+    "ref": "Salmos 78:54",
+    "text": "Metiólos después en los términos de su santuario, en este monte que ganó su mano derecha.",
+    "order": 54,
+    "number": 54
+  },
+  {
+    "id": "10019078055",
+    "ref": "Salmos 78:55",
+    "text": "Y echó las gentes de delante de ellos, y repartióles una herencia con cuerdas; é hizo habitar en sus moradas á las tribus de Israel.",
+    "order": 55,
+    "number": 55
+  },
+  {
+    "id": "10019078056",
+    "ref": "Salmos 78:56",
+    "text": "Mas tentaron y enojaron al Dios Altísimo, y no guardaron sus testimonios;",
+    "order": 56,
+    "number": 56
+  },
+  {
+    "id": "10019078057",
+    "ref": "Salmos 78:57",
+    "text": "Sino que se volvieron, y se rebelaron como sus padres: volviéronse como arco engañoso.",
+    "order": 57,
+    "number": 57
+  },
+  {
+    "id": "10019078058",
+    "ref": "Salmos 78:58",
+    "text": "Y enojáronlo con sus altos, y provocáronlo á celo con sus esculturas.",
+    "order": 58,
+    "number": 58
+  },
+  {
+    "id": "10019078059",
+    "ref": "Salmos 78:59",
+    "text": "Oyólo Dios, y enojóse, y en gran manera aborreció á Israel.",
+    "order": 59,
+    "number": 59
+  },
+  {
+    "id": "10019078060",
+    "ref": "Salmos 78:60",
+    "text": "Dejó por tanto el tabernáculo de Silo, la tienda en que habitó entre los hombres;",
+    "order": 60,
+    "number": 60
+  },
+  {
+    "id": "10019078061",
+    "ref": "Salmos 78:61",
+    "text": "Y dió en cautividad su fortaleza, y su gloria en mano del enemigo.",
+    "order": 61,
+    "number": 61
+  },
+  {
+    "id": "10019078062",
+    "ref": "Salmos 78:62",
+    "text": "Entregó también su pueblo á cuchillo, y airóse contra su heredad.",
+    "order": 62,
+    "number": 62
+  },
+  {
+    "id": "10019078063",
+    "ref": "Salmos 78:63",
+    "text": "El fuego devoró sus mancebos, y sus vírgenes no fueron loadas en cantos nupciales.",
+    "order": 63,
+    "number": 63
+  },
+  {
+    "id": "10019078064",
+    "ref": "Salmos 78:64",
+    "text": "Sus sacerdotes cayeron á cuchillo, y sus viudas no lamentaron.",
+    "order": 64,
+    "number": 64
+  },
+  {
+    "id": "10019078065",
+    "ref": "Salmos 78:65",
+    "text": "Entonces despertó el Señor á la manera del que ha dormido, como un valiente que grita excitado del vino:",
+    "order": 65,
+    "number": 65
+  },
+  {
+    "id": "10019078066",
+    "ref": "Salmos 78:66",
+    "text": "E hirió á sus enemigos en las partes posteriores: dióles perpetua afrenta.",
+    "order": 66,
+    "number": 66
+  },
+  {
+    "id": "10019078067",
+    "ref": "Salmos 78:67",
+    "text": "Y desechó el tabernáculo de José, y no escogió la tribu de Ephraim;",
+    "order": 67,
+    "number": 67
+  },
+  {
+    "id": "10019078068",
+    "ref": "Salmos 78:68",
+    "text": "Sino que escogió la tribu de Judá, el monte de Sión, al cual amó.",
+    "order": 68,
+    "number": 68
+  },
+  {
+    "id": "10019078069",
+    "ref": "Salmos 78:69",
+    "text": "Y edificó su santuario á manera de eminencia, como la tierra que cimentó para siempre.",
+    "order": 69,
+    "number": 69
+  },
+  {
+    "id": "10019078070",
+    "ref": "Salmos 78:70",
+    "text": "Y eligió á David su siervo, y tomólo de las majadas de las ovejas:",
+    "order": 70,
+    "number": 70
+  },
+  {
+    "id": "10019078071",
+    "ref": "Salmos 78:71",
+    "text": "De tras las paridas lo trajo, para que apacentase á Jacob su pueblo, y á Israel su heredad.",
+    "order": 71,
+    "number": 71
+  },
+  {
+    "id": "10019078072",
+    "ref": "Salmos 78:72",
+    "text": "Y apacentólos con entereza de su corazón; y pastoreólos con la pericia de sus manos.",
+    "order": 72,
+    "number": 72
+  }
+]

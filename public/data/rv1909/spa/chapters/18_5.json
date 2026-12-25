@@ -1,0 +1,191 @@
+[
+  {
+    "id": "10018005001",
+    "ref": "Job 5:1",
+    "text": "AHORA pues da voces, si habrá quien te responda; ¿y á cuál de los santos te volverás?",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10018005002",
+    "ref": "Job 5:2",
+    "text": "Es cierto que al necio la ira lo mata, y al codicioso consume la envidia.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10018005003",
+    "ref": "Job 5:3",
+    "text": "Yo he visto al necio que echaba raíces, y en la misma hora maldije su habitación.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10018005004",
+    "ref": "Job 5:4",
+    "text": "Sus hijos estarán lejos de la salud, y en la puerta serán quebrantados, y no habrá quien los libre.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10018005005",
+    "ref": "Job 5:5",
+    "text": "Su mies comerán los hambrientos, y sacaránla de entre las espinas, y los sedientos beberán su hacienda.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10018005006",
+    "ref": "Job 5:6",
+    "text": "Porque la iniquidad no sale del polvo, ni la molestia brota de la tierra.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10018005007",
+    "ref": "Job 5:7",
+    "text": "Empero como las centellas se levantan para volar por el aire, así el hombre nace para la aflicción.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10018005008",
+    "ref": "Job 5:8",
+    "text": "Ciertamente yo buscaría á Dios, y depositaría en él mis negocios:",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10018005009",
+    "ref": "Job 5:9",
+    "text": "El cual hace cosas grandes é inescrutables, y maravillas que no tienen cuento:",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10018005010",
+    "ref": "Job 5:10",
+    "text": "Que da la lluvia sobre la haz de la tierra, y envía las aguas por los campos:",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10018005011",
+    "ref": "Job 5:11",
+    "text": "Que pone los humildes en altura, y los enlutados son levantados á salud:",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10018005012",
+    "ref": "Job 5:12",
+    "text": "Que frustra los pensamientos de los astutos, para que sus manos no hagan nada:",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10018005013",
+    "ref": "Job 5:13",
+    "text": "Que prende á los sabios en la astucia de ellos, y el consejo de los perversos es entontecido;",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10018005014",
+    "ref": "Job 5:14",
+    "text": "De día se topan con tinieblas, y en mitad del día andan á tientas como de noche:",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10018005015",
+    "ref": "Job 5:15",
+    "text": "Y libra de la espada al pobre, de la boca de los impíos, y de la mano violenta;",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10018005016",
+    "ref": "Job 5:16",
+    "text": "Pues es esperanza al menesteroso, y la iniquidad cerrará su boca.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10018005017",
+    "ref": "Job 5:17",
+    "text": "He aquí, bienaventurado es el hombre á quien Dios castiga: por tanto no menosprecies la corrección del Todopoderoso.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10018005018",
+    "ref": "Job 5:18",
+    "text": "Porque él es el que hace la llaga, y él la vendará: él hiere, y sus manos curan.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10018005019",
+    "ref": "Job 5:19",
+    "text": "En seis tribulaciones te librará, y en la séptima no te tocará el mal.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10018005020",
+    "ref": "Job 5:20",
+    "text": "En el hambre te redimirá de la muerte, y en la guerra de las manos de la espada.",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10018005021",
+    "ref": "Job 5:21",
+    "text": "Del azote de la lengua serás encubierto; ni temerás de la destrucción cuando viniere.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10018005022",
+    "ref": "Job 5:22",
+    "text": "De la destrucción y del hambre te reirás, y no temerás de las bestias del campo:",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10018005023",
+    "ref": "Job 5:23",
+    "text": "Pues aun con las piedras del campo tendrás tu concierto, y las bestias del campo te serán pacíficas.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10018005024",
+    "ref": "Job 5:24",
+    "text": "Y sabrás que hay paz en tu tienda; y visitarás tu morada, y no pecarás.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10018005025",
+    "ref": "Job 5:25",
+    "text": "Asimismo echarás de ver que tu simiente es mucha, y tu prole como la hierba de la tierra.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10018005026",
+    "ref": "Job 5:26",
+    "text": "Y vendrás en la vejez á la sepultura, como el montón de trigo que se coge á su tiempo.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10018005027",
+    "ref": "Job 5:27",
+    "text": "He aquí lo que hemos inquirido, lo cual es así: óyelo, y juzga tú para contigo.",
+    "order": 27,
+    "number": 27
+  }
+]

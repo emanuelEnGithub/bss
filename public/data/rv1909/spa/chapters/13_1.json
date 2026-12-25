@@ -1,0 +1,380 @@
+[
+  {
+    "id": "10013001001",
+    "ref": "1 Crónicas 1:1",
+    "text": "ADAM, Seth, Enos,",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10013001002",
+    "ref": "1 Crónicas 1:2",
+    "text": "Cainán, Mahalaleel, Jared,",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10013001003",
+    "ref": "1 Crónicas 1:3",
+    "text": "Enoch, Mathusalem, Lamech,",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10013001004",
+    "ref": "1 Crónicas 1:4",
+    "text": "Noé, Sem, Châm, y Japhet.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10013001005",
+    "ref": "1 Crónicas 1:5",
+    "text": "Los hijos de Japhet: Gomer, Magog, Dadai, Javán, Tubal, Mesec, y Thiras.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10013001006",
+    "ref": "1 Crónicas 1:6",
+    "text": "Los hijos de Gomer: Askenaz, Riphath, y Thogorma.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10013001007",
+    "ref": "1 Crónicas 1:7",
+    "text": "Los hijos de Javán: Elisa, Tharsis, Chîthim, y Dodanim.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10013001008",
+    "ref": "1 Crónicas 1:8",
+    "text": "Los hijos de Châm: Chûs, Misraim, Phuth, y Canaán.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10013001009",
+    "ref": "1 Crónicas 1:9",
+    "text": "Los hijos de Chûs: Seba, Havila, Sabtha, Raema, y Sabtechâ. Y los hijos de Raema: Seba y Dedán.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10013001010",
+    "ref": "1 Crónicas 1:10",
+    "text": "Chûs engendró á Nimrod: éste comenzó á ser poderoso en la tierra.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10013001011",
+    "ref": "1 Crónicas 1:11",
+    "text": "Misram engendró á Ludim, Ananim, Laabim, Nephtuim,",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10013001012",
+    "ref": "1 Crónicas 1:12",
+    "text": "Phetrusim y Casluim: de éstos salieron los Filisteos, y los Caphtoreos.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10013001013",
+    "ref": "1 Crónicas 1:13",
+    "text": "Canaán engendró á Sidón, su primogénito;",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10013001014",
+    "ref": "1 Crónicas 1:14",
+    "text": "Y al Hetheo, y al Jebuseo, y al Amorrheo, y al Gergeseo;",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10013001015",
+    "ref": "1 Crónicas 1:15",
+    "text": "Y al Heveo, y al Araceo, y al Sineo;",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10013001016",
+    "ref": "1 Crónicas 1:16",
+    "text": "Al Aradeo, y al Samareo, y al Hamatheo.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10013001017",
+    "ref": "1 Crónicas 1:17",
+    "text": "Los hijos de Sem: Elam, Assur, Arphaxad, Lud, Aram, Hus, Hul, Gether, y Mesec.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10013001018",
+    "ref": "1 Crónicas 1:18",
+    "text": "Arphaxad engendró á Sela, y Sela engendró á Heber.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10013001019",
+    "ref": "1 Crónicas 1:19",
+    "text": "Y á Heber nacieron dos hijos: el nombre del uno fué Peleg, por cuanto en sus días fué dividida la tierra; y el nombre de su hermano fué Joctán.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10013001020",
+    "ref": "1 Crónicas 1:20",
+    "text": "Y Joctán engendró á Elmodad, Seleph, Asarmaveth, y Jera,",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10013001021",
+    "ref": "1 Crónicas 1:21",
+    "text": "A Adoram también, á Uzal, Dicla,",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10013001022",
+    "ref": "1 Crónicas 1:22",
+    "text": "Hebal, Abimael, Seba,",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10013001023",
+    "ref": "1 Crónicas 1:23",
+    "text": "Ophir, Havila, y Jobab: todos hijos de Joctán.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10013001024",
+    "ref": "1 Crónicas 1:24",
+    "text": "Sem, Arphaxad, Sela,",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10013001025",
+    "ref": "1 Crónicas 1:25",
+    "text": "Heber, Peleg, Reu,",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10013001026",
+    "ref": "1 Crónicas 1:26",
+    "text": "Serug, Nachôr, Thare,",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10013001027",
+    "ref": "1 Crónicas 1:27",
+    "text": "Y Abram, el cual es Abraham.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10013001028",
+    "ref": "1 Crónicas 1:28",
+    "text": "Los hijos de Abraham: Isaac é Ismael.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10013001029",
+    "ref": "1 Crónicas 1:29",
+    "text": "Y estas son sus descendencias: el primogénito de Ismael, Nabajoth; después Cedar, Adbeel, Misam,",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10013001030",
+    "ref": "1 Crónicas 1:30",
+    "text": "Misma, Duma, Maasa, Hadad, Thema, Jetur, Naphis, y Cedma. Estos son los hijos de Ismael.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10013001031",
+    "ref": "1 Crónicas 1:31",
+    "text": "Y Cethura, concubina de Abraham, parió á Zimram, Jocsán, Medán, Madián, Isbac, y á Súa.",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10013001032",
+    "ref": "1 Crónicas 1:32",
+    "text": "Los hijos de Jobsán: Seba y Dedán.",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10013001033",
+    "ref": "1 Crónicas 1:33",
+    "text": "Los hijos de Madián: Epha, Epher, Henoch, Abida, y Eldaa; todos estos fueron hijos de Cethura.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10013001034",
+    "ref": "1 Crónicas 1:34",
+    "text": "Y Abraham engendró á Isaac: y los hijos de Isaac fueron Esaú é Israel.",
+    "order": 34,
+    "number": 34
+  },
+  {
+    "id": "10013001035",
+    "ref": "1 Crónicas 1:35",
+    "text": "Los hijos de Esaú: Eliphas, Rehuel, Jeus, Jalam, y Cora.",
+    "order": 35,
+    "number": 35
+  },
+  {
+    "id": "10013001036",
+    "ref": "1 Crónicas 1:36",
+    "text": "Los hijos de Eliphas: Themán, Omar, Sephi, Hatham, Chênas, Timna, y Amalec.",
+    "order": 36,
+    "number": 36
+  },
+  {
+    "id": "10013001037",
+    "ref": "1 Crónicas 1:37",
+    "text": "Los hijos de Rehuel: Nahath, Zera, Samma, y Mizza.",
+    "order": 37,
+    "number": 37
+  },
+  {
+    "id": "10013001038",
+    "ref": "1 Crónicas 1:38",
+    "text": "Los hijos de Seir: Lotán, Sobal, Sibeón, Ana, Disón, Eser, y Disán.",
+    "order": 38,
+    "number": 38
+  },
+  {
+    "id": "10013001039",
+    "ref": "1 Crónicas 1:39",
+    "text": "Los hijos de Lotán: Hori, y Homam: y Timna fué hermana de Lotán.",
+    "order": 39,
+    "number": 39
+  },
+  {
+    "id": "10013001040",
+    "ref": "1 Crónicas 1:40",
+    "text": "Los hijos de Sobal: Alian, Manahach, Ebal, Sephi y Oman. Los hijos de Sibehom: Aia y Ana.",
+    "order": 40,
+    "number": 40
+  },
+  {
+    "id": "10013001041",
+    "ref": "1 Crónicas 1:41",
+    "text": "Disón fué hijo de Ana: y los hijos de Disón; Hamrán, Hesbán, Ithran y Chêrán.",
+    "order": 41,
+    "number": 41
+  },
+  {
+    "id": "10013001042",
+    "ref": "1 Crónicas 1:42",
+    "text": "Los hijos de Eser: Bilham, Zaaván, y Jaacán. Los hijos de Disán: Hus y Arán.",
+    "order": 42,
+    "number": 42
+  },
+  {
+    "id": "10013001043",
+    "ref": "1 Crónicas 1:43",
+    "text": "Y estos son los reyes que reinaron en la tierra de Edom, antes que reinase rey sobre los hijos de Israel: Belah, hijo de Beor; y el nombre de su ciudad fué Dinaba.",
+    "order": 43,
+    "number": 43
+  },
+  {
+    "id": "10013001044",
+    "ref": "1 Crónicas 1:44",
+    "text": "Y muerto Belah, reinó en su lugar Jobab hijo de Zera, de Bosra.",
+    "order": 44,
+    "number": 44
+  },
+  {
+    "id": "10013001045",
+    "ref": "1 Crónicas 1:45",
+    "text": "Y muerto Jobab, reinó en su lugar Husam, de la tierra de los Themanos.",
+    "order": 45,
+    "number": 45
+  },
+  {
+    "id": "10013001046",
+    "ref": "1 Crónicas 1:46",
+    "text": "Muerto Husam, reinó en su lugar Adad hijo de Bedad, el cual hirió á Madián en la campaña de Moab: y el nombre de su ciudad fué Avith.",
+    "order": 46,
+    "number": 46
+  },
+  {
+    "id": "10013001047",
+    "ref": "1 Crónicas 1:47",
+    "text": "Muerto Adad, reinó en su lugar Samla, de Masreca.",
+    "order": 47,
+    "number": 47
+  },
+  {
+    "id": "10013001048",
+    "ref": "1 Crónicas 1:48",
+    "text": "Muerto también Samla, reinó en su lugar Saúl de Rehoboth, que está junto al río.",
+    "order": 48,
+    "number": 48
+  },
+  {
+    "id": "10013001049",
+    "ref": "1 Crónicas 1:49",
+    "text": "Y muerto Saúl, reinó en su lugar Baal-hanán hijo de Achbor.",
+    "order": 49,
+    "number": 49
+  },
+  {
+    "id": "10013001050",
+    "ref": "1 Crónicas 1:50",
+    "text": "Y muerto Baal-hanán, reinó en su lugar Adad, el nombre de cuya ciudad fué Pai; y el nombre de su mujer Meetabel, hija de Matred, y ésta de Mezaab.",
+    "order": 50,
+    "number": 50
+  },
+  {
+    "id": "10013001051",
+    "ref": "1 Crónicas 1:51",
+    "text": "Muerto Adad, sucedieron los duques en Edom: el duque Timna, el duque Alia, el duque Jetheth,",
+    "order": 51,
+    "number": 51
+  },
+  {
+    "id": "10013001052",
+    "ref": "1 Crónicas 1:52",
+    "text": "El duque Oholibama, el duque Ela, el duque Phinón,",
+    "order": 52,
+    "number": 52
+  },
+  {
+    "id": "10013001053",
+    "ref": "1 Crónicas 1:53",
+    "text": "El duque Chênaz, el duque Themán, el duque Mibzar,",
+    "order": 53,
+    "number": 53
+  },
+  {
+    "id": "10013001054",
+    "ref": "1 Crónicas 1:54",
+    "text": "El duque Magdiel, el duque Iram. Estos fueron los duques de Edom.",
+    "order": 54,
+    "number": 54
+  }
+]

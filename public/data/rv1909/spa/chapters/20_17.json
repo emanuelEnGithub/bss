@@ -1,0 +1,198 @@
+[
+  {
+    "id": "10020017001",
+    "ref": "Proverbios 17:1",
+    "text": "MEJOR es un bocado seco, y en paz, que la casa de contienda llena de víctimas.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10020017002",
+    "ref": "Proverbios 17:2",
+    "text": "El siervo prudente se enseñoreará del hijo que deshonra, y entre los hermanos partirá la herencia.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10020017003",
+    "ref": "Proverbios 17:3",
+    "text": "El crisol para la plata, y la hornaza para el oro: mas Jehová prueba los corazones.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10020017004",
+    "ref": "Proverbios 17:4",
+    "text": "El malo está atento al labio inicuo; y el mentiroso escucha á la lengua detractora.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10020017005",
+    "ref": "Proverbios 17:5",
+    "text": "El que escarnece al pobre, afrenta á su Hacedor: y el que se alegra en la calamidad, no quedará sin castigo.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10020017006",
+    "ref": "Proverbios 17:6",
+    "text": "Corona de los viejos son los hijos de los hijos; y la honra de los hijos, sus padres.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10020017007",
+    "ref": "Proverbios 17:7",
+    "text": "No conviene al necio la altilocuencia: ¡cuánto menos al príncipe el labio mentiroso!",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10020017008",
+    "ref": "Proverbios 17:8",
+    "text": "Piedra preciosa es el cohecho en ojos de sus dueños: á donde quiera que se vuelve, da prosperidad.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10020017009",
+    "ref": "Proverbios 17:9",
+    "text": "El que cubre la prevaricación, busca amistad: mas el que reitera la palabra, aparta al amigo.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10020017010",
+    "ref": "Proverbios 17:10",
+    "text": "Aprovecha la reprensión en el entendido, más que si cien veces hiriese en el necio.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10020017011",
+    "ref": "Proverbios 17:11",
+    "text": "El rebelde no busca sino mal; y mensajero cruel será contra él enviado.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10020017012",
+    "ref": "Proverbios 17:12",
+    "text": "Mejor es se encuentre un hombre con una osa á la cual han robado sus cachorros, que con un fatuo en su necedad.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10020017013",
+    "ref": "Proverbios 17:13",
+    "text": "El que da mal por bien, no se apartará el mal de su casa.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10020017014",
+    "ref": "Proverbios 17:14",
+    "text": "El que comienza la pendencia es como quien suelta las aguas: deja pues la porfía, antes que se enmarañe.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10020017015",
+    "ref": "Proverbios 17:15",
+    "text": "El que justifica al impío, y el que condena al justo, ambos á dos son abominación á Jehová.",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10020017016",
+    "ref": "Proverbios 17:16",
+    "text": "¿De qué sirve el precio en la mano del necio para comprar sabiduría, no teniendo entendimiento?",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10020017017",
+    "ref": "Proverbios 17:17",
+    "text": "En todo tiempo ama el amigo; y el hermano para la angustia es nacido.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10020017018",
+    "ref": "Proverbios 17:18",
+    "text": "El hombre falto de entendimiento toca la mano, fiando á otro delante de su amigo.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10020017019",
+    "ref": "Proverbios 17:19",
+    "text": "La prevaricación ama el que ama pleito; y el que alza su portada, quebrantamiento busca.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10020017020",
+    "ref": "Proverbios 17:20",
+    "text": "El perverso de corazón nunca hallará bien: y el que revuelve con su lengua, caerá en mal.",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10020017021",
+    "ref": "Proverbios 17:21",
+    "text": "El que engendra al necio, para su tristeza lo engendra: y el padre del fatuo no se alegrará.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10020017022",
+    "ref": "Proverbios 17:22",
+    "text": "El corazón alegre produce buena disposición: mas el espíritu triste seca los huesos.",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10020017023",
+    "ref": "Proverbios 17:23",
+    "text": "El impío toma dádiva del seno, para pervertir las sendas del derecho.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10020017024",
+    "ref": "Proverbios 17:24",
+    "text": "En el rostro del entendido aparece la sabiduría: mas los ojos del necio vagan hasta el cabo de la tierra.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10020017025",
+    "ref": "Proverbios 17:25",
+    "text": "El hijo necio es enojo á su padre, y amargura á la que lo engendró.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10020017026",
+    "ref": "Proverbios 17:26",
+    "text": "Ciertamente no es bueno condenar al justo, ni herir á los príncipes que hacen lo recto.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10020017027",
+    "ref": "Proverbios 17:27",
+    "text": "Detiene sus dichos el que tiene sabiduría: de prudente espíritu es el hombre entendido.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10020017028",
+    "ref": "Proverbios 17:28",
+    "text": "Aun el necio cuando calla, es contado por sabio: el que cierra sus labios es entendido.",
+    "order": 28,
+    "number": 28
+  }
+]

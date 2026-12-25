@@ -1,0 +1,324 @@
+[
+  {
+    "id": "10002029001",
+    "ref": "Éxodo 29:1",
+    "text": "Y ESTO es lo que les harás para consagrarlos, para que sean mis sacerdotes: Toma un becerro de la vacada, y dos carneros sin tacha;",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10002029002",
+    "ref": "Éxodo 29:2",
+    "text": "Y panes sin levadura, y tortas sin levadura amasadas con aceite, y hojaldres sin levadura untadas con aceite; las cuales cosas harás de flor de harina de trigo:",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10002029003",
+    "ref": "Éxodo 29:3",
+    "text": "Y las pondrás en un canastillo, y en el canastillo las ofrecerás, con el becerro y los dos carneros.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10002029004",
+    "ref": "Éxodo 29:4",
+    "text": "Y harás llegar á Aarón y á sus hijos á la puerta del tabernáculo del testimonio, y los lavarás con agua.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10002029005",
+    "ref": "Éxodo 29:5",
+    "text": "Y tomarás las vestiduras, y vestirás á Aarón la túnica y el manto del ephod, y el ephod, y el racional, y le ceñirás con el cinto del ephod;",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10002029006",
+    "ref": "Éxodo 29:6",
+    "text": "Y pondrás la mitra sobre su cabeza, y sobre la mitra pondrás la diadema santa.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10002029007",
+    "ref": "Éxodo 29:7",
+    "text": "Y tomarás el aceite de la unción, y derramarás sobre su cabeza, y le ungirás.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10002029008",
+    "ref": "Éxodo 29:8",
+    "text": "Y harás llegar sus hijos, y les vestirás las túnicas.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10002029009",
+    "ref": "Éxodo 29:9",
+    "text": "Y les ceñirás el cinto, á Aarón y á sus hijos, y les atarás los chapeos (tiaras), y tendrán el sacerdocio por fuero perpetuo: y henchirás las manos de Aarón y de sus hijos.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10002029010",
+    "ref": "Éxodo 29:10",
+    "text": "Y harás llegar el becerro delante del tabernáculo del testimonio, y Aarón y sus hijos pondrán sus manos sobre la cabeza del becerro.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10002029011",
+    "ref": "Éxodo 29:11",
+    "text": "Y matarás el becerro delante de Jehová á la puerta del tabernáculo del testimonio.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10002029012",
+    "ref": "Éxodo 29:12",
+    "text": "Y tomarás de la sangre del becerro, y pondrás sobre los cuernos del altar con tu dedo, y derramarás toda la demás sangre al pie del altar.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10002029013",
+    "ref": "Éxodo 29:13",
+    "text": "Tomarás también todo el sebo que cubre los intestinos, y el redaño de sobre el hígado, y los dos riñones, y el sebo que está sobre ellos, y los quemarás sobre el altar.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10002029014",
+    "ref": "Éxodo 29:14",
+    "text": "Empero consumirás á fuego fuera del campo la carne del becerro, y su pellejo, y su estiércol: es expiación.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10002029015",
+    "ref": "Éxodo 29:15",
+    "text": "Asimismo tomarás el un carnero, y Aarón y sus hijos pondrán sus manos sobre la cabeza del carnero.",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10002029016",
+    "ref": "Éxodo 29:16",
+    "text": "Y matarás el carnero, y tomarás su sangre, y rociarás sobre el altar alrededor.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10002029017",
+    "ref": "Éxodo 29:17",
+    "text": "Y cortarás el carnero en pedazos, y lavarás sus intestinos y sus piernas, y las pondrás sobre sus trozos y sobre su cabeza.",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10002029018",
+    "ref": "Éxodo 29:18",
+    "text": "Y quemarás todo el carnero sobre el altar: es holocausto á Jehová, olor grato, es ofrenda quemada á Jehová.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10002029019",
+    "ref": "Éxodo 29:19",
+    "text": "Tomarás luego el otro carnero, y Aarón y sus hijos pondrán sus manos sobre la cabeza del carnero:",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10002029020",
+    "ref": "Éxodo 29:20",
+    "text": "Y matarás el carnero, y tomarás de su sangre, y pondrás sobre la ternilla de la oreja derecha de Aarón, y sobre la ternilla de las orejas de sus hijos, y sobre el dedo pulgar de las manos derechas de ellos, y sobre el dedo pulgar de los pies derechos de ellos, y esparcirás la sangre sobre el altar alrededor.",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10002029021",
+    "ref": "Éxodo 29:21",
+    "text": "Y tomarás de la sangre que hay sobre el altar, y del aceite de la unción, y esparcirás sobre Aarón, y sobre sus vestiduras, y sobre sus hijos, y sobre las vestimentas de éstos; y él será santificado, y sus vestiduras, y sus hijos, y las vestimentas de sus hijos con él.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10002029022",
+    "ref": "Éxodo 29:22",
+    "text": "Luego tomarás del carnero el sebo, y la cola, y el sebo que cubre los intestinos, y el redaño del hígado, y los dos riñones, y el sebo que está sobre ellos, y la espaldilla derecha; porque es carnero de consagraciones:",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10002029023",
+    "ref": "Éxodo 29:23",
+    "text": "También una torta de pan, y una hojaldre amasada con aceite, y una lasaña del canastillo de los ázimos presentado á Jehová;",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10002029024",
+    "ref": "Éxodo 29:24",
+    "text": "Y lo has de poner todo en las manos de Aarón, y en las manos de sus hijos; y lo mecerás agitándolo delante de Jehová.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10002029025",
+    "ref": "Éxodo 29:25",
+    "text": "Después lo tomarás de sus manos, y lo harás arder sobre el altar en holocausto, por olor agradable delante de Jehová. Es ofrenda encendida á Jehová.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10002029026",
+    "ref": "Éxodo 29:26",
+    "text": "Y tomarás el pecho del carnero de las consagraciones, que fué inmolado para la de Aarón, y lo mecerás por ofrenda agitada delante de Jehová; y será porción tuya.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10002029027",
+    "ref": "Éxodo 29:27",
+    "text": "Y apartarás el pecho de la ofrenda mecida, y la espaldilla de la santificación, lo que fué mecido y lo que fué santificado del carnero de las consagraciones de Aarón y de sus hijos:",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10002029028",
+    "ref": "Éxodo 29:28",
+    "text": "Y será para Aarón y para sus hijos por estatuto perpetuo de los hijos de Israel, porque es porción elevada; y será tomada de los hijos de Israel de sus sacrificios pacíficos, porción de ellos elevada en ofrenda á Jehová.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10002029029",
+    "ref": "Éxodo 29:29",
+    "text": "Y las vestimentas santas, que son de Aarón, serán de sus hijos después de él, para ser ungidos con ellas, y para ser con ellas consagrados.",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10002029030",
+    "ref": "Éxodo 29:30",
+    "text": "Por siete días las vestirá el sacerdote de sus hijos, que en su lugar viniere al tabernáculo del testimonio á servir en el santuario.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10002029031",
+    "ref": "Éxodo 29:31",
+    "text": "Y tomarás el carnero de las consagraciones, y cocerás su carne en el lugar del santuario.",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10002029032",
+    "ref": "Éxodo 29:32",
+    "text": "Y Aarón y sus hijos comerán la carne del carnero, y el pan que está en el canastillo, á la puerta del tabernáculo del testimonio.",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10002029033",
+    "ref": "Éxodo 29:33",
+    "text": "Y comerán aquellas cosas con las cuales se hizo expiación, para henchir sus manos para ser santificados: mas el extranjero no comerá, porque es cosa santa.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10002029034",
+    "ref": "Éxodo 29:34",
+    "text": "Y si sobrare algo de la carne de las consagraciones y del pan hasta la mañana, quemarás al fuego lo que hubiere sobrado: no se comerá, porque es cosa santa.",
+    "order": 34,
+    "number": 34
+  },
+  {
+    "id": "10002029035",
+    "ref": "Éxodo 29:35",
+    "text": "Así pues harás á Aarón y á sus hijos, conforme á todas las cosas que yo te he mandado: por siete días los consagrarás.",
+    "order": 35,
+    "number": 35
+  },
+  {
+    "id": "10002029036",
+    "ref": "Éxodo 29:36",
+    "text": "Y sacrificarás el becerro de la expiación en cada día para las expiaciones; y purificarás el altar en habiendo hecho expiación por él, y lo ungirás para santificarlo.",
+    "order": 36,
+    "number": 36
+  },
+  {
+    "id": "10002029037",
+    "ref": "Éxodo 29:37",
+    "text": "Por siete días expiarás el altar, y lo santificarás, y será un altar santísimo: cualquiera cosa que tocare al altar, será santificada.",
+    "order": 37,
+    "number": 37
+  },
+  {
+    "id": "10002029038",
+    "ref": "Éxodo 29:38",
+    "text": "Y esto es lo que ofrecerás sobre el altar: dos corderos de un año cada día, sin intermisión.",
+    "order": 38,
+    "number": 38
+  },
+  {
+    "id": "10002029039",
+    "ref": "Éxodo 29:39",
+    "text": "Ofrecerás el un cordero á la mañana, y el otro cordero ofrecerás á la caída de la tarde:",
+    "order": 39,
+    "number": 39
+  },
+  {
+    "id": "10002029040",
+    "ref": "Éxodo 29:40",
+    "text": "Además una décima parte de un epha de flor de harina amasada con la cuarta parte de un hin de aceite molido: y la libación será la cuarta parte de un hin de vino con cada cordero.",
+    "order": 40,
+    "number": 40
+  },
+  {
+    "id": "10002029041",
+    "ref": "Éxodo 29:41",
+    "text": "Y ofrecerás el otro cordero á la caída de la tarde, haciendo conforme á la ofrenda de la mañana, y conforme á su libación, en olor de suavidad; será ofrenda encendida á Jehová.",
+    "order": 41,
+    "number": 41
+  },
+  {
+    "id": "10002029042",
+    "ref": "Éxodo 29:42",
+    "text": "Esto será holocausto continuo por vuestras generaciones á la puerta del tabernáculo del testimonio delante de Jehová, en el cual me concertaré con vosotros, para hablaros allí,",
+    "order": 42,
+    "number": 42
+  },
+  {
+    "id": "10002029043",
+    "ref": "Éxodo 29:43",
+    "text": "Y allí testificaré de mí á los hijos de Israel, y el lugar será santificado con mi gloria.",
+    "order": 43,
+    "number": 43
+  },
+  {
+    "id": "10002029044",
+    "ref": "Éxodo 29:44",
+    "text": "Y santificaré el tabernáculo del testimonio y el altar: santificaré asimismo á Aarón y á sus hijos, para que sean mis sacerdotes.",
+    "order": 44,
+    "number": 44
+  },
+  {
+    "id": "10002029045",
+    "ref": "Éxodo 29:45",
+    "text": "Y habitaré entre los hijos de Israel, y seré su Dios.",
+    "order": 45,
+    "number": 45
+  },
+  {
+    "id": "10002029046",
+    "ref": "Éxodo 29:46",
+    "text": "Y conocerán que yo soy Jehová su Dios, que los saqué de la tierra de Egipto, para habitar en medio de ellos: Yo Jehová su Dios.",
+    "order": 46,
+    "number": 46
+  }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "10019013001",
+    "ref": "Salmos 13:1",
+    "text": "Al Músico principal: Salmo de David. ¿HASTA cuándo, Jehová? ¿me olvidarás para siempre? ¿hasta cuándo esconderás tu rostro de mí?",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019013002",
+    "ref": "Salmos 13:2",
+    "text": "¿Hasta cuándo pondré consejos en mi alma, con ansiedad en mi corazón cada día? ¿Hasta cuándo será enaltecido mi enemigo sobre mí?",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019013003",
+    "ref": "Salmos 13:3",
+    "text": "Mira, óyeme, Jehová Dios mío: alumbra mis ojos, porque no duerma en muerte;",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019013004",
+    "ref": "Salmos 13:4",
+    "text": "Porque no diga mi enemigo, Vencílo: mis enemigos se alegrarán, si yo resbalare.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019013005",
+    "ref": "Salmos 13:5",
+    "text": "Mas yo en tu misericordia he confiado: alegraráse mi corazón en tu salud.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019013006",
+    "ref": "Salmos 13:6",
+    "text": "Cantaré á Jehová, porque me ha hecho bien.",
+    "order": 6,
+    "number": 6
+  }
+]

@@ -1,0 +1,58 @@
+[
+  {
+    "id": "10019101001",
+    "ref": "Salmos 101:1",
+    "text": "Salmo de David. MISERICORDIA y juicio cantaré: á ti cantaré yo, oh Jehová.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019101002",
+    "ref": "Salmos 101:2",
+    "text": "Entenderé en el camino de la perfección cuando vinieres á mí: en integridad de mi corazón andaré en medio de mi casa.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019101003",
+    "ref": "Salmos 101:3",
+    "text": "No pondré delante de mis ojos cosa injusta: aborrezco la obra de los que se desvían: ninguno de ellos se allegará á mí.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019101004",
+    "ref": "Salmos 101:4",
+    "text": "Corazón perverso se apartará de mí; no conoceré al malvado.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019101005",
+    "ref": "Salmos 101:5",
+    "text": "Al que solapadamente infama á su prójimo, yo le cortaré; no sufriré al de ojos altaneros, y de corazón vanidoso.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019101006",
+    "ref": "Salmos 101:6",
+    "text": "Mis ojos pondré en los fieles de la tierra, para que estén conmigo: el que anduviere en el camino de la perfección, éste me servirá.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10019101007",
+    "ref": "Salmos 101:7",
+    "text": "No habitará dentro de mi casa el que hace fraude: el que habla mentiras no se afirmará delante de mis ojos.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10019101008",
+    "ref": "Salmos 101:8",
+    "text": "Por las mañanas cortaré á todos los impíos de la tierra; para extirpar de la ciudad de Jehová á todos los que obraren iniquidad.",
+    "order": 8,
+    "number": 8
+  }
+]

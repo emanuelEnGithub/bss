@@ -1,0 +1,513 @@
+[
+  {
+    "id": "10016007001",
+    "ref": "Nehemías 7:1",
+    "text": "Y LUEGO que el muro fué edificado, y asenté las puertas, y fueron señalados porteros y cantores y Levitas,",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10016007002",
+    "ref": "Nehemías 7:2",
+    "text": "Mandé á mi hermano Hanani, y á Hananías, príncipe del palacio de Jerusalem, (porque era éste, como varón de verdad y temeroso de Dios, sobre muchos;)",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10016007003",
+    "ref": "Nehemías 7:3",
+    "text": "Y díjeles: No se abran las puertas de Jerusalem hasta que caliente el sol: y aun ellos presentes, cierren las puertas, y atrancad. Y señalé guardas de los moradores de Jerusalem, cada cual en su guardia, y cada uno delante de su casa.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10016007004",
+    "ref": "Nehemías 7:4",
+    "text": "Y la ciudad era espaciosa y grande, pero poco pueblo dentro de ella, y no había casas reedificadas.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10016007005",
+    "ref": "Nehemías 7:5",
+    "text": "Y puso Dios en mi corazón que juntase los principales, y los magistrados, y el pueblo, para que fuesen empadronados por el orden de sus linajes: y hallé el libro de la genealogía de los que habían subido antes, y encontré en él escrito:",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10016007006",
+    "ref": "Nehemías 7:6",
+    "text": "Estos son los hijos de la provincia que subieron de la cautividad, de la transmigración que hizo pasar Nabucodonosor rey de Babilonia, y que volvieron á Jerusalem y á Judá cada uno á su ciudad;",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10016007007",
+    "ref": "Nehemías 7:7",
+    "text": "Los cuales vinieron con Zorobabel, Jesuá, Nehemías, Azarías, Raamías, Nahamani, Mardochêo, Bilsán, Misperet, Bigvai, Nehum, Baana. La cuenta de los varones del pueblo de Israel:",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10016007008",
+    "ref": "Nehemías 7:8",
+    "text": "Los hijos de Paros, dos mil ciento setenta y dos;",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10016007009",
+    "ref": "Nehemías 7:9",
+    "text": "Los hijos de Sephatías, trescientos setenta y dos;",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10016007010",
+    "ref": "Nehemías 7:10",
+    "text": "Los hijos de Ara, seiscientos cincuenta y dos;",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10016007011",
+    "ref": "Nehemías 7:11",
+    "text": "Los hijos de Pahath-moab, de los hijos de Jesuá y de Joab, dos mil ochocientos dieciocho;",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10016007012",
+    "ref": "Nehemías 7:12",
+    "text": "Los hijos de Elam, mil doscientos cincuenta y cuatro;",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10016007013",
+    "ref": "Nehemías 7:13",
+    "text": "Los hijos de Zattu, ochocientos cuarenta y cinco;",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10016007014",
+    "ref": "Nehemías 7:14",
+    "text": "Los hijos de Zachâi, setecientos y sesenta;",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10016007015",
+    "ref": "Nehemías 7:15",
+    "text": "Los hijos de Binnui, seiscientos cuarenta y ocho;",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10016007016",
+    "ref": "Nehemías 7:16",
+    "text": "Los hijos de Bebai, seiscientos veintiocho;",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10016007017",
+    "ref": "Nehemías 7:17",
+    "text": "Los hijos de Azgad, dos mil seiscientos veintidós;",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10016007018",
+    "ref": "Nehemías 7:18",
+    "text": "Los hijos de Adonicam, seiscientos sesenta y siete;",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10016007019",
+    "ref": "Nehemías 7:19",
+    "text": "Los hijos de Bigvai, dos mil sesenta y siete;",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10016007020",
+    "ref": "Nehemías 7:20",
+    "text": "Los hijos de Addin, seiscientos cincuenta y cinco;",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10016007021",
+    "ref": "Nehemías 7:21",
+    "text": "Los hijos de Ater, de Ezechîas, noventa y ocho;",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10016007022",
+    "ref": "Nehemías 7:22",
+    "text": "Los hijos de Hasum, trescientos veintiocho;",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10016007023",
+    "ref": "Nehemías 7:23",
+    "text": "Los hijos de Besai, trescientos veinticuatro;",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10016007024",
+    "ref": "Nehemías 7:24",
+    "text": "Los hijos de Hariph, ciento doce;",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10016007025",
+    "ref": "Nehemías 7:25",
+    "text": "Los hijos de Gabaón, noventa y cinco;",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10016007026",
+    "ref": "Nehemías 7:26",
+    "text": "Los varones de Beth-lehem y de Netopha, ciento ochenta y ocho;",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10016007027",
+    "ref": "Nehemías 7:27",
+    "text": "Los varones de Anathoth, ciento veintiocho;",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10016007028",
+    "ref": "Nehemías 7:28",
+    "text": "Los varones de Beth-azmaveth, cuarenta y dos;",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10016007029",
+    "ref": "Nehemías 7:29",
+    "text": "Los varones de Chîriath-jearim, Chephira y Beeroth, setecientos cuarenta y tres;",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10016007030",
+    "ref": "Nehemías 7:30",
+    "text": "Los varones de Rama y de Gebaa, seiscientos veintiuno;",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10016007031",
+    "ref": "Nehemías 7:31",
+    "text": "Los varones de Michmas, ciento veintidós;",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10016007032",
+    "ref": "Nehemías 7:32",
+    "text": "Los varones de Beth-el y de Ai, ciento veintitrés;",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10016007033",
+    "ref": "Nehemías 7:33",
+    "text": "Los varones de la otra Nebo, cincuenta y dos;",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10016007034",
+    "ref": "Nehemías 7:34",
+    "text": "Los hijos de la otra Elam, mil doscientos cincuenta y cuatro;",
+    "order": 34,
+    "number": 34
+  },
+  {
+    "id": "10016007035",
+    "ref": "Nehemías 7:35",
+    "text": "Los hijos de Harim, trescientos y veinte;",
+    "order": 35,
+    "number": 35
+  },
+  {
+    "id": "10016007036",
+    "ref": "Nehemías 7:36",
+    "text": "Los hijos de Jericó, trescientos cuarenta y cinco;",
+    "order": 36,
+    "number": 36
+  },
+  {
+    "id": "10016007037",
+    "ref": "Nehemías 7:37",
+    "text": "Los hijos de Lod, de Hadid, y Ono, setecientos veintiuno;",
+    "order": 37,
+    "number": 37
+  },
+  {
+    "id": "10016007038",
+    "ref": "Nehemías 7:38",
+    "text": "Los hijos de Senaa, tres mil novecientos y treinta.",
+    "order": 38,
+    "number": 38
+  },
+  {
+    "id": "10016007039",
+    "ref": "Nehemías 7:39",
+    "text": "Sacerdotes: los hijos de Jedaías, de la casa de Jesuá, novecientos setenta y tres;",
+    "order": 39,
+    "number": 39
+  },
+  {
+    "id": "10016007040",
+    "ref": "Nehemías 7:40",
+    "text": "Los hijos de Immer, mil cincuenta y dos;",
+    "order": 40,
+    "number": 40
+  },
+  {
+    "id": "10016007041",
+    "ref": "Nehemías 7:41",
+    "text": "Los hijos de Pashur, mil doscientos cuarenta y siete;",
+    "order": 41,
+    "number": 41
+  },
+  {
+    "id": "10016007042",
+    "ref": "Nehemías 7:42",
+    "text": "Los hijos de Harim, mil diez y siete.",
+    "order": 42,
+    "number": 42
+  },
+  {
+    "id": "10016007043",
+    "ref": "Nehemías 7:43",
+    "text": "Levitas: los hijos de Jesuá, de Cadmiel, de los hijos de Odevía, setenta y cuatro.",
+    "order": 43,
+    "number": 43
+  },
+  {
+    "id": "10016007044",
+    "ref": "Nehemías 7:44",
+    "text": "Cantores: los hijos de Asaph, ciento cuarenta y ocho.",
+    "order": 44,
+    "number": 44
+  },
+  {
+    "id": "10016007045",
+    "ref": "Nehemías 7:45",
+    "text": "Porteros: los hijos de Sallum, los hijos de Ater, los hijos de Talmón, los hijos de Accub, los hijos de Hatita, los hijos de Sobai, ciento treinta y ocho.",
+    "order": 45,
+    "number": 45
+  },
+  {
+    "id": "10016007046",
+    "ref": "Nehemías 7:46",
+    "text": "Nethineos: los hijos de Siha, los hijos de Hasupha, los hijos de Thabaoth,",
+    "order": 46,
+    "number": 46
+  },
+  {
+    "id": "10016007047",
+    "ref": "Nehemías 7:47",
+    "text": "Los hijos de Chêros, los hijos de Siaa, los hijos de Phadón,",
+    "order": 47,
+    "number": 47
+  },
+  {
+    "id": "10016007048",
+    "ref": "Nehemías 7:48",
+    "text": "Los hijos de Lebana, los hijos de Hagaba, los hijos de Salmai,",
+    "order": 48,
+    "number": 48
+  },
+  {
+    "id": "10016007049",
+    "ref": "Nehemías 7:49",
+    "text": "Los hijos de Hanán, los hijos de Giddel, los hijos de Gahar,",
+    "order": 49,
+    "number": 49
+  },
+  {
+    "id": "10016007050",
+    "ref": "Nehemías 7:50",
+    "text": "Los hijos de Rehaía, los hijos de Resín, los hijos de Necoda,",
+    "order": 50,
+    "number": 50
+  },
+  {
+    "id": "10016007051",
+    "ref": "Nehemías 7:51",
+    "text": "Los hijos de Gazzam, los hijos de Uzza, los hijos de Phasea,",
+    "order": 51,
+    "number": 51
+  },
+  {
+    "id": "10016007052",
+    "ref": "Nehemías 7:52",
+    "text": "Los hijos de Besai, los hijos de Meunim, los hijos de Nephisesim,",
+    "order": 52,
+    "number": 52
+  },
+  {
+    "id": "10016007053",
+    "ref": "Nehemías 7:53",
+    "text": "Los hijos de Bacbuc, los hijos de Hacupha, los hijos de Harhur,",
+    "order": 53,
+    "number": 53
+  },
+  {
+    "id": "10016007054",
+    "ref": "Nehemías 7:54",
+    "text": "Los hijos de Baslith, los hijos de Mehida, los hijos de Harsa,",
+    "order": 54,
+    "number": 54
+  },
+  {
+    "id": "10016007055",
+    "ref": "Nehemías 7:55",
+    "text": "Los hijos de Barcos, los hijos de Sísera, los hijos de Tema,",
+    "order": 55,
+    "number": 55
+  },
+  {
+    "id": "10016007056",
+    "ref": "Nehemías 7:56",
+    "text": "Los hijos de Nesía, los hijos de Hatipha.",
+    "order": 56,
+    "number": 56
+  },
+  {
+    "id": "10016007057",
+    "ref": "Nehemías 7:57",
+    "text": "Los hijos de los siervos de Salomón: los hijos de Sotai, los hijos de Sophereth, los hijos de Perida,",
+    "order": 57,
+    "number": 57
+  },
+  {
+    "id": "10016007058",
+    "ref": "Nehemías 7:58",
+    "text": "Los hijos de Jahala, los hijos de Darcón, los hijos de Giddel,",
+    "order": 58,
+    "number": 58
+  },
+  {
+    "id": "10016007059",
+    "ref": "Nehemías 7:59",
+    "text": "Los hijos de Sephatías, los hijos de Hattil, los hijos de Pochêreth-hassebaim, los hijos de Amón.",
+    "order": 59,
+    "number": 59
+  },
+  {
+    "id": "10016007060",
+    "ref": "Nehemías 7:60",
+    "text": "Todos los Nethineos, é hijos de los siervos de Salomón, trescientos noventa y dos.",
+    "order": 60,
+    "number": 60
+  },
+  {
+    "id": "10016007061",
+    "ref": "Nehemías 7:61",
+    "text": "Y estos son los que subieron de Telmelah, Tel-harsa, Chêrub, Addón, é Immer, los cuales no pudieron mostrar la casa de sus padres, ni su linaje, si eran de Israel:",
+    "order": 61,
+    "number": 61
+  },
+  {
+    "id": "10016007062",
+    "ref": "Nehemías 7:62",
+    "text": "Los hijos de Delaía, los hijos de Tobías, los hijos de Necoda, seiscientos cuarenta y dos.",
+    "order": 62,
+    "number": 62
+  },
+  {
+    "id": "10016007063",
+    "ref": "Nehemías 7:63",
+    "text": "Y de los sacerdotes: los hijos de Habaías, los hijos de Cos, los hijos de Barzillai, el cual tomó mujer de las hijas de Barzillai Galaadita, y se llamó del nombre de ellas.",
+    "order": 63,
+    "number": 63
+  },
+  {
+    "id": "10016007064",
+    "ref": "Nehemías 7:64",
+    "text": "Estos buscaron su registro de genealogías, y no se halló; y fueron echados del sacerdocio.",
+    "order": 64,
+    "number": 64
+  },
+  {
+    "id": "10016007065",
+    "ref": "Nehemías 7:65",
+    "text": "Y díjoles el Tirsatha que no comiesen de las cosas más santas, hasta que hubiese sacerdote con Urim y Thummim.",
+    "order": 65,
+    "number": 65
+  },
+  {
+    "id": "10016007066",
+    "ref": "Nehemías 7:66",
+    "text": "La congregación toda junta era de cuarenta y dos mil trescientos y sesenta,",
+    "order": 66,
+    "number": 66
+  },
+  {
+    "id": "10016007067",
+    "ref": "Nehemías 7:67",
+    "text": "Sin sus siervos y siervas, que eran siete mil trescientos treinta y siete; y entre ellos había doscientos cuarenta y cinco cantores y cantoras.",
+    "order": 67,
+    "number": 67
+  },
+  {
+    "id": "10016007068",
+    "ref": "Nehemías 7:68",
+    "text": "Sus caballos, setecientos treinta y seis; sus mulos, doscientos cuarenta y cinco;",
+    "order": 68,
+    "number": 68
+  },
+  {
+    "id": "10016007069",
+    "ref": "Nehemías 7:69",
+    "text": "Camellos, cuatrocientos treinta y cinco; asnos, seis mil setecientos y veinte.",
+    "order": 69,
+    "number": 69
+  },
+  {
+    "id": "10016007070",
+    "ref": "Nehemías 7:70",
+    "text": "Y algunos de los príncipes de las familias dieron para la obra. El Tirsatha dió para el tesoro mil dracmas de oro, cincuenta tazones, y quinientas treinta vestiduras sacerdotales.",
+    "order": 70,
+    "number": 70
+  },
+  {
+    "id": "10016007071",
+    "ref": "Nehemías 7:71",
+    "text": "Y de los príncipes de las familias dieron para el tesoro de la obra, veinte mil dracmas de oro, y dos mil y doscientas libras de plata.",
+    "order": 71,
+    "number": 71
+  },
+  {
+    "id": "10016007072",
+    "ref": "Nehemías 7:72",
+    "text": "Y lo que dió el resto del pueblo fué veinte mil dracmas de oro, y dos mil libras de plata, y sesenta y siete vestiduras sacerdotales.",
+    "order": 72,
+    "number": 72
+  },
+  {
+    "id": "10016007073",
+    "ref": "Nehemías 7:73",
+    "text": "Y habitaron los sacerdotes y los Levitas, y los porteros, y los cantores, y los del pueblo, y los Nethineos, y todo Israel, en sus ciudades. Y venido el mes séptimo, los hijos de Israel estaban en sus ciudades.",
+    "order": 73,
+    "number": 73
+  }
+]

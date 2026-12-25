@@ -1,0 +1,93 @@
+[
+  {
+    "id": "10019085001",
+    "ref": "Salmos 85:1",
+    "text": "Al Músico principal: Salmo para los hijos de Coré. FUISTE propicio á tu tierra, oh Jehová: volviste la cautividad de Jacob.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019085002",
+    "ref": "Salmos 85:2",
+    "text": "Perdonaste la iniquidad de tu pueblo; todos los pecados de ellos cubriste. (Selah.)",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019085003",
+    "ref": "Salmos 85:3",
+    "text": "Dejaste toda tu saña: te volviste de la ira de tu furor.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019085004",
+    "ref": "Salmos 85:4",
+    "text": "Vuélvenos, oh Dios, salud nuestra, y haz cesar tu ira de sobre nosotros.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019085005",
+    "ref": "Salmos 85:5",
+    "text": "¿Estarás enojado contra nosotros para siempre? ¿extenderás tu ira de generación en generación?",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019085006",
+    "ref": "Salmos 85:6",
+    "text": "¿No volverás tú á darnos vida, y tu pueblo se alegrará en ti?",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10019085007",
+    "ref": "Salmos 85:7",
+    "text": "Muéstranos, oh Jehová, tu misericordia, y danos tu salud.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10019085008",
+    "ref": "Salmos 85:8",
+    "text": "Escucharé lo que hablará el Dios Jehová: porque hablará paz á su pueblo y á sus santos, para que no se conviertan á la locura.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10019085009",
+    "ref": "Salmos 85:9",
+    "text": "Ciertamente cercana está su salud á los que le temen; para que habite la gloria en nuestra tierra.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10019085010",
+    "ref": "Salmos 85:10",
+    "text": "La misericordia y la verdad se encontraron: la justicia y la paz se besaron.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10019085011",
+    "ref": "Salmos 85:11",
+    "text": "La verdad brotará de la tierra; y la justicia mirará desde los cielos.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10019085012",
+    "ref": "Salmos 85:12",
+    "text": "Jehová dará también el bien; y nuestra tierra dará su fruto.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10019085013",
+    "ref": "Salmos 85:13",
+    "text": "La justicia irá delante de él; y sus pasos pondrá en camino.",
+    "order": 13,
+    "number": 13
+  }
+]

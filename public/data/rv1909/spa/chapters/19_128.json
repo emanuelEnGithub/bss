@@ -1,0 +1,44 @@
+[
+  {
+    "id": "10019128001",
+    "ref": "Salmos 128:1",
+    "text": "Cántico gradual. BIENAVENTURADO todo aquel que teme á Jehová, que anda en sus caminos.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019128002",
+    "ref": "Salmos 128:2",
+    "text": "Cuando comieres el trabajo de tus manos, bienaventurado tú, y tendrás bien.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019128003",
+    "ref": "Salmos 128:3",
+    "text": "Tu mujer será como parra que lleva fruto á los lados de tu casa; tus hijos como plantas de olivas alrededor de tu mesa.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10019128004",
+    "ref": "Salmos 128:4",
+    "text": "He aquí que así será bendito el hombre que teme á Jehová.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10019128005",
+    "ref": "Salmos 128:5",
+    "text": "Bendígate Jehová desde Sión, y veas el bien de Jerusalem todos los días de tu vida.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10019128006",
+    "ref": "Salmos 128:6",
+    "text": "Y veas los hijos de tus hijos, y la paz sobre Israel.",
+    "order": 6,
+    "number": 6
+  }
+]

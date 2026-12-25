@@ -1,0 +1,247 @@
+[
+  {
+    "id": "10020023001",
+    "ref": "Proverbios 23:1",
+    "text": "CUANDO te sentares á comer con algún señor, considera bien lo que estuviere delante de ti;",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10020023002",
+    "ref": "Proverbios 23:2",
+    "text": "Y pon cuchillo á tu garganta, si tienes gran apetito.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10020023003",
+    "ref": "Proverbios 23:3",
+    "text": "No codicies sus manjares delicados, porque es pan engañoso.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10020023004",
+    "ref": "Proverbios 23:4",
+    "text": "No trabajes por ser rico; pon coto á tu prudencia.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10020023005",
+    "ref": "Proverbios 23:5",
+    "text": "¿Has de poner tus ojos en las riquezas, siendo ningunas? porque hacerse han alas, como alas de águila, y volarán al cielo.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10020023006",
+    "ref": "Proverbios 23:6",
+    "text": "No comas pan de hombre de mal ojo, ni codicies sus manjares:",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10020023007",
+    "ref": "Proverbios 23:7",
+    "text": "Porque cual es su pensamiento en su alma, tal es él. Come y bebe, te dirá; mas su corazón no está contigo.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10020023008",
+    "ref": "Proverbios 23:8",
+    "text": "Vomitarás la parte que tú comiste, y perderás tus suaves palabras.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10020023009",
+    "ref": "Proverbios 23:9",
+    "text": "No hables á oídos del necio; porque menospreciará la prudencia de tus razones.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10020023010",
+    "ref": "Proverbios 23:10",
+    "text": "No traspases el término antiguo, ni entres en la heredad de los huérfanos:",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10020023011",
+    "ref": "Proverbios 23:11",
+    "text": "Porque el defensor de ellos es el Fuerte, el cual juzgará la causa de ellos contra ti.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10020023012",
+    "ref": "Proverbios 23:12",
+    "text": "Aplica tu corazón á la enseñanza, y tus oídos á las palabras de sabiduría.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10020023013",
+    "ref": "Proverbios 23:13",
+    "text": "No rehuses la corrección del muchacho: porque si lo hirieres con vara, no morirá.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10020023014",
+    "ref": "Proverbios 23:14",
+    "text": "Tú lo herirás con vara, y librarás su alma del infierno.",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10020023015",
+    "ref": "Proverbios 23:15",
+    "text": "Hijo mío, si tu corazón fuere sabio, también á mí se me alegrará el corazón;",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10020023016",
+    "ref": "Proverbios 23:16",
+    "text": "Mis entrañas también se alegrarán, cuando tus labios hablaren cosas rectas.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10020023017",
+    "ref": "Proverbios 23:17",
+    "text": "No tenga tu corazón envidia de los pecadores, antes persevera en el temor de Jehová todo tiempo:",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10020023018",
+    "ref": "Proverbios 23:18",
+    "text": "Porque ciertamente hay fin, y tu esperanza no será cortada.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10020023019",
+    "ref": "Proverbios 23:19",
+    "text": "Oye tú, hijo mío, y sé sabio, y endereza tu corazón al camino.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10020023020",
+    "ref": "Proverbios 23:20",
+    "text": "No estés con los bebedores de vino, ni con los comedores de carne:",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10020023021",
+    "ref": "Proverbios 23:21",
+    "text": "Porque el bebedor y el comilón empobrecerán: y el sueño hará vestir vestidos rotos.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10020023022",
+    "ref": "Proverbios 23:22",
+    "text": "Oye á tu padre, á aquel que te engendró; y cuando tu madre envejeciere, no la menosprecies.",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10020023023",
+    "ref": "Proverbios 23:23",
+    "text": "Compra la verdad, y no la vendas; la sabiduría, la enseñanza, y la inteligencia.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10020023024",
+    "ref": "Proverbios 23:24",
+    "text": "Mucho se alegrará el padre del justo: y el que engendró sabio se gozará con él.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10020023025",
+    "ref": "Proverbios 23:25",
+    "text": "Alégrense tu padre y tu madre, y gócese la que te engendró.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10020023026",
+    "ref": "Proverbios 23:26",
+    "text": "Dame, hijo mío, tu corazón, y miren tus ojos por mis caminos.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10020023027",
+    "ref": "Proverbios 23:27",
+    "text": "Porque sima profunda es la ramera, y pozo angosto la extraña.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10020023028",
+    "ref": "Proverbios 23:28",
+    "text": "También ella, como robador, acecha, y multiplica entre los hombres los prevaricadores.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10020023029",
+    "ref": "Proverbios 23:29",
+    "text": "¿Para quién será el ay? ¿para quién el ay? ¿para quién las rencillas? ¿para quién las quejas? ¿para quién las heridas en balde? ¿para quién lo amoratado de los ojos?",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10020023030",
+    "ref": "Proverbios 23:30",
+    "text": "Para los que se detienen mucho en el vino, para los que van buscando la mistura.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10020023031",
+    "ref": "Proverbios 23:31",
+    "text": "No mires al vino cuando rojea, cuando resplandece su color en el vaso: éntrase suavemente;",
+    "order": 31,
+    "number": 31
+  },
+  {
+    "id": "10020023032",
+    "ref": "Proverbios 23:32",
+    "text": "Mas al fin como serpiente morderá, y como basilisco dará dolor:",
+    "order": 32,
+    "number": 32
+  },
+  {
+    "id": "10020023033",
+    "ref": "Proverbios 23:33",
+    "text": "Tus ojos mirarán las extrañas, y tu corazón hablará perversidades.",
+    "order": 33,
+    "number": 33
+  },
+  {
+    "id": "10020023034",
+    "ref": "Proverbios 23:34",
+    "text": "Y serás como el que yace en medio de la mar, ó como el que está en la punta de un mastelero.",
+    "order": 34,
+    "number": 34
+  },
+  {
+    "id": "10020023035",
+    "ref": "Proverbios 23:35",
+    "text": "Y dirás: Hiriéronme, mas no me dolió; azotáronme, mas no lo sentí; cuando despertare, aun lo tornaré á buscar.",
+    "order": 35,
+    "number": 35
+  }
+]

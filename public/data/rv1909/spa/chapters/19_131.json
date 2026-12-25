@@ -1,0 +1,23 @@
+[
+  {
+    "id": "10019131001",
+    "ref": "Salmos 131:1",
+    "text": "Cántico gradual: de David. JEHOVÁ, no se ha envanecido mi corazón, ni mis ojos se enaltecieron; ni anduve en grandezas, ni en cosas para mí demasiado sublimes.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10019131002",
+    "ref": "Salmos 131:2",
+    "text": "En verdad que me he comportado y he acallado mi alma, como un niño destetado de su madre: como un niño destetado está mi alma.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10019131003",
+    "ref": "Salmos 131:3",
+    "text": "Espera, oh Israel, en Jehová desde ahora y para siempre.",
+    "order": 3,
+    "number": 3
+  }
+]

@@ -38,7 +38,13 @@
         <section id="view-buscador" class="view">
           <div class="card">
             <h2>Buscador</h2>
-            <p>Búsqueda sobre el corpus. Placeholder sin lógica todavía.</p>
+            <p class="subtitle" style="text-align:left;margin-bottom:12px">Busca palabras o frases en la Reina-Valera 1909.</p>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input id="search-input" type="search" placeholder="Buscar palabra o frase..." style="flex:1;padding:10px 12px;border:1px solid var(--glass-border);border-radius:var(--radius);background:var(--glass);font-size:1rem;" />
+              <button id="search-btn" class="action-pill">Buscar</button>
+            </div>
+            <div id="search-status" style="margin-top:12px;color:var(--text-muted);font-size:0.9rem;"></div>
+            <div id="search-results" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
           </div>
         </section>
         <section id="view-notas" class="view">

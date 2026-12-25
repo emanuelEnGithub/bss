@@ -1,18 +1,25 @@
 import { hello } from "./core/hello.js";
 import {
   loadRV1909Index,
-  loadRV1909Book,
-  type RVBookIndexEntry,
+  loadRV1909Chapter,
 } from "./core/rv1909Loader.ts";
-import { toolById, renderMenu, getNote, saveNote } from "./core/tools.js";
+import { toolById, renderMenu, getNote, saveNote } from "./core/tools.ts";
+import { searchLexical, normalizeQuery } from "./core/search/lexical.ts";
 
 const CORPUS_TITLE = "Reina Valera 1909";
+const LOAD_TIMEOUT_MS = 10000;
 
-let books: RVBookIndexEntry[] = [];
-let bookCache = new Map<string, Awaited<ReturnType<typeof loadRV1909Book>>>();
+let books: { file: string; bookName: string; chapters: number[] }[] = [];
+let chapterCache = new Map<string, { id: string; ref: string; text: string; number: number }[]>();
 let selectedBookFile: string | null = null;
 let selectedChapter: number | null = null;
 let selectedSegmentId: string | null = null;
+
+// Estado del buscador (conservado durante la sesión)
+let searchQuery: string = "";
+let searchResults: { id: string; ref: string; number: number; chapter: number; text: string; bookFile: string }[] = [];
+let searchVisibleCount: number = 50;
+let searchAbortController: AbortController | null = null;
 
 function escapeHtml(str: string): string {
   const div = document.createElement("div");
@@ -20,14 +27,11 @@ function escapeHtml(str: string): string {
   return div.innerHTML;
 }
 
-function bookEntry(file: string): RVBookIndexEntry | undefined {
+function bookEntry(file: string): { file: string; bookName: string; chapters: number[] } | undefined {
   return books.find((b) => b.file === file);
 }
 
-function prevChapterRef(
-  file: string,
-  chapter: number
-): { file: string; chapter: number } | null {
+function prevChapterRef(file: string, chapter: number): { file: string; chapter: number } | null {
   const idx = books.findIndex((b) => b.file === file);
   if (idx < 0) return null;
   const book = books[idx];
@@ -41,10 +45,7 @@ function prevChapterRef(
   return null;
 }
 
-function nextChapterRef(
-  file: string,
-  chapter: number
-): { file: string; chapter: number } | null {
+function nextChapterRef(file: string, chapter: number): { file: string; chapter: number } | null {
   const idx = books.findIndex((b) => b.file === file);
   if (idx < 0) return null;
   const book = books[idx];
@@ -58,23 +59,17 @@ function nextChapterRef(
   return null;
 }
 
-async function loadBook(file: string) {
-  const cached = bookCache.get(file);
+async function loadChapter(bookFile: string, chapter: number) {
+  const key = `${bookFile}_${chapter}`;
+  const cached = chapterCache.get(key);
   if (cached) return cached;
-  const book = await loadRV1909Book(file);
-  bookCache.set(file, book);
-  return book;
+  const segments = await loadRV1909Chapter(bookFile, chapter);
+  chapterCache.set(key, segments);
+  return segments;
 }
 
-function renderLectura(
-  bookName: string,
-  chapterNumber: number,
-  segments: { id: string; ref: string; text: string; number: number }[]
-) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-
-  const versesHtml = segments
+function buildVersesHtml(segments: { id: string; ref: string; text: string; number: number }[]): string {
+  return segments
     .slice()
     .sort((a, b) => a.number - b.number)
     .map(
@@ -88,9 +83,9 @@ function renderLectura(
           s.id === selectedSegmentId
             ? `
         <div class="verse-actions">
-          <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
-          <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
-          <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
+          <button class="action-pill" data-action="tool" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
+          <button class="action-pill" data-action="tool" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
+          <button class="action-pill action-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}">+</button>
         </div>
         `
             : ""
@@ -99,6 +94,11 @@ function renderLectura(
     `
     )
     .join("");
+}
+
+function renderLectura(bookName: string, chapterNumber: number, segments: { id: string; ref: string; text: string; number: number }[]) {
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
 
   const prev = prevChapterRef(selectedBookFile!, chapterNumber);
   const next = nextChapterRef(selectedBookFile!, chapterNumber);
@@ -113,72 +113,44 @@ function renderLectura(
         <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
       </div>
       <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
-      <div class="verses">${versesHtml}</div>
+      <div class="verses" id="verses-container">${buildVersesHtml(segments)}</div>
       <div class="chapter-nav">
-        <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev?.file ?? ""}" data-chapter="${prev?.chapter ?? ""}">◀ Anterior</button>
-        <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next?.file ?? ""}" data-chapter="${next?.chapter ?? ""}">Siguiente ▶</button>
+        <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev ? prev.file : ""}" data-chapter="${prev ? prev.chapter : ""}">◀ Anterior</button>
+        <button class="nav-btn nav-index" data-action="choose">Índice</button>
+        <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next ? next.file : ""}" data-chapter="${next ? next.chapter : ""}">Siguiente ▶</button>
       </div>
     </div>
   `;
 
-  attachVerseListeners(container);
-  attachChooseListener(container);
+  attachDelegateListeners(container);
   attachNavListeners(container);
+  attachChooseListener(container);
 }
 
-function attachVerseListeners(container: HTMLElement) {
-  container.querySelectorAll(".verse").forEach((el) => {
-    el.addEventListener("click", (e) => {
-      if ((e.target as Element).closest("[data-tool]")) return;
-      const id = el.getAttribute("data-segment-id");
-      toggleSegment(id);
-    });
-  });
+function attachDelegateListeners(container: HTMLElement) {
+  const versesDiv = container.querySelector("#verses-container");
+  if (!versesDiv) return;
+  versesDiv.removeEventListener("click", onReadingClick);
+  versesDiv.addEventListener("click", onReadingClick);
+}
 
-  container.querySelectorAll(".verse-actions [data-tool]").forEach((btn) => {
-    btn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const toolId = btn.getAttribute("data-tool");
-      const segmentId = btn.getAttribute("data-segment-id");
-      if (!toolId || !segmentId) return;
+function onReadingClick(e: Event) {
+  const toolBtn = (e.target as Element).closest("[data-action='tool']");
+  if (toolBtn) {
+    e.stopPropagation();
+    const toolId = toolBtn.getAttribute("data-tool");
+    const segmentId = toolBtn.getAttribute("data-segment-id");
+    if (toolId && segmentId) {
       openSheet(toolId, segmentId);
-    });
-  });
-}
+    }
+    return;
+  }
 
-function attachChooseListener(container: HTMLElement) {
-  const btn = container.querySelector("#choose-book-btn");
-  if (!btn) return;
-  btn.removeEventListener("click", openChooser);
-  btn.addEventListener("click", openChooser);
-}
-
-function attachNavListeners(container: HTMLElement) {
-  container.querySelectorAll(".nav-btn").forEach((btn) => {
-    btn.removeEventListener("click", onNavClick);
-    btn.addEventListener("click", onNavClick);
-  });
-}
-
-async function onNavClick(e: Event) {
-  const btn = (e.target as HTMLElement).closest(".nav-btn");
-  if (!btn || btn.hasAttribute("disabled")) return;
-  const file = btn.getAttribute("data-file")!;
-  const chapter = parseInt(btn.getAttribute("data-chapter")!, 10);
-  await goToChapter(file, chapter);
-}
-
-async function goToChapter(file: string, chapter: number) {
-  const entry = bookEntry(file);
-  if (!entry) return;
-  selectedBookFile = file;
-  selectedChapter = chapter;
-  selectedSegmentId = null;
-
-  const book = await loadBook(file);
-  const ch = book.chapters.find((c) => c.number === chapter);
-  if (!ch) return;
-  renderLectura(book.bookName, chapter, ch.segments);
+  const verseEl = (e.target as Element).closest("[data-segment-id]");
+  if (!verseEl) return;
+  const id = verseEl.getAttribute("data-segment-id");
+  if (!id) return;
+  toggleSegment(id);
 }
 
 async function cargaLectura() {
@@ -194,14 +166,116 @@ async function cargaLectura() {
   `;
 
   try {
-    books = await loadRV1909Index();
-    const genesis =
-      books.find((b) => b.file === "01.content.json") || books[0];
+    books = await withTimeout(loadRV1909Index(), LOAD_TIMEOUT_MS);
+    const genesis = books.find((b) => b.file === "01") || books[0];
     if (!genesis) throw new Error("No se encontraron libros en el índice");
+    selectedBookFile = genesis.file;
+    selectedChapter = genesis.chapters[0];
+    selectedSegmentId = null;
     await goToChapter(genesis.file, genesis.chapters[0]);
   } catch (err) {
+    console.error(err);
     renderError(`No se pudo cargar el índice: ${escapeHtml(String(err.message || err))}`);
   }
+}
+
+async function goToChapter(file: string, chapter: number) {
+  const entry = bookEntry(file);
+  if (!entry) return;
+  selectedBookFile = file;
+  selectedChapter = chapter;
+  selectedSegmentId = null;
+
+  const container = document.getElementById("view-lectura");
+  if (!container) return;
+  container.innerHTML = `
+    <div class="card reading-card">
+      <div class="reading-header">
+        <div class="reading-title">
+          <span class="reading-book">${escapeHtml(entry.bookName)}</span>
+          <span class="reading-chapter"> ${chapter}</span>
+        </div>
+        <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
+      </div>
+      <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+      <div class="verses" id="verses-container">
+        <div style="padding:16px;color:var(--text-muted)">Cargando capítulo...</div>
+      </div>
+      <div class="chapter-nav">
+        <button class="nav-btn nav-prev" disabled>◀ Anterior</button>
+        <button class="nav-btn nav-index" data-action="choose">Índice</button>
+        <button class="nav-btn nav-next" disabled>Siguiente ▶</button>
+      </div>
+    </div>
+  `;
+
+  try {
+    const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
+    const book = entry;
+    const prev = prevChapterRef(file, chapter);
+    const next = nextChapterRef(file, chapter);
+    container.innerHTML = `
+      <div class="card reading-card">
+        <div class="reading-header">
+          <div class="reading-title">
+            <span class="reading-book">${escapeHtml(book.bookName)}</span>
+            <span class="reading-chapter"> ${chapter}</span>
+          </div>
+          <button class="action-pill" id="choose-book-btn" data-action="choose">Elegir</button>
+        </div>
+        <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+        <div class="verses" id="verses-container">${buildVersesHtml(segments)}</div>
+        <div class="chapter-nav">
+          <button class="nav-btn nav-prev" ${prev ? "" : "disabled"} data-file="${prev ? prev.file : ""}" data-chapter="${prev ? prev.chapter : ""}">◀ Anterior</button>
+          <button class="nav-btn nav-index" data-action="choose">Índice</button>
+          <button class="nav-btn nav-next" ${next ? "" : "disabled"} data-file="${next ? next.file : ""}" data-chapter="${next ? next.chapter : ""}">Siguiente ▶</button>
+        </div>
+      </div>
+    `;
+    attachDelegateListeners(container);
+    attachNavListeners(container);
+    attachChooseListener(container);
+    container.scrollTop = 0;
+  } catch (err) {
+    console.error(err);
+    container.innerHTML = `
+      <div class="card reading-card">
+        <div class="reading-header">
+          <div class="reading-title"><span class="reading-book">${escapeHtml(entry.bookName)}</span></div>
+        </div>
+        <p class="subtitle">${escapeHtml(CORPUS_TITLE)}</p>
+        <div style="padding:16px;color:var(--text-muted)">Error cargando capítulo: ${escapeHtml(String(err.message || err))}</div>
+        <button class="hello-btn" style="margin-top:12px" onclick="location.reload()">Reintentar</button>
+      </div>
+    `;
+  }
+}
+
+function attachNavListeners(container: HTMLElement) {
+  container.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.removeEventListener("click", onNavClick);
+    btn.addEventListener("click", onNavClick);
+  });
+}
+
+async function onNavClick(e: Event) {
+  const btn = (e.target as HTMLElement).closest(".nav-btn");
+  if (!btn || btn.hasAttribute("disabled")) return;
+  const action = btn.getAttribute("data-action");
+  if (action === "choose") {
+    openChooser();
+    return;
+  }
+  const file = btn.getAttribute("data-file")!;
+  const chapter = parseInt(btn.getAttribute("data-chapter")!, 10);
+  await goToChapter(file, chapter);
+}
+
+function attachChooseListener(container: HTMLElement) {
+  const btn = container.querySelector("#choose-book-btn");
+  if (!btn) return;
+  btn.removeEventListener("click", openChooser);
+  btn.addEventListener("click", openChooser);
 }
 
 function renderError(message: string) {
@@ -218,61 +292,24 @@ function toggleSegment(id: string) {
   }
   const container = document.getElementById("view-lectura");
   if (!container || !selectedBookFile || selectedChapter === null) return;
-  const entry = bookEntry(selectedBookFile);
-  if (!entry) return;
-  const book = bookCache.get(selectedBookFile);
-  if (!book) return;
-  const ch = book.chapters.find((c) => c.number === selectedChapter);
-  if (!ch) return;
-  renderVersesOnly(ch.segments);
-}
-
-function renderVersesOnly(segments: { id: string; number: number; text: string }[]) {
-  const container = document.getElementById("view-lectura");
-  if (!container) return;
-  const versesDiv = container.querySelector(".verses");
-  if (versesDiv) {
-    versesDiv.innerHTML = segments
-      .slice()
-      .sort((a, b) => a.number - b.number)
-      .map(
-        (s) => `
-        <div class="verse ${s.id === selectedSegmentId ? "selected" : ""}" data-segment-id="${s.id}">
-          <div class="verse-line">
-            <span class="verse-number">${s.number}.</span>
-            <p class="verse-text">${escapeHtml(s.text)}</p>
-          </div>
-          ${
-            s.id === selectedSegmentId
-              ? `
-          <div class="verse-actions">
-            <button class="action-pill" data-tool="comentarios" data-segment-id="${s.id}">Comentarios</button>
-            <button class="action-pill" data-tool="interlineal" data-segment-id="${s.id}">Interlineal</button>
-            <button class="action-pill action-plus" data-tool="menu" data-segment-id="${s.id}">+</button>
-          </div>
-          `
-              : ""
-          }
-        </div>
-      `
-      )
-      .join("");
-  }
-  attachVerseListeners(container);
+  const versesDiv = container.querySelector("#verses-container");
+  if (!versesDiv) return;
+  const key = `${selectedBookFile}_${selectedChapter}`;
+  const segments = chapterCache.get(key);
+  if (!segments) return;
+  versesDiv.innerHTML = buildVersesHtml(segments);
+  attachDelegateListeners(container);
 }
 
 function openSheet(toolId: string, segmentId: string) {
   selectedSegmentId = segmentId;
 
   let ref = "";
-  const currentFile = selectedBookFile;
-  if (currentFile && selectedChapter !== null) {
-    const book = bookCache.get(currentFile);
-    if (book) {
-      const ch = book.chapters.find((c) => c.number === selectedChapter);
-      const seg = ch?.segments.find((s) => s.id === segmentId);
-      ref = seg ? seg.ref : "";
-    }
+  const key = `${selectedBookFile}_${selectedChapter}`;
+  const segments = chapterCache.get(key);
+  if (segments && selectedChapter !== null) {
+    const seg = segments.find((s) => s.id === segmentId);
+    ref = seg ? seg.ref : "";
   }
 
   const titleEl = document.getElementById("sheet-title");
@@ -329,8 +366,6 @@ function onSheetInput(e: Event) {
   if (!segmentId) return;
   saveNote(segmentId, ta.value);
 }
-
-/* ---------- Selector propio de libros y capítulos ---------- */
 
 function openChooser() {
   const sheet = document.getElementById("bottom-sheet");
@@ -411,8 +446,8 @@ async function onChooserClick(e: Event) {
   const chapter = target.getAttribute("data-chapter");
   if (chapter !== null) {
     const chaptersView = target.closest("#chooser-chapters");
-    const backBtn = chaptersView?.querySelector(".chooser-back");
-    const fileAttr = backBtn?.getAttribute("data-file") || selectedBookFile || "";
+    const backBtn = chaptersView ? chaptersView.querySelector(".chooser-back") : null;
+    const fileAttr = backBtn ? backBtn.getAttribute("data-file") : (selectedBookFile || "");
     closeSheet();
     await goToChapter(fileAttr, parseInt(chapter, 10));
     return;
@@ -441,7 +476,193 @@ function showChaptersView(file: string) {
   initChooserInteractions();
 }
 
-/* ---------- Router global ---------- */
+function withTimeout(promise: Promise<any>, ms: number): Promise<any> {
+  let timeoutId: any;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => reject(new Error("Tiempo de espera agotado")), ms);
+  });
+  return Promise.race([promise, timeout]).then((result: any) => {
+    clearTimeout(timeoutId);
+    return result;
+  });
+}
+
+function highlightMatch(text: string, query: string): string {
+  const q = normalizeQuery(query);
+  if (!q) return escapeHtml(text);
+  const normText = normalizeQuery(text);
+  const idx = normText.indexOf(q);
+  if (idx < 0) return escapeHtml(text);
+
+  // Mapear índices del texto normalizado al texto original (los diacríticos se eliminan).
+  const map: number[] = [];
+  let norm = "";
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const n = ch.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    // colapsar espacios
+    if (/\s/.test(n)) {
+      if (norm.length > 0 && norm[norm.length - 1] !== " ") {
+        norm += " ";
+        map.push(i);
+      }
+      // skip extra spaces
+      continue;
+    }
+    for (let k = 0; k < n.length; k++) {
+      norm += n[k];
+      map.push(i);
+    }
+  }
+  // trim leading
+  // (norm ya sin trim extra; indexOf sobre normText que está trimmeado/colapsado coincide con norm sin trim inicial si no hay espacios iniciales; texto limpio no tiene espacios iniciales)
+  const startOrig = map[idx];
+  const endOrig = map[idx + q.length - 1];
+  const before = text.slice(0, startOrig);
+  const match = text.slice(startOrig, endOrig + 1);
+  const after = text.slice(endOrig + 1);
+  return escapeHtml(before) + "<mark>" + escapeHtml(match) + "</mark>" + escapeHtml(after);
+}
+
+function renderSearchResults() {
+  const statusEl = document.getElementById("search-status");
+  const resultsEl = document.getElementById("search-results");
+  if (!statusEl || !resultsEl) return;
+
+  if (searchQuery.trim() === "") {
+    statusEl.textContent = "Busca en la Reina-Valera 1909.";
+    resultsEl.innerHTML = "";
+    return;
+  }
+
+  const qn = normalizeQuery(searchQuery);
+  if (qn.length < 2) {
+    statusEl.textContent = "Escribe al menos 2 caracteres.";
+    resultsEl.innerHTML = "";
+    return;
+  }
+
+  if (searchResults.length === 0) {
+    statusEl.textContent = `Sin resultados para «${searchQuery}».`;
+    resultsEl.innerHTML = "";
+    return;
+  }
+
+  const shown = searchResults.slice(0, searchVisibleCount);
+  let html = `<p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 8px 0;">${searchResults.length} resultado(s)</p>`;
+  html += shown
+    .map(
+      (r) => `
+    <div class="card search-result" data-id="${r.id}" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-segment="${r.id}" style="padding:12px;cursor:pointer;">
+      <div style="font-weight:600;font-size:0.9rem;margin-bottom:4px;">${escapeHtml(r.ref)}</div>
+      <div style="font-size:0.95rem;line-height:1.4;">${highlightMatch(r.text, searchQuery)}</div>
+    </div>
+  `
+    )
+    .join("");
+
+  if (searchVisibleCount < searchResults.length) {
+    html += `<button id="search-more" class="action-pill" style="align-self:flex-start;margin-top:8px;">Ver más</button>`;
+  }
+
+  resultsEl.innerHTML = html;
+
+  resultsEl.querySelectorAll(".search-result").forEach((el) => {
+    el.addEventListener("click", async () => {
+      const file = (el as HTMLElement).getAttribute("data-file")!;
+      const chapter = parseInt((el as HTMLElement).getAttribute("data-chapter")!, 10);
+      const segId = (el as HTMLElement).getAttribute("data-segment")!;
+      // Cambiar a pestaña Lectura
+      const lecturaTab = document.querySelector<HTMLElement>('[data-tab="lectura"]');
+      lecturaTab?.click();
+      await goToChapter(file, chapter);
+      selectedSegmentId = segId;
+      const container = document.getElementById("view-lectura");
+      if (container) {
+        const versesDiv = container.querySelector("#verses-container");
+        const key = `${file}_${chapter}`;
+        const segments = chapterCache.get(key);
+        if (versesDiv && segments) {
+          versesDiv.innerHTML = buildVersesHtml(segments);
+          attachDelegateListeners(container);
+        }
+        // scroll
+        const verseEl = container.querySelector(`[data-segment-id="${segId}"]`);
+        verseEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+  });
+
+  const moreBtn = document.getElementById("search-more");
+  moreBtn?.addEventListener("click", () => {
+    searchVisibleCount += 50;
+    renderSearchResults();
+  });
+}
+
+async function runSearch() {
+  const input = document.getElementById("search-input") as HTMLInputElement | null;
+  const statusEl = document.getElementById("search-status");
+  if (!input) return;
+  searchQuery = input.value;
+  const qn = normalizeQuery(searchQuery);
+  if (qn.length < 2) {
+    if (statusEl) statusEl.textContent = "Escribe al menos 2 caracteres.";
+    searchResults = [];
+    renderSearchResults();
+    return;
+  }
+
+  if (searchAbortController) searchAbortController.abort();
+  searchAbortController = new AbortController();
+  const signal = searchAbortController.signal;
+
+  searchResults = [];
+  searchVisibleCount = 50;
+  if (statusEl) statusEl.textContent = "Buscando... (0/66 libros)";
+
+  try {
+    await searchLexical(searchQuery, {
+      signal,
+      onBatch: (results, progress) => {
+        searchResults = results;
+        if (statusEl) statusEl.textContent = `Buscando... (${progress.done}/66 libros)`;
+        renderSearchResults();
+      },
+    });
+    if (statusEl && !signal.aborted) {
+      if (searchResults.length === 0) {
+        statusEl.textContent = `Sin resultados para «${searchQuery}».`;
+      } else {
+        statusEl.textContent = `${searchResults.length} resultado(s)`;
+      }
+    }
+  } catch (err) {
+    if (!signal.aborted) {
+      if (statusEl) statusEl.textContent = `Error: ${(err as Error).message || err}`;
+    }
+  }
+}
+
+function initSearch() {
+  const input = document.getElementById("search-input") as HTMLInputElement | null;
+  const btn = document.getElementById("search-btn");
+  if (!input || !btn) return;
+
+  // Restaurar estado previo si existe
+  if (searchQuery) {
+    input.value = searchQuery;
+  }
+  renderSearchResults();
+
+  btn.addEventListener("click", () => runSearch());
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      runSearch();
+    }
+  });
+}
 
 function initRouter() {
   const tabs = document.querySelectorAll<HTMLElement>('[data-tab]');
@@ -483,3 +704,4 @@ function initHello() {
 
 initRouter();
 initHello();
+initSearch();

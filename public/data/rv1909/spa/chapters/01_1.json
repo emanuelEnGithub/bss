@@ -1,0 +1,219 @@
+[
+  {
+    "id": "10001001001",
+    "ref": "Génesis 1:1",
+    "text": "EN el principio crió Dios los cielos y la tierra.",
+    "order": 1,
+    "number": 1
+  },
+  {
+    "id": "10001001002",
+    "ref": "Génesis 1:2",
+    "text": "Y la tierra estaba desordenada y vacía, y las tinieblas estaban sobre la haz del abismo, y el Espíritu de Dios se movía sobre la haz de las aguas.",
+    "order": 2,
+    "number": 2
+  },
+  {
+    "id": "10001001003",
+    "ref": "Génesis 1:3",
+    "text": "Y dijo Dios: Sea la luz: y fué la luz.",
+    "order": 3,
+    "number": 3
+  },
+  {
+    "id": "10001001004",
+    "ref": "Génesis 1:4",
+    "text": "Y vió Dios que la luz era buena: y apartó Dios la luz de las tinieblas.",
+    "order": 4,
+    "number": 4
+  },
+  {
+    "id": "10001001005",
+    "ref": "Génesis 1:5",
+    "text": "Y llamó Dios á la luz Día, y á las tinieblas llamó Noche: y fué la tarde y la mañana un día.",
+    "order": 5,
+    "number": 5
+  },
+  {
+    "id": "10001001006",
+    "ref": "Génesis 1:6",
+    "text": "Y dijo Dios: Haya expansión en medio de las aguas, y separe las aguas de las aguas.",
+    "order": 6,
+    "number": 6
+  },
+  {
+    "id": "10001001007",
+    "ref": "Génesis 1:7",
+    "text": "E hizo Dios la expansión, y apartó las aguas que estaban debajo de la expansión, de las aguas que estaban sobre la expansión: y fué así.",
+    "order": 7,
+    "number": 7
+  },
+  {
+    "id": "10001001008",
+    "ref": "Génesis 1:8",
+    "text": "Y llamó Dios á la expansión Cielos: y fué la tarde y la mañana el día segundo.",
+    "order": 8,
+    "number": 8
+  },
+  {
+    "id": "10001001009",
+    "ref": "Génesis 1:9",
+    "text": "Y dijo Dios: Júntense las aguas que están debajo de los cielos en un lugar, y descúbrase la seca: y fué así.",
+    "order": 9,
+    "number": 9
+  },
+  {
+    "id": "10001001010",
+    "ref": "Génesis 1:10",
+    "text": "Y llamó Dios á la seca Tierra, y á la reunión de las aguas llamó Mares: y vió Dios que era bueno.",
+    "order": 10,
+    "number": 10
+  },
+  {
+    "id": "10001001011",
+    "ref": "Génesis 1:11",
+    "text": "Y dijo Dios: Produzca la tierra hierba verde, hierba que dé simiente; árbol de fruto que dé fruto según su género, que su simiente esté en él, sobre la tierra: y fué así.",
+    "order": 11,
+    "number": 11
+  },
+  {
+    "id": "10001001012",
+    "ref": "Génesis 1:12",
+    "text": "Y produjo la tierra hierba verde, hierba que da simiente según su naturaleza, y árbol que da fruto, cuya simiente está en él, según su género: y vió Dios que era bueno.",
+    "order": 12,
+    "number": 12
+  },
+  {
+    "id": "10001001013",
+    "ref": "Génesis 1:13",
+    "text": "Y fué la tarde y la mañana el día tercero.",
+    "order": 13,
+    "number": 13
+  },
+  {
+    "id": "10001001014",
+    "ref": "Génesis 1:14",
+    "text": "Y dijo Dios: Sean lumbreras en la expansión de los cielos para apartar el día y la noche: y sean por señales, y para las estaciones, y para días y años;",
+    "order": 14,
+    "number": 14
+  },
+  {
+    "id": "10001001015",
+    "ref": "Génesis 1:15",
+    "text": "Y sean por lumbreras en la expansión de los cielos para alumbrar sobre la tierra: y fué así.",
+    "order": 15,
+    "number": 15
+  },
+  {
+    "id": "10001001016",
+    "ref": "Génesis 1:16",
+    "text": "E hizo Dios las dos grandes lumbreras; la lumbrera mayor para que señorease en el día, y la lumbrera menor para que señorease en la noche: hizo también las estrellas.",
+    "order": 16,
+    "number": 16
+  },
+  {
+    "id": "10001001017",
+    "ref": "Génesis 1:17",
+    "text": "Y púsolas Dios en la expansión de los cielos, para alumbrar sobre la tierra,",
+    "order": 17,
+    "number": 17
+  },
+  {
+    "id": "10001001018",
+    "ref": "Génesis 1:18",
+    "text": "Y para señorear en el día y en la noche, y para apartar la luz y las tinieblas: y vió Dios que era bueno.",
+    "order": 18,
+    "number": 18
+  },
+  {
+    "id": "10001001019",
+    "ref": "Génesis 1:19",
+    "text": "Y fué la tarde y la mañana el día cuarto.",
+    "order": 19,
+    "number": 19
+  },
+  {
+    "id": "10001001020",
+    "ref": "Génesis 1:20",
+    "text": "Y dijo Dios: Produzcan las aguas reptil de ánima viviente, y aves que vuelen sobre la tierra, en la abierta expansión de los cielos.",
+    "order": 20,
+    "number": 20
+  },
+  {
+    "id": "10001001021",
+    "ref": "Génesis 1:21",
+    "text": "Y crió Dios las grandes ballenas, y toda cosa viva que anda arrastrando, que las aguas produjeron según su género, y toda ave alada según su especie: y vió Dios que era bueno.",
+    "order": 21,
+    "number": 21
+  },
+  {
+    "id": "10001001022",
+    "ref": "Génesis 1:22",
+    "text": "Y Dios los bendijo diciendo: Fructificad y multiplicad, y henchid las aguas en los mares, y las aves se multipliquen en la tierra.",
+    "order": 22,
+    "number": 22
+  },
+  {
+    "id": "10001001023",
+    "ref": "Génesis 1:23",
+    "text": "Y fué la tarde y la mañana el día quinto.",
+    "order": 23,
+    "number": 23
+  },
+  {
+    "id": "10001001024",
+    "ref": "Génesis 1:24",
+    "text": "Y dijo Dios: Produzca la tierra seres vivientes según su género, bestias y serpientes y animales de la tierra según su especie: y fué así.",
+    "order": 24,
+    "number": 24
+  },
+  {
+    "id": "10001001025",
+    "ref": "Génesis 1:25",
+    "text": "E hizo Dios animales de la tierra según su género, y ganado según su género, y todo animal que anda arrastrando sobre la tierra según su especie: y vió Dios que era bueno.",
+    "order": 25,
+    "number": 25
+  },
+  {
+    "id": "10001001026",
+    "ref": "Génesis 1:26",
+    "text": "Y dijo Dios: Hagamos al hombre á nuestra imagen, conforme á nuestra semejanza; y señoree en los peces de la mar, y en las aves de los cielos, y en las bestias, y en toda la tierra, y en todo animal que anda arrastrando sobre la tierra.",
+    "order": 26,
+    "number": 26
+  },
+  {
+    "id": "10001001027",
+    "ref": "Génesis 1:27",
+    "text": "Y crió Dios al hombre á su imagen, á imagen de Dios lo crió; varón y hembra los crió.",
+    "order": 27,
+    "number": 27
+  },
+  {
+    "id": "10001001028",
+    "ref": "Génesis 1:28",
+    "text": "Y los bendijo Dios; y díjoles Dios: Fructificad y multiplicad, y henchid la tierra, y sojuzgadla, y señoread en los peces de la mar, y en las aves de los cielos, y en todas las bestias que se mueven sobre la tierra.",
+    "order": 28,
+    "number": 28
+  },
+  {
+    "id": "10001001029",
+    "ref": "Génesis 1:29",
+    "text": "Y dijo Dios: He aquí que os he dado toda hierba que da simiente, que está sobre la haz de toda la tierra; y todo árbol en que hay fruto de árbol que da simiente, seros ha para comer.",
+    "order": 29,
+    "number": 29
+  },
+  {
+    "id": "10001001030",
+    "ref": "Génesis 1:30",
+    "text": "Y á toda bestia de la tierra, y á todas las aves de los cielos, y á todo lo que se mueve sobre la tierra, en que hay vida, toda hierba verde les será para comer: y fué así.",
+    "order": 30,
+    "number": 30
+  },
+  {
+    "id": "10001001031",
+    "ref": "Génesis 1:31",
+    "text": "Y vió Dios todo lo que había hecho, y he aquí que era bueno en gran manera. Y fué la tarde y la mañana el día sexto.",
+    "order": 31,
+    "number": 31
+  }
+]
