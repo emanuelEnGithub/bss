@@ -21,7 +21,7 @@ export interface LexicalSearchOptions {
   signal?: AbortSignal;
 }
 
-const SEARCH_BASE = "/public/data/rv1909/search";
+const SEARCH_BASE = "/data/rv1909/search";
 
 // Cache de archivos descargados en memoria
 const fileCache = new Map<string, SearchItem[]>();

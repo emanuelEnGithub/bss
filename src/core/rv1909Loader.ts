@@ -1,6 +1,6 @@
 import type { Corpus, Document, Segment } from "./types";
 
-const RV1909_BASE = "/public/data/rv1909/spa";
+const RV1909_BASE = "/data/rv1909/spa";
 
 export interface RVBookIndexEntry {
   file: string;
