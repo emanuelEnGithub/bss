@@ -20,6 +20,24 @@ let searchQuery: string = "";
 let searchResults: { id: string; ref: string; number: number; chapter: number; text: string; bookFile: string }[] = [];
 let searchVisibleCount: number = 50;
 let searchAbortController: AbortController | null = null;
+let lecturaCargada = false;
+let booksPromise: Promise<typeof books> | null = null;
+
+async function ensureBooks(): Promise<typeof books> {
+  if (books.length > 0) return books;
+  if (!booksPromise) {
+    booksPromise = withTimeout(loadRV1909Index(), LOAD_TIMEOUT_MS)
+      .then((loaded: typeof books) => {
+        books = loaded;
+        return loaded;
+      })
+      .catch((err) => {
+        booksPromise = null;
+        throw err;
+      });
+  }
+  return booksPromise;
+}
 
 function escapeHtml(str: string): string {
   const div = document.createElement("div");
@@ -166,7 +184,7 @@ async function cargaLectura() {
   `;
 
   try {
-    books = await withTimeout(loadRV1909Index(), LOAD_TIMEOUT_MS);
+    await ensureBooks();
     const genesis = books.find((b) => b.file === "01") || books[0];
     if (!genesis) throw new Error("No se encontraron libros en el índice");
     selectedBookFile = genesis.file;
@@ -179,12 +197,12 @@ async function cargaLectura() {
   }
 }
 
-async function goToChapter(file: string, chapter: number) {
+async function goToChapter(file: string, chapter: number, targetSegmentId: string | null = null) {
   const entry = bookEntry(file);
   if (!entry) return;
   selectedBookFile = file;
   selectedChapter = chapter;
-  selectedSegmentId = null;
+  selectedSegmentId = targetSegmentId;
 
   const container = document.getElementById("view-lectura");
   if (!container) return;
@@ -236,6 +254,12 @@ async function goToChapter(file: string, chapter: number) {
     attachNavListeners(container);
     attachChooseListener(container);
     container.scrollTop = 0;
+    if (targetSegmentId) {
+      requestAnimationFrame(() => {
+        const verseEl = container.querySelector(`[data-segment-id="${targetSegmentId}"]`);
+        verseEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
   } catch (err) {
     console.error(err);
     container.innerHTML = `
@@ -525,37 +549,22 @@ function highlightMatch(text: string, query: string): string {
 }
 
 function renderSearchResults() {
-  const statusEl = document.getElementById("search-status");
   const resultsEl = document.getElementById("search-results");
-  if (!statusEl || !resultsEl) return;
-
-  if (searchQuery.trim() === "") {
-    statusEl.textContent = "Busca en la Reina-Valera 1909.";
-    resultsEl.innerHTML = "";
-    return;
-  }
+  if (!resultsEl) return;
 
   const qn = normalizeQuery(searchQuery);
-  if (qn.length < 2) {
-    statusEl.textContent = "Escribe al menos 2 caracteres.";
-    resultsEl.innerHTML = "";
-    return;
-  }
-
-  if (searchResults.length === 0) {
-    statusEl.textContent = `Sin resultados para «${searchQuery}».`;
+  if (qn.length < 2 || searchResults.length === 0) {
     resultsEl.innerHTML = "";
     return;
   }
 
   const shown = searchResults.slice(0, searchVisibleCount);
-  let html = `<p style="color:var(--text-muted);font-size:0.9rem;margin:0 0 8px 0;">${searchResults.length} resultado(s)</p>`;
-  html += shown
+  let html = shown
     .map(
       (r) => `
-    <div class="card search-result" data-id="${r.id}" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-segment="${r.id}" style="padding:12px;cursor:pointer;">
-      <div style="font-weight:600;font-size:0.9rem;margin-bottom:4px;">${escapeHtml(r.ref)}</div>
-      <div style="font-size:0.95rem;line-height:1.4;">${highlightMatch(r.text, searchQuery)}</div>
+    <div class="card search-result" data-id="${r.id}" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-segment="${r.id}">
+      <div class="search-ref">${escapeHtml(r.ref)}</div>
+      <div class="search-text">${highlightMatch(r.text, searchQuery)}</div>
     </div>
   `
     )
@@ -568,28 +577,11 @@ function renderSearchResults() {
   resultsEl.innerHTML = html;
 
   resultsEl.querySelectorAll(".search-result").forEach((el) => {
-    el.addEventListener("click", async () => {
+    el.addEventListener("click", () => {
       const file = (el as HTMLElement).getAttribute("data-file")!;
       const chapter = parseInt((el as HTMLElement).getAttribute("data-chapter")!, 10);
       const segId = (el as HTMLElement).getAttribute("data-segment")!;
-      // Cambiar a pestaña Lectura
-      const lecturaTab = document.querySelector<HTMLElement>('[data-tab="lectura"]');
-      lecturaTab?.click();
-      await goToChapter(file, chapter);
-      selectedSegmentId = segId;
-      const container = document.getElementById("view-lectura");
-      if (container) {
-        const versesDiv = container.querySelector("#verses-container");
-        const key = `${file}_${chapter}`;
-        const segments = chapterCache.get(key);
-        if (versesDiv && segments) {
-          versesDiv.innerHTML = buildVersesHtml(segments);
-          attachDelegateListeners(container);
-        }
-        // scroll
-        const verseEl = container.querySelector(`[data-segment-id="${segId}"]`);
-        verseEl?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }
+      void navigateToVerse(file, chapter, segId);
     });
   });
 
@@ -600,31 +592,52 @@ function renderSearchResults() {
   });
 }
 
+async function navigateToVerse(file: string, chapter: number, segId: string) {
+  lecturaCargada = true;
+  const lecturaTab = document.querySelector<HTMLElement>('[data-tab="lectura"]');
+  lecturaTab?.click();
+  const container = document.getElementById("view-lectura");
+  if (container) {
+    container.innerHTML = `<div class="card"><p class="subtitle" style="text-align:left">Cargando...</p></div>`;
+  }
+  try {
+    await ensureBooks();
+    await goToChapter(file, chapter, segId);
+  } catch (err) {
+    console.error(err);
+    renderError(`No se pudo abrir el resultado: ${escapeHtml(String((err as Error).message || err))}`);
+  }
+}
+
 async function runSearch() {
   const input = document.getElementById("search-input") as HTMLInputElement | null;
   const statusEl = document.getElementById("search-status");
   if (!input) return;
   searchQuery = input.value;
   const qn = normalizeQuery(searchQuery);
+
+  if (searchAbortController) {
+    searchAbortController.abort();
+    searchAbortController = null;
+  }
+  searchResults = [];
+  searchVisibleCount = 50;
+  renderSearchResults();
+
   if (qn.length < 2) {
-    if (statusEl) statusEl.textContent = "Escribe al menos 2 caracteres.";
-    searchResults = [];
-    renderSearchResults();
+    if (statusEl) statusEl.textContent = qn.length === 0 ? "Busca en la Reina-Valera 1909." : "Escribe al menos 2 caracteres.";
     return;
   }
 
-  if (searchAbortController) searchAbortController.abort();
   searchAbortController = new AbortController();
   const signal = searchAbortController.signal;
-
-  searchResults = [];
-  searchVisibleCount = 50;
   if (statusEl) statusEl.textContent = "Buscando... (0/66 libros)";
 
   try {
     await searchLexical(searchQuery, {
       signal,
       onBatch: (results, progress) => {
+        if (signal.aborted) return;
         searchResults = results;
         if (statusEl) statusEl.textContent = `Buscando... (${progress.done}/66 libros)`;
         renderSearchResults();
@@ -652,6 +665,9 @@ function initSearch() {
   // Restaurar estado previo si existe
   if (searchQuery) {
     input.value = searchQuery;
+  } else {
+    const statusEl = document.getElementById("search-status");
+    if (statusEl) statusEl.textContent = "Busca en la Reina-Valera 1909.";
   }
   renderSearchResults();
 
@@ -667,7 +683,6 @@ function initSearch() {
 function initRouter() {
   const tabs = document.querySelectorAll<HTMLElement>('[data-tab]');
   const views = document.querySelectorAll<HTMLElement>('.view');
-  let lecturaCargada = false;
 
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => {

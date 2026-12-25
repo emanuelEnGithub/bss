@@ -600,3 +600,38 @@ textarea.note-input:focus {
     padding-bottom: calc(70px + max(0px, env(safe-area-inset-bottom)));
   }
 }
+
+/* Resultados del buscador */
+#search-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.search-result {
+  padding: 12px 14px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.search-result:active {
+  background: rgba(10, 102, 194, 0.08);
+}
+
+.search-ref {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.search-text {
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.search-text mark {
+  background: rgba(10, 102, 194, 0.16);
+  color: inherit;
+  border-radius: 4px;
+  padding: 0 2px;
+}

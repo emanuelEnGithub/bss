@@ -88,6 +88,7 @@ export async function searchLexical(
         return matches;
       })
     );
+    if (signal?.aborted) break;
     for (const r of results) {
       accumulated.push(...r);
     }
