@@ -1214,3 +1214,195 @@ textarea.note-input:focus {
   flex-direction: column;
   gap: 14px;
 }
+
+/* ---------- Comentarios históricos por temporadas ---------- */
+.commentaries {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.comm-era {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comm-era-title {
+  margin: 0;
+  padding: 2px 2px 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.comm-author {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  background: linear-gradient(145deg, rgba(66, 88, 118, 0.34), rgba(29, 43, 62, 0.38));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  contain: layout style;
+  overflow: hidden;
+}
+
+.comm-author > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.comm-author > summary::-webkit-details-marker {
+  display: none;
+}
+
+.comm-author > summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  width: 22px;
+  text-align: center;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-muted);
+}
+
+.comm-author[open] > summary::after {
+  content: "−";
+}
+
+.comm-author[open] > summary {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.comm-author-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.comm-author-count {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-soft);
+  white-space: nowrap;
+}
+
+.comm-author-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 14px;
+}
+
+.comm-entry + .comm-entry {
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.comm-entry-meta {
+  margin-bottom: 6px;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  color: var(--text-soft);
+}
+
+.comm-entry-ref {
+  color: var(--accent);
+}
+
+.comm-html {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: rgba(244, 248, 253, 0.9);
+  overflow-wrap: anywhere;
+}
+
+.comm-html p {
+  margin: 0 0 8px;
+}
+
+.comm-html p:last-child {
+  margin-bottom: 0;
+}
+
+.comm-html h3,
+.comm-html h4,
+.comm-html h5,
+.comm-html h6 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #ffffff;
+}
+
+.comm-html h5,
+.comm-html h6 {
+  font-size: 0.88rem;
+  color: var(--accent);
+}
+
+.comm-html blockquote {
+  margin: 0 0 8px;
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid rgba(166, 206, 255, 0.45);
+  color: var(--text-muted);
+}
+
+.comm-html ul,
+.comm-html ol {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.comm-html li {
+  margin-bottom: 4px;
+}
+
+.comm-html a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.comm-html code {
+  font-size: 0.85em;
+  padding: 1px 4px;
+  border-radius: 5px;
+  background: rgba(10, 18, 30, 0.35);
+}
+
+.comm-html pre {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(10, 18, 30, 0.35);
+  overflow-x: auto;
+}
+
+.comm-pending {
+  margin: 2px 2px 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--text-soft);
+}
+
+.comm-pending-name {
+  font-weight: 600;
+  color: var(--text-muted);
+}

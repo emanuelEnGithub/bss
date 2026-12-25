@@ -63,3 +63,28 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
 - Fusión de las 24.091 fichas individuales en un mapa `strong → { lemma, translit, gloss, definition, morph, source? }`.
 - División del mapa en shards deterministas `public/data/strongs/en/shards/` + `manifest.json`; el runtime carga solo el shard necesario.
 - Sin cambios en el texto de las definiciones.
+
+## Comentarios históricos por temporadas
+`public/data/commentaries/` se genera con `utils/build-commentaries.py` a partir de:
+
+- **Logia open data** — <https://logia.faith/open-data> (código y datos: <https://github.com/jdegreef/logia>).
+  78.163 excerpts de 35 autores, 21 libros; **CC0 1.0**. Textos originales en inglés; los títulos de obra
+  y los nombres de autor mostrados en la app se presentan en español como etiqueta de UI.
+- **rust-sword-modules** — <https://github.com/garridolecca/rust-sword-modules>. Textos en dominio público;
+  el indexado por versículo y los archivos JSON están bajo **CC0 1.0**. Módulos incluidos:
+  `jfb`, `barnes-notes`, `keil-delitzsch`, `catena-aurea` y `geneva-notes`.
+- **bibliaco-dados** — <https://github.com/joathanmf/bibliaco-dados>, release `classicos-en-2026-10-19`.
+  Obra incluida: `adam-clarke` (Adam Clarke, *Commentary and Critical Notes on the Holy Bible*),
+  dominio público.
+- **Contemporáneo / Acceso Abierto**: por ahora no hay una fuente clara con licencia abierta; la temporada
+  se genera vacía con `"pending": true` (aviso «En preparación» en la UI).
+
+Cambios hechos por el pipeline:
+- Normalización de cada comentario a `{ era, author, work, ref, from, to, html }`.
+- Conversión de Markdown/texto plano a HTML en el build (conversor propio, sin dependencias); el HTML
+  de los módulos sword se sanea (etiquetas seguras, sin atributos ni scripts).
+- Agrupación en archivos por temporada, libro y capítulo (`{era}/{bookFile}/{chapter}.json`); índice
+  `index.json` con temporadas, autores y cobertura.
+- Temporadas: `patristic` (Padres de la Iglesia), `medieval` (Edad Media), `reformation` (Reforma),
+  `enlightenment` (Ilustración / Post-Reforma), `modern` (Modernos) y `contemporary`
+  (Contemporáneo / Acceso Abierto).

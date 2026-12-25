@@ -6,6 +6,7 @@ import {
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery } from "./core/search/lexical.ts";
 import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
+import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 
 const CORPUS_TITLE = "Reina Valera 1909";
@@ -421,8 +422,13 @@ function openSheet(toolId: string, segmentId: string) {
   const seg = segments?.find((s) => s.id === segmentId);
   const ref = seg ? seg.ref : "";
 
-  // Interlineal y Diccionario Strong: datos reales bajo demanda (src/core/interlinear.ts).
-  if ((toolId === "interlineal" || toolId === "diccionario") && seg && selectedBookFile && selectedChapter !== null) {
+  // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
+  if (
+    (toolId === "interlineal" || toolId === "diccionario" || toolId === "comentarios") &&
+    seg &&
+    selectedBookFile &&
+    selectedChapter !== null
+  ) {
     const ctx: VerseContext = {
       bookFile: selectedBookFile,
       chapter: selectedChapter,
@@ -435,7 +441,8 @@ function openSheet(toolId: string, segmentId: string) {
       body: () => document.getElementById("sheet-body"),
     };
     if (toolId === "interlineal") void openInterlinearSheet(host, ctx);
-    else void openDictionarySheet(host, ctx);
+    else if (toolId === "diccionario") void openDictionarySheet(host, ctx);
+    else void openCommentariesSheet(host, ctx);
     return;
   }
 
