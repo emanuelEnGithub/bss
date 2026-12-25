@@ -1,6 +1,15 @@
 import type { Corpus, Document, Segment } from "./types";
+import { idbGet, idbSet } from "./cache/idb.ts";
 
 const RV1909_BASE = "/data/rv1909/spa";
+const INDEX_CACHE_KEY = "rv1909:index";
+const CHAPTER_CACHE_PREFIX = "rv1909:ch:";
+
+/* Caché en memoria (capa rápida antes de IndexedDB) */
+let indexMemory: RVBookIndexEntry[] | null = null;
+let indexInflight: Promise<RVBookIndexEntry[]> | null = null;
+const chapterMemory = new Map<string, Segment[]>();
+const chapterInflight = new Map<string, Promise<Segment[]>>();
 
 export interface RVBookIndexEntry {
   file: string;
@@ -39,6 +48,25 @@ function chapterFromScope(scope: string): number | null {
  * Lee scripture_burrito.ingredients y devuelve un array ordenado por número de archivo.
  */
 export async function loadRV1909Index(): Promise<RVBookIndexEntry[]> {
+  if (indexMemory) return indexMemory;
+  if (indexInflight) return indexInflight;
+  indexInflight = (async (): Promise<RVBookIndexEntry[]> => {
+    const stored = await idbGet<RVBookIndexEntry[]>(INDEX_CACHE_KEY);
+    if (Array.isArray(stored) && stored.length > 0) {
+      indexMemory = stored;
+      return stored;
+    }
+    const entries = await fetchRV1909Index();
+    indexMemory = entries;
+    void idbSet(INDEX_CACHE_KEY, entries);
+    return entries;
+  })().finally(() => {
+    indexInflight = null;
+  });
+  return indexInflight;
+}
+
+async function fetchRV1909Index(): Promise<RVBookIndexEntry[]> {
   const resp = await fetch(`${RV1909_BASE}/metadata.json`);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando metadata.json`);
   const metadata = await resp.json();
@@ -178,11 +206,32 @@ export async function loadRV1909Book(file: string): Promise<RVBook> {
  * Devuelve el array de segmentos (versículos) del capítulo.
  */
 export async function loadRV1909Chapter(bookFile: string, chapter: number): Promise<Segment[]> {
-  const resp = await fetch(`${RV1909_BASE}/chapters/${bookFile}_${chapter}.json`);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando capítulo ${bookFile}_${chapter}`);
-  const verses = await resp.json();
-  if (!Array.isArray(verses)) throw new Error(`El contenido de ${bookFile}_${chapter} no es un array`);
-  return verses as Segment[];
+  const key = `${bookFile}_${chapter}`;
+  const cached = chapterMemory.get(key);
+  if (cached) return cached;
+  const inflight = chapterInflight.get(key);
+  if (inflight) return inflight;
+
+  const promise = (async (): Promise<Segment[]> => {
+    const stored = await idbGet<Segment[]>(`${CHAPTER_CACHE_PREFIX}${key}`);
+    if (Array.isArray(stored) && stored.length > 0) {
+      chapterMemory.set(key, stored);
+      return stored;
+    }
+    const resp = await fetch(`${RV1909_BASE}/chapters/${key}.json`);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando capítulo ${key}`);
+    const verses = await resp.json();
+    if (!Array.isArray(verses)) throw new Error(`El contenido de ${key} no es un array`);
+    const segments = verses as Segment[];
+    chapterMemory.set(key, segments);
+    void idbSet(`${CHAPTER_CACHE_PREFIX}${key}`, segments);
+    return segments;
+  })().finally(() => {
+    chapterInflight.delete(key);
+  });
+
+  chapterInflight.set(key, promise);
+  return promise;
 }
 
 export async function loadRV1909Corpus(): Promise<Corpus> {

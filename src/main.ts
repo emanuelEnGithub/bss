@@ -99,6 +99,21 @@ async function loadChapter(bookFile: string, chapter: number): Promise<Segment[]
   return segments;
 }
 
+/** Prefetch silencioso en segundo plano del capítulo anterior/siguiente. */
+function schedulePrefetchChapter(ref: ChapterRef | null) {
+  if (!ref) return;
+  const key = `${ref.file}_${ref.chapter}`;
+  if (chapterCache.has(key)) return;
+  const run = () => {
+    loadChapter(ref.file, ref.chapter).catch(() => {
+      /* el prefetch nunca muestra errores */
+    });
+  };
+  const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+  if (typeof ric === "function") ric(run, { timeout: 2000 });
+  else setTimeout(run, 400);
+}
+
 /* ---------- Cabecera: píldoras de libro y capítulo ---------- */
 
 function updateTopbar(bookName?: string, chapter?: number) {
@@ -245,7 +260,9 @@ async function cargaLectura() {
   );
 
   try {
+    const idxStart = performance.now();
     await ensureBooks();
+    console.debug(`[perf] índice RV1909: ${(performance.now() - idxStart).toFixed(1)} ms`);
     const genesis = books.find((b) => b.file === "01") || books[0];
     if (!genesis) throw new Error("No se encontraron libros en el índice");
     selectedBookFile = genesis.file;
@@ -277,6 +294,8 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
     null
   );
 
+  const loadStart = performance.now();
+  const wasCached = chapterCache.has(`${file}_${chapter}`);
   try {
     const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
     const prev = prevChapterRef(file, chapter);
@@ -300,6 +319,12 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
         verseEl?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
+    console.debug(
+      `[perf] capítulo ${file}_${chapter}: ${(performance.now() - loadStart).toFixed(1)} ms (${wasCached ? "memoria" : "carga/disco caché"})`
+    );
+    // Prefetch en segundo plano de los capítulos vecinos, sin bloquear la UI.
+    schedulePrefetchChapter(next);
+    schedulePrefetchChapter(prev);
   } catch (err) {
     console.error(err);
     if (selectedBookFile !== file || selectedChapter !== chapter) return;
