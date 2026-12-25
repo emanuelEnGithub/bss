@@ -4,10 +4,15 @@
 
 const RV1909_BASE = "/public/data/rv1909/spa";
 
-/**
- * Carga el índice de libros desde metadata.json.
- * Lee scripture_burrito.ingredients y devuelve un array ordenado por número de archivo.
- */
+function bookNameFromScope(scope) {
+  return scope.replace(/\s+\d+:\d+$/, "").trim();
+}
+
+function chapterFromScope(scope) {
+  const m = scope.match(/:(\d+)$/);
+  return m ? parseInt(m[1], 10) : null;
+}
+
 async function loadRV1909Index() {
   const resp = await fetch(`${RV1909_BASE}/metadata.json`);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando metadata.json`);
@@ -18,16 +23,39 @@ async function loadRV1909Index() {
     throw new Error("metadata.json no contiene scripture_burrito.ingredients");
   }
 
-  const entries = Object.entries(ingredients).map(([file, info]) => {
-    const scope = info?.scope?.[0] ?? "";
-    // scope[0] es como "Génesis 1:1" o "1 Samuel 1:1"; quita " \d+:\d+$" para obtener el nombre del libro
-    const bookName = String(scope).replace(/\s+\d+:\d+$/, "").trim();
-    // file es como "json/01.content.json"; extraemos el nombre base "01.content.json"
-    const baseFile = file.split("/").pop() ?? file;
-    return { file: baseFile, bookName };
-  });
+  const bookMap = new Map();
 
-  // Ordenar por número de archivo (ej. 01, 02, ... 66)
+  for (const [file, info] of Object.entries(ingredients)) {
+    if (!/^json\/\d+\.content\.json$/.test(file)) continue;
+
+    const scopeObj = info.scope;
+    if (!scopeObj || typeof scopeObj !== "object") continue;
+
+    const scopeEntries = Object.values(scopeObj).flat();
+    if (scopeEntries.length === 0) continue;
+
+    const baseFile = file.split("/").pop() ?? file;
+    const firstScope = scopeEntries[0];
+    const bookName = bookNameFromScope(firstScope);
+
+    let entry = bookMap.get(baseFile);
+    if (!entry) {
+      entry = { bookName, chapters: new Set() };
+      bookMap.set(baseFile, entry);
+    }
+
+    for (const scope of scopeEntries) {
+      const ch = chapterFromScope(scope);
+      if (ch !== null) entry.chapters.add(ch);
+    }
+  }
+
+  const entries = Array.from(bookMap.entries()).map(([file, data]) => ({
+    file,
+    bookName: data.bookName,
+    chapters: Array.from(data.chapters).sort((a, b) => a - b),
+  }));
+
   entries.sort((a, b) => {
     const na = parseInt(a.file.match(/\d+/)?.[0] ?? "0", 10);
     const nb = parseInt(b.file.match(/\d+/)?.[0] ?? "0", 10);
@@ -37,9 +65,23 @@ async function loadRV1909Index() {
   return entries;
 }
 
-/**
- * Carga un libro específico y lo transforma en un Document del modelo genérico.
- */
+function cleanContent(raw) {
+  let text = String(raw ?? "");
+  text = text.replace(/<[^>]*>/g, "");
+  text = text.replace(/&nbsp;/g, " ");
+  text = text.replace(/\{[^}]*}\s*/g, "");
+  text = text.replace(/^\s*\d+\s+/, "");
+  text = text.replace(/\s+/g, " ").trim();
+  return text;
+}
+
+function parseIndexReference(ref) {
+  const s = String(ref ?? "");
+  const chapter = parseInt(s.slice(3, 6), 10) || 0;
+  const verse = parseInt(s.slice(6, 9), 10) || 0;
+  return { chapter, verse };
+}
+
 async function loadRV1909Book(file) {
   const resp = await fetch(`${RV1909_BASE}/json/${file}`);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando ${file}`);
@@ -49,42 +91,44 @@ async function loadRV1909Book(file) {
     throw new Error(`El contenido de ${file} no es un array`);
   }
 
-  const segments = verses.map((v, idx) => {
-    const id = v.content_id || v.index_reference || `rv1909-${idx + 1}`;
-    const ref = v.title || "";
-    // number: últimos 3 dígitos de index_reference como entero
-    const indexRef = String(v.index_reference ?? "");
-    const number = parseInt(indexRef.slice(-3), 10) || idx + 1;
-    // text: limpiar contenido HTML y marcadores
-    let text = String(v.content ?? "");
-    text = text.replace(/<[^>]*>/g, ""); // quitar etiquetas HTML
-    text = text.replace(/&nbsp;/g, " "); // quitar &nbsp;
-    text = text.replace(/\{[^}]*}\s*/g, ""); // quitar marcadores ^{...}
-    text = text.replace(/\s+/g, " ").trim(); // normalizar espacios
+  const chapterMap = new Map();
+  let bookName = "";
 
-    return {
+  for (const v of verses) {
+    const id = v.content_id || v.index_reference || `rv1909-${Math.random()}`;
+    const ref = v.title || "";
+    if (!bookName) bookName = bookNameFromScope(ref);
+
+    const { chapter, verse: verseNum } = parseIndexReference(v.index_reference);
+    const text = cleanContent(v.content);
+
+    const segment = {
       id,
       ref,
       text,
-      order: idx + 1,
-      number,
+      order: verseNum,
+      number: verseNum,
     };
-  });
 
-  // Usar el ref del primer versículo como título del documento
-  const firstRef = verses[0]?.title || "";
-  const bookName = firstRef.replace(/\s+\d+:\d+$/, "").trim();
+    const existing = chapterMap.get(chapter);
+    if (existing) {
+      existing.push(segment);
+    } else {
+      chapterMap.set(chapter, [segment]);
+    }
+  }
 
-  return {
-    id: `rv1909-${file.replace(/\D/g, "")}`,
-    title: bookName,
-    segments,
-  };
+  for (const segs of chapterMap.values()) {
+    segs.sort((a, b) => a.number - b.number);
+  }
+
+  const chapters = Array.from(chapterMap.entries())
+    .map(([number, segments]) => ({ number, segments }))
+    .sort((a, b) => a.number - b.number);
+
+  return { file, bookName, chapters };
 }
 
-/**
- * Devuelve un Corpus vacío (los documentos se cargan bajo demanda).
- */
 async function loadRV1909Corpus() {
   return {
     id: "rv1909",

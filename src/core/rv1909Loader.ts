@@ -5,6 +5,33 @@ const RV1909_BASE = "/public/data/rv1909/spa";
 export interface RVBookIndexEntry {
   file: string;
   bookName: string;
+  chapters: number[];
+}
+
+export interface Chapter {
+  number: number;
+  segments: Segment[];
+}
+
+export interface RVBook {
+  file: string;
+  bookName: string;
+  chapters: Chapter[];
+}
+
+/**
+ * Extrae el nombre del libro de una referencia tipo "Génesis 1:1" → "Génesis".
+ */
+function bookNameFromScope(scope: string): string {
+  return scope.replace(/\s+\d+:\d+$/, "").trim();
+}
+
+/**
+ * Extrae el número de capítulo de una referencia tipo "Génesis 1:1" → 1.
+ */
+function chapterFromScope(scope: string): number | null {
+  const m = scope.match(/:(\d+)$/);
+  return m ? parseInt(m[1], 10) : null;
 }
 
 /**
@@ -21,18 +48,43 @@ export async function loadRV1909Index(): Promise<RVBookIndexEntry[]> {
     throw new Error("metadata.json no contiene scripture_burrito.ingredients");
   }
 
-  const entries: RVBookIndexEntry[] = Object.entries(ingredients).map(
-    ([file, info]) => {
-      const scope: string[] = (info as any).scope?.[0] ?? "";
-      // scope[0] es como "Génesis 1:1" o "1 Samuel 1:1"; quita " \d+:\d+$" para obtener el nombre del libro
-      const bookName = String(scope).replace(/\s+\d+:\d+$/, "").trim();
-      // file es como "json/01.content.json"; extraemos el nombre base "01.content.json"
-      const baseFile = file.split("/").pop() ?? file;
-      return { file: baseFile, bookName };
+  const bookMap = new Map<string, { bookName: string; chapters: Set<number> }>();
+
+  for (const [file, info] of Object.entries(ingredients as Record<string, any>)) {
+    // Solo archivos de contenido bíblico: json/XX.content.json
+    if (!/^json\/\d+\.content\.json$/.test(file)) continue;
+
+    const scopeObj = info.scope;
+    if (!scopeObj || typeof scopeObj !== "object") continue;
+
+    const scopeEntries = Object.values(scopeObj).flat() as string[];
+    if (scopeEntries.length === 0) continue;
+
+    const baseFile = file.split("/").pop() ?? file;
+    const firstScope = scopeEntries[0];
+    const bookName = bookNameFromScope(firstScope);
+
+    let entry = bookMap.get(baseFile);
+    if (!entry) {
+      entry = { bookName, chapters: new Set() };
+      bookMap.set(baseFile, entry);
     }
+
+    for (const scope of scopeEntries) {
+      const ch = chapterFromScope(scope);
+      if (ch !== null) entry.chapters.add(ch);
+    }
+  }
+
+  const entries: RVBookIndexEntry[] = Array.from(bookMap.entries()).map(
+    ([file, data]) => ({
+      file,
+      bookName: data.bookName,
+      chapters: Array.from(data.chapters).sort((a, b) => a - b),
+    })
   );
 
-  // Ordenar por número de archivo (ej. 01, 02, ... 66)
+  // Ordenar por número de archivo (01, 02, ... 66)
   entries.sort((a, b) => {
     const na = parseInt(a.file.match(/\d+/)?.[0] ?? "0", 10);
     const nb = parseInt(b.file.match(/\d+/)?.[0] ?? "0", 10);
@@ -43,9 +95,33 @@ export async function loadRV1909Index(): Promise<RVBookIndexEntry[]> {
 }
 
 /**
- * Carga un libro específico y lo transforma en un Document del modelo genérico.
+ * Limpia el contenido de un versículo: quita etiquetas HTML, &nbsp;,
+ * marcadores ^{...}, número de versículo inicial y normaliza espacios.
  */
-export async function loadRV1909Book(file: string): Promise<Document> {
+function cleanContent(raw: string): string {
+  let text = String(raw ?? "");
+  text = text.replace(/<[^>]*>/g, ""); // quitar etiquetas HTML
+  text = text.replace(/&nbsp;/g, " "); // quitar &nbsp;
+  text = text.replace(/\{[^}]*}\s*/g, ""); // quitar marcadores ^{...}
+  text = text.replace(/^\s*\d+\s+/, ""); // quitar número de versículo inicial
+  text = text.replace(/\s+/g, " ").trim(); // normalizar espacios
+  return text;
+}
+
+/**
+ * Extrae capítulo y versículo de index_reference (formato BBCCCVVV).
+ */
+function parseIndexReference(ref: string): { chapter: number; verse: number } {
+  const s = String(ref ?? "");
+  const chapter = parseInt(s.slice(3, 6), 10) || 0;
+  const verse = parseInt(s.slice(6, 9), 10) || 0;
+  return { chapter, verse };
+}
+
+/**
+ * Carga un libro específico y lo agrupa por capítulo.
+ */
+export async function loadRV1909Book(file: string): Promise<RVBook> {
   const resp = await fetch(`${RV1909_BASE}/json/${file}`);
   if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando ${file}`);
   const verses = await resp.json();
@@ -54,37 +130,43 @@ export async function loadRV1909Book(file: string): Promise<Document> {
     throw new Error(`El contenido de ${file} no es un array`);
   }
 
-  const segments: Segment[] = verses.map((v: any, idx: number) => {
-    const id = v.content_id || v.index_reference || `rv1909-${idx + 1}`;
-    const ref = v.title || "";
-    // number: últimos 3 dígitos de index_reference como entero
-    const indexRef = String(v.index_reference ?? "");
-    const number = parseInt(indexRef.slice(-3), 10) || idx + 1;
-    // text: limpiar contenido HTML y marcadores
-    let text = String(v.content ?? "");
-    text = text.replace(/<[^>]*>/g, ""); // quitar etiquetas HTML
-    text = text.replace(/&nbsp;/g, " "); // quitar &nbsp;
-    text = text.replace(/\{[^}]*}\s*/g, ""); // quitar marcadores ^{...}
-    text = text.replace(/\s+/g, " ").trim(); // normalizar espacios
+  const chapterMap = new Map<number, Segment[]>();
+  let bookName = "";
 
-    return {
+  for (const v of verses) {
+    const id = v.content_id || v.index_reference || `rv1909-${Math.random()}`;
+    const ref = v.title || "";
+    if (!bookName) bookName = bookNameFromScope(ref);
+
+    const { chapter, verse: verseNum } = parseIndexReference(v.index_reference);
+    const text = cleanContent(v.content);
+
+    const segment: Segment = {
       id,
       ref,
       text,
-      order: idx + 1,
-      number,
+      order: verseNum,
+      number: verseNum,
     };
-  });
 
-  // Usar el ref del primer versículo como título del documento si no hay uno mejor
-  const firstRef = verses[0]?.title || "";
-  const bookName = firstRef.replace(/\s+\d+:\d+$/, "").trim();
+    const existing = chapterMap.get(chapter);
+    if (existing) {
+      existing.push(segment);
+    } else {
+      chapterMap.set(chapter, [segment]);
+    }
+  }
 
-  return {
-    id: `rv1909-${file.replace(/\D/g, "")}`,
-    title: bookName,
-    segments,
-  };
+  // Ordenar segmentos dentro de cada capítulo por número de versículo
+  for (const segs of chapterMap.values()) {
+    segs.sort((a, b) => a.number - b.number);
+  }
+
+  const chapters: Chapter[] = Array.from(chapterMap.entries())
+    .map(([number, segments]) => ({ number, segments }))
+    .sort((a, b) => a.number - b.number);
+
+  return { file, bookName, chapters };
 }
 
 /**
