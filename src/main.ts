@@ -12,6 +12,7 @@ import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
 import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
+import { openCompareSheet } from "./ui/compareSheet.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 
 type Segment = { id: string; ref: string; text: string; number: number };
@@ -760,6 +761,10 @@ function openTool(toolId: string, segmentId: string): void {
     openSearchFrom(currentView);
     return;
   }
+  if (toolId === "comparar") {
+    openCompareFromSelection();
+    return;
+  }
 
   // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
   const key =
@@ -794,8 +799,26 @@ function openTool(toolId: string, segmentId: string): void {
   });
 }
 
+/** Abre el comparador con el capítulo visible en Lectura. */
+function openCompareFromSelection(): void {
+  if (!selectedBookFile || selectedChapter === null) {
+    openSheetView(
+      "Comparar versiones",
+      `<p class="sheet-placeholder">Abre un capítulo en Lectura para comparar versiones.</p>`
+    );
+    return;
+  }
+  const ref = `${bookEntry(selectedBookFile)?.bookName || "Capítulo"} ${selectedChapter}`;
+  void openCompareSheet(
+    makeSheetHost(),
+    { bookFile: selectedBookFile, chapter: selectedChapter, ref },
+    currentVersionId
+  );
+}
+
 const GENERAL_TOOLS: { key: string; label: string; short: string; ico: string }[] = [
   { key: "buscador", label: "Buscador", short: "RV1909", ico: "⌕" },
+  { key: "comparar", label: "Comparar versiones", short: "Capítulo", ico: "⇄" },
   { key: "comentarios", label: "Comentarios", short: "Versículo", ico: "❝" },
   { key: "interlineal", label: "Interlineal", short: "Versículo", ico: "Aa" },
   { key: "diccionario", label: "Diccionario Strong", short: "Versículo", ico: "G" },
@@ -841,6 +864,8 @@ function openToolsSheet(source: "home" | "reading"): void {
           openNotesSheet();
         } else if (key === "estadisticas") {
           openStatsSheet();
+        } else if (key === "comparar") {
+          openCompareFromSelection();
         } else if (key === "comentarios" || key === "interlineal" || key === "diccionario") {
           if (selectedSegmentId || key === "diccionario") {
             openTool(key, selectedSegmentId || "");
