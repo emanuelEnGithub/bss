@@ -6,6 +6,7 @@ import { escapeHtml } from "../core/tools.ts";
 import {
   canonicalStrongCode,
   findInterlinearVerse,
+  formatStrongEnumeration,
   loadInterlinearChapter,
   lookupStrong,
   lookupStrongConcordance,
@@ -161,6 +162,24 @@ function lexiconSourceLine(entry: LexiconEntry): string {
   return `${base} · en inglés`;
 }
 
+/** Acepciones Strong (definición, uso, origen) como lista \`1. ...\`, \`2. ...\` con escape seguro. */
+function strongAcepHtml(raw: string): string {
+  const formatted = formatStrongEnumeration(raw);
+  if (!formatted) return "";
+  const parts: string[] = [];
+  for (const line of formatted.split("\n")) {
+    const item = line.match(/^(\d{1,2})\.\s+(.*)$/);
+    if (item) {
+      parts.push(
+        `<div class="strong-acep"><span class="strong-acep-num">${item[1]}.</span><span class="strong-acep-text">${escapeHtml(item[2])}</span></div>`
+      );
+    } else if (line.trim()) {
+      parts.push(`<p class="strong-acep-line">${escapeHtml(line)}</p>`);
+    }
+  }
+  return `<div class="strong-acep-list">${parts.join("")}</div>`;
+}
+
 function lexiconEntryHtml(entry: LexiconEntry): string {
   const { cls, attr } = langAttrs(entry.lemma || entry.strongs);
   const gloss = entry.gloss ? `<div class="lex-gloss">${glossHtml(entry.gloss, entry.lang)}</div>` : "";
@@ -170,7 +189,7 @@ function lexiconEntryHtml(entry: LexiconEntry): string {
   ]
     .filter(Boolean)
     .join("");
-  const definition = escapeHtml(entry.definition || "Sin definición disponible.").replace(/\n/g, "<br>");
+  const definition = strongAcepHtml(entry.definition || "Sin definición disponible.");
 
   return `
     <div class="lex-head">
@@ -183,7 +202,7 @@ function lexiconEntryHtml(entry: LexiconEntry): string {
     </div>
     <div class="lex-section">
       <h4 class="sheet-section-title">Definición</h4>
-      <p class="lex-def">${definition}</p>
+      <div class="lex-def">${definition}</div>
     </div>
     <div class="lex-section">
       <button type="button" class="action-pill" data-strong="${escapeHtml(entry.strongs)}">Abrir ficha Strong</button>
@@ -251,11 +270,10 @@ function strongFichaHtml(code: string, entry: LexiconEntry | null, translated: T
     if (pos) blocks.push(strongFieldHtml("Clase de Palabra", escapeHtml(pos)));
     if (entry.phonetic) blocks.push(strongFieldHtml("Ortografía Fonética", escapeHtml(entry.phonetic)));
     if (entry.definition) {
-      const definition = escapeHtml(entry.definition).replace(/\n/g, "<br>");
-      blocks.push(strongFieldHtml("Definición", `<p class="lex-def">${definition}</p>`));
+      blocks.push(strongFieldHtml("Definición", `<div class="lex-def">${strongAcepHtml(entry.definition)}</div>`));
     }
-    if (entry.origin) blocks.push(strongFieldHtml("Origen", escapeHtml(entry.origin)));
-    if (entry.usage) blocks.push(strongFieldHtml("Uso", escapeHtml(entry.usage)));
+    if (entry.origin) blocks.push(strongFieldHtml("Origen", strongAcepHtml(entry.origin)));
+    if (entry.usage) blocks.push(strongFieldHtml("Uso", strongAcepHtml(entry.usage)));
   }
 
   if (translated.length > 0) {
@@ -293,9 +311,9 @@ function strongClipboardText(code: string, entry: LexiconEntry | null, translate
     const pos = entry.pos || entry.morph;
     if (pos) lines.push(`Clase de Palabra: ${pos}`);
     if (entry.phonetic) lines.push(`Ortografía Fonética: ${entry.phonetic}`);
-    if (entry.definition) lines.push(`Definición: ${entry.definition}`);
-    if (entry.origin) lines.push(`Origen: ${entry.origin}`);
-    if (entry.usage) lines.push(`Uso: ${entry.usage}`);
+    if (entry.definition) lines.push(`Definición: ${formatStrongEnumeration(entry.definition)}`);
+    if (entry.origin) lines.push(`Origen: ${formatStrongEnumeration(entry.origin)}`);
+    if (entry.usage) lines.push(`Uso: ${formatStrongEnumeration(entry.usage)}`);
   }
   if (translated.length > 0) {
     lines.push(`Traducido como: ${translated.map((t) => `${t.gloss} (${t.count})`).join(", ")}`);

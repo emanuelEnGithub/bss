@@ -17,6 +17,7 @@ import {
   normalizeStrongQuery,
   canonicalStrongCode,
   concordanceShard,
+  formatStrongEnumeration,
 } from "../src/core/interlinear.ts";
 import { renderMarkdown, renderIntroImages } from "../src/core/markdown.ts";
 
@@ -124,6 +125,22 @@ test("Strong V2: códigos canónicos y shards de concordancia", () => {
   assert.ok(Array.isArray(g) && g.length === 274);
   assert.ok(g.some((e) => e[0] === "46_13:1" && e[1] === "hablar"));
   assert.ok(g.every((e) => e[1] === "hablar"));
+});
+
+test("Strong V2: acepciones 1) / 1)= / (1) se normalizan a lista 1. / 2. sin romper códigos ni refs", () => {
+  const g2 = json("public/data/strongs/es/shards/G2.json");
+  const h0 = json("public/data/strongs/es/shards/H0.json");
+  const g = formatStrongEnumeration(g2.G2980.definition);
+  assert.match(g, /^1\. hablar o platicar/);
+  assert.match(g, /\n2\. \(expresión idiomática/);
+  assert.ok(!/\d\)/.test(g));
+  const h = formatStrongEnumeration(h0.H0430.definition);
+  assert.match(h, /^1\. plural con significado plural/);
+  assert.match(h, /\n10\. estado por el que/);
+  assert.equal((h.match(/^\d+\. /gm) || []).length, 10);
+  const alt = formatStrongEnumeration("1)= uno 2) =dos (3) tres");
+  assert.equal(alt, "1. uno\n2. dos\n3. tres");
+  assert.equal(formatStrongEnumeration("Véase H0430G, g2980 y Génesis 1:1 (1-2)"), "Véase H0430G, g2980 y Génesis 1:1 (1-2)");
 });
 
 test("Strong V2: código sin datos ES usa el respaldo en inglés (H0798)", () => {
@@ -244,6 +261,16 @@ test("introducciones: 66 libros con extracto, markdown, URL y licencia CC BY-SA 
     assert.match(it.url, /^https:\/\/es\.wikipedia\.org\/wiki\//);
     assert.equal(it.license, "CC BY-SA 4.0");
   }
+  for (const book of books) {
+    const it = intros[book.file];
+    const h1 = (it.markdown.match(/^# .+$/gm) || []);
+    assert.deepEqual(h1, [`# Introducción al ${book.bookName}`], `${book.file} H1 único`);
+    assert.ok((it.markdown.match(/^## /gm) || []).length >= 1, `${book.file} sin secciones H2`);
+    assert.ok(!/\[\d+\]|\[cita requerida\]|\{\{|\}\}/.test(it.markdown), `${book.file} con marcas crudas`);
+  }
+  assert.ok(intros["01"].markdown.length > 20000, "Génesis debe estar completo");
+  assert.ok(intros["19"].markdown.length > 20000, "Salmos debe estar completo");
+  assert.ok(intros["66"].markdown.length > 20000, "Apocalipsis debe estar completo");
   for (const file of ["01", "02", "19", "40", "43", "66"]) {
     const it = intros[file];
     assert.ok(Array.isArray(it.images) && it.images.length >= 2, `${file} sin imágenes`);

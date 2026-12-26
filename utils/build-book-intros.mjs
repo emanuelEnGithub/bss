@@ -2,11 +2,13 @@
 /**
  * Genera las introducciones de los 66 libros desde la API oficial de Wikipedia en español.
  * Salida: public/data/intros/books.json
- *   { "01": { "title": "Génesis", "extract": "...", "markdown": "...", "url": "...",
- *             "license": "CC BY-SA 4.0", "images": [{ "src", "alt", "caption", "credit" }] }, ... }
+ *   { "01": { "title": "Génesis", "extract": "...", "markdown": "# Introducción al Génesis\n\n...",
+ *             "url": "...", "license": "CC BY-SA 4.0", "images": [{ "src", "alt", "caption", "credit" }] }, ... }
  *
- * Las imágenes de los libros prioritarios se descargan a public/data/intros/images/
- * para funcionar sin red en el APK. Si una descarga falla, se usa un placeholder local.
+ * Usa el artículo COMPLETO (REST /api/rest_v1/page/html/{titulo}, sin exintro), lo convierte
+ * a Markdown limpio (H1 "Introducción al {Libro}", secciones H2/H3, sin referencias,
+ * plantillas, infoboxes ni tablas) y descarga las imágenes prioritarias a public/data/intros/images/.
+ * Si un artículo no existe o falla la API, se marca como faltante y no se inventa texto.
  *
  * Uso: node utils/build-book-intros.mjs
  */
@@ -19,8 +21,8 @@ const OUT = join(ROOT, "public", "data", "intros", "books.json");
 const IMAGE_DIR = join(ROOT, "public", "data", "intros", "images");
 const CREDITS = join(ROOT, "CREDITS.md");
 const API = "https://es.wikipedia.org/w/api.php";
+const REST_HTML = "https://es.wikipedia.org/api/rest_v1/page/html/";
 const UA = "StudySuite-BBS-intros/1.0 (https://github.com/emanuelEnGithub/bss)";
-const MAX_CHARS = 4500;
 
 /** Títulos candidatos por archivo de libro (01..66). Se prueban en orden. */
 const CANDIDATES = {
@@ -126,36 +128,390 @@ const PLACEHOLDER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="640" hei
 </svg>
 `;
 
-function cleanExtract(raw) {
-  const text = String(raw || "")
-    .replace(/\r\n/g, "\n")
-    .replace(/[ \t]+\n/g, "\n")
-    .trim();
-  if (!text) return "";
-  const paras = text
-    .split(/\n{2,}/)
-    .map((p) => p.replace(/\s+/g, " ").trim())
-    .filter(Boolean);
-  let out = "";
-  const kept = [];
-  for (const p of paras) {
-    if (out && out.length + p.length + 2 > MAX_CHARS) break;
-    kept.push(p);
-    out = kept.join("\n\n");
-  }
-  return kept.join("\n\n");
+/* =========================================================
+ * HTML → árbol → Markdown limpio
+ * ========================================================= */
+
+const NAMED_ENTITIES = {
+  nbsp: " ", amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", ordm: "º", ordf: "ª",
+  laquo: "«", raquo: "»", ldquo: "“", rdquo: "”", lsquo: "‘", rsquo: "’", hellip: "…",
+  ndash: "–", mdash: "—", times: "×", middot: "·", bull: "•", deg: "°", copy: "©",
+  reg: "®", trade: "™", shy: "", zwnj: "", zwj: "", lrm: "", rlm: "",
+};
+
+function decodeEntities(value) {
+  return String(value ?? "").replace(/&(#[xX]?[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);/g, (m, code) => {
+    if (code[0] === "#") {
+      const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      if (Number.isFinite(n) && n > 0 && n <= 0x10ffff) {
+        try {
+          return String.fromCodePoint(n);
+        } catch {
+          return "";
+        }
+      }
+      return "";
+    }
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, code) ? NAMED_ENTITIES[code] : m;
+  });
 }
 
+const VOID_TAGS = new Set([
+  "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param",
+  "source", "track", "wbr",
+]);
+
+/** Parser HTML tolerante (sin dependencias) que devuelve un árbol de nodos. */
+function parseHtml(html) {
+  const root = { tag: "#root", attrs: {}, children: [] };
+  const stack = [root];
+  const tagRe =
+    /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<![^>]*>|<\/([a-zA-Z][\w:-]*)\s*>|<([a-zA-Z][\w:-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+  let last = 0;
+  let m;
+  const pushText = (text) => {
+    if (!text) return;
+    stack[stack.length - 1].children.push({ text });
+  };
+  while ((m = tagRe.exec(html))) {
+    if (m.index > last) pushText(html.slice(last, m.index));
+    last = tagRe.lastIndex;
+    if (m[0].startsWith("<!--") || m[0].startsWith("<!")) continue;
+    if (m[1]) {
+      // Etiqueta de cierre: subir hasta la coincidencia (o dejar la pila estable).
+      const name = m[1].toLowerCase();
+      for (let i = stack.length - 1; i > 0; i -= 1) {
+        if (stack[i].tag === name) {
+          stack.length = i;
+          break;
+        }
+      }
+      continue;
+    }
+    const name = m[2].toLowerCase();
+    const rawAttrs = m[3] || "";
+    const attrs = {};
+    const attrRe = /([a-zA-Z_:][\w:.-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+    let am;
+    while ((am = attrRe.exec(rawAttrs))) {
+      attrs[am[1].toLowerCase()] = decodeEntities(am[2] ?? am[3] ?? am[4] ?? "");
+    }
+    const node = { tag: name, attrs, children: [] };
+    stack[stack.length - 1].children.push(node);
+    const selfClosing = /\/\s*$/.test(rawAttrs) || VOID_TAGS.has(name);
+    if (!selfClosing) stack.push(node);
+  }
+  if (last < html.length) pushText(html.slice(last));
+  return root;
+}
+
+const DROP_TAGS = new Set([
+  "script", "style", "noscript", "template", "table", "figure", "figcaption", "img", "picture",
+  "svg", "audio", "video", "link", "meta", "button", "input", "select", "textarea", "iframe",
+  "object", "embed", "map", "area", "canvas", "source", "track",
+]);
+
+const DROP_CLASSES = [
+  /infobox/i, /navbox/i, /vertical-navbox/i, /sidebar/i, /ambox/i, /metadata/i,
+  /mw-editsection/i, /mw-references-wrap/i, /reflist/i, /\breferences\b/i, /reference/i,
+  /hatnote/i, /dablink/i, /noprint/i, /gallery/i, /\bthumb\b/i, /\btoc\b/i,
+  /mw-empty-elt/i, /catlinks/i, /printfooter/i, /mw-authority-control/i,
+  /shortdescription/i, /mw-kartographer/i, /\bgeo\b/i, /coordinates/i,
+  /mw-indicators/i, /mw-jump-link/i, /mwe-math-element/i, /noviewer/i,
+  /mw-file-description/i, /magnify/i, /mw-hidden-catlinks/i, /mw-ext-cite-error/i,
+  /navigation-not-searchable/i, /mw-collapsible/i, /plainlinks/i, /mbox-text/i,
+];
+
+function shouldDrop(node) {
+  if (!node || !node.tag) return false;
+  if (DROP_TAGS.has(node.tag)) return true;
+  const cls = `${node.attrs?.class || ""} ${node.attrs?.id || ""}`;
+  if (node.attrs?.style && /display\s*:\s*none/i.test(node.attrs.style)) return true;
+  if (node.attrs?.role === "navigation") return true;
+  // <sup class="reference"> son llamadas a notas: se eliminan.
+  if (node.tag === "sup" && /reference/i.test(cls)) return true;
+  return DROP_CLASSES.some((re) => re.test(cls));
+}
+
+function absoluteWikiUrl(href) {
+  try {
+    const url = new URL(href, "https://es.wikipedia.org/wiki/");
+    if (url.hostname === "es.wikipedia.org" || url.hostname === "www.es.wikipedia.org") {
+      return `https://es.wikipedia.org${url.pathname}${url.search}`;
+    }
+    return url.href;
+  } catch {
+    return "";
+  }
+}
+
+function cleanUrl(url) {
+  return String(url || "").replace(/[)\s]+$/g, "");
+}
+
+/** Renderiza contenido inline (negritas, cursivas, enlaces, código). */
+function renderInline(nodes) {
+  let out = "";
+  for (const node of nodes || []) {
+    if (node.text !== undefined) {
+      out += String(node.text)
+        .replace(/[\u200B\uFEFF\u00AD]/g, "")
+        .replace(/[\u00A0\s]+/g, " ");
+      continue;
+    }
+    if (shouldDrop(node)) continue;
+    const tag = node.tag;
+    if (tag === "br") {
+      out += "\n";
+      continue;
+    }
+    if (tag === "b" || tag === "strong") {
+      const inner = renderInline(node.children).trim();
+      out += inner ? `**${inner}**` : "";
+      continue;
+    }
+    if (tag === "i" || tag === "em" || tag === "cite" || tag === "var") {
+      const inner = renderInline(node.children).trim();
+      out += inner ? `*${inner}*` : "";
+      continue;
+    }
+    if (tag === "code" || tag === "kbd" || tag === "samp") {
+      const inner = renderInline(node.children).trim();
+      out += inner ? `\`${inner.replace(/`/g, "")}\`` : "";
+      continue;
+    }
+    if (tag === "a") {
+      const inner = renderInline(node.children).trim();
+      const href = String(node.attrs?.href || "").trim();
+      if (!inner) continue;
+      if (!href || href.startsWith("#") || /^javascript:/i.test(href)) {
+        out += inner;
+        continue;
+      }
+      const url = /^\.{0,2}\//.test(href) ? absoluteWikiUrl(href) : cleanUrl(href);
+      if (!url || !/^https?:\/\//i.test(url)) {
+        out += inner;
+        continue;
+      }
+      out += `[${inner.replace(/\[/g, "(").replace(/\]/g, ")")}](${cleanUrl(url)})`;
+      continue;
+    }
+    if (tag === "sup" || tag === "sub" || tag === "span" || tag === "small" || tag === "abbr" || tag === "time" || tag === "q" || tag === "mark" || tag === "s" || tag === "u" || tag === "bdi" || tag === "bdo" || tag === "ruby" || tag === "rb" || tag === "rt" || tag === "rp" || tag === "wbr") {
+      out += renderInline(node.children);
+      continue;
+    }
+    // Otros elementos inline (desconocidos): se conserva su texto.
+    out += renderInline(node.children);
+  }
+  return out;
+}
+
+function renderList(listNode, ordered, depth) {
+  const lines = [];
+  let index = 0;
+  for (const child of listNode.children || []) {
+    if (child.text !== undefined) {
+      if (child.text.trim()) {
+        // Texto suelto dentro de la lista: se añade como ítem simple.
+        lines.push(`${"  ".repeat(depth)}${ordered ? `${++index}.` : "-"} ${child.text.replace(/\s+/g, " ").trim()}`);
+      }
+      continue;
+    }
+    if (shouldDrop(child)) continue;
+    if (child.tag === "li") {
+      index += 1;
+      const inlineParts = [];
+      const nested = [];
+      for (const sub of child.children || []) {
+        if (sub.tag === "ul" || sub.tag === "ol") nested.push(sub);
+        else if (!shouldDrop(sub)) inlineParts.push(sub);
+      }
+      const text = renderInline(inlineParts).replace(/\s*\n\s*/g, " ").replace(/\s+/g, " ").trim();
+      const marker = ordered ? `${index}.` : "-";
+      lines.push(`${"  ".repeat(depth)}${marker} ${text}`.trimEnd());
+      for (const sub of nested) {
+        const subMd = renderList(sub, sub.tag === "ol", depth + 1);
+        if (subMd) lines.push(...subMd.split("\n"));
+      }
+    } else if (child.tag === "ul" || child.tag === "ol") {
+      const subMd = renderList(child, child.tag === "ol", depth + 1);
+      if (subMd) lines.push(...subMd.split("\n"));
+    }
+  }
+  return lines.join("\n");
+}
+
+/** Convierte una lista de nodos en bloques Markdown. */
+function renderBlocks(nodes) {
+  let out = "";
+  let paragraph = [];
+
+  const flush = () => {
+    const text = renderInline(paragraph).replace(/[ \t]+/g, " ").trim();
+    paragraph = [];
+    if (text) out += `\n\n${text}\n\n`;
+  };
+
+  for (const node of nodes || []) {
+    if (node.text !== undefined) {
+      paragraph.push(node);
+      continue;
+    }
+    if (shouldDrop(node)) continue;
+    const tag = node.tag;
+
+    if (tag === "h1" || tag === "h2" || tag === "h3" || tag === "h4" || tag === "h5" || tag === "h6") {
+      flush();
+      const text = renderInline(node.children).replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const level = tag === "h1" || tag === "h2" ? 2 : tag === "h3" ? 3 : 4;
+      out += `\n\n${"#".repeat(level)} ${text}\n\n`;
+      continue;
+    }
+    if (tag === "p") {
+      flush();
+      const text = renderInline(node.children).replace(/[ \t]+/g, " ").trim();
+      if (text) out += `\n\n${text}\n\n`;
+      continue;
+    }
+    if (tag === "ul" || tag === "ol") {
+      flush();
+      const listMd = renderList(node, tag === "ol", 0);
+      if (listMd) out += `\n\n${listMd}\n\n`;
+      continue;
+    }
+    if (tag === "dl") {
+      flush();
+      for (const child of node.children || []) {
+        if (child.tag === "dt") {
+          const t = renderInline(child.children).trim();
+          if (t) out += `\n\n**${t}**\n\n`;
+        } else if (child.tag === "dd") {
+          const t = renderInline(child.children).trim();
+          if (t) out += `\n\n${t}\n\n`;
+        }
+      }
+      continue;
+    }
+    if (tag === "blockquote") {
+      flush();
+      const inner = renderBlocks(node.children).trim();
+      if (inner) {
+        out += `\n\n${inner
+          .split("\n")
+          .map((line) => (line.trim() ? `> ${line}` : ">"))
+          .join("\n")}\n\n`;
+      }
+      continue;
+    }
+    if (tag === "pre") {
+      flush();
+      const text = renderInline(node.children).replace(/[ \t]+/g, " ").trim();
+      if (text) out += `\n\n${text}\n\n`;
+      continue;
+    }
+    if (
+      tag === "div" || tag === "section" || tag === "main" || tag === "body" || tag === "article" ||
+      tag === "center" || tag === "header" || tag === "footer" || tag === "aside" || tag === "nav" ||
+      tag === "#root"
+    ) {
+      flush();
+      out += renderBlocks(node.children);
+      continue;
+    }
+    // Elemento inline a nivel de bloque (a, span, b…): va al párrafo actual.
+    paragraph.push(node);
+  }
+  flush();
+  return out;
+}
+
+function cleanMarkdown(md) {
+  let text = String(md || "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u200B\uFEFF\u00AD]/g, "");
+
+  // Plantillas wiki residuales {{...}}: primero une llaves separadas por espacios,
+  // luego elimina plantillas balanceadas (varias pasadas por anidamiento) y restos abiertos.
+  text = text.replace(/\{\s*\{/g, "{{").replace(/\}\s*\}/g, "}}");
+  for (let i = 0; i < 30 && /\{\{[^{}]*\}\}/.test(text); i += 1) {
+    text = text.replace(/\{\{[^{}]*\}\}/g, " ");
+  }
+  text = text.replace(/\{\{[^\n]*/g, " ").replace(/\}\}/g, " ");
+  // Referencias y marcas de edición.
+  text = text
+    .replace(/\[\s*\d+\s*\]/g, "")
+    .replace(/\[\s*(?:nota|note)\s+\d+\s*\]/gi, "")
+    .replace(/\[\s*cita requerida\s*\]/gi, "")
+    .replace(/\[\s*editar(?:\s+(?:código|fuente))?\s*\]/gi, "")
+    .replace(/&#91;\s*\d+\s*&#93;/g, "");
+  // HTML residual y etiquetas sueltas.
+  text = text.replace(/<\/?[a-zA-Z][^>]*>/g, " ");
+  text = decodeEntities(text);
+  // Líneas de archivo/imagen wiki.
+  text = text
+    .split("\n")
+    .filter((line) => !/^\s*(?:Archivo|File|Imagen|Image|Categoría|Category)\s*:/i.test(line))
+    .join("\n");
+
+  text = text
+    .replace(/[ \t]+/g, " ")
+    .replace(/ *\n */g, "\n")
+    .replace(/^#\s+/gm, "## ")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^(?:##\s*)+$/gm, "")
+    .trim();
+  // Garantiza línea en blanco alrededor de los encabezados.
+  text = text.replace(/\n*(#{2,4} [^\n]+)\n*/g, "\n\n$1\n\n");
+  text = text.replace(/\n{3,}/g, "\n\n").trim();
+  return text;
+}
+
+function markdownFromHtml(html) {
+  const root = parseHtml(String(html || ""));
+  // Contenido principal de Wikimedia si existe; si no, el body completo.
+  const body = root.children.find((n) => n.tag === "body") || root;
+  const main =
+    findFirst(body, (n) => /mw-parser-output/.test(n.attrs?.class || "")) || body;
+  return cleanMarkdown(renderBlocks(main.children));
+}
+
+function findFirst(node, pred) {
+  for (const child of node.children || []) {
+    if (!child.tag) continue;
+    if (pred(child)) return child;
+    const hit = findFirst(child, pred);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+/** Texto plano a partir del Markdown, para el campo `extract`. */
+function markdownToPlain(md) {
+  return String(md || "")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/^[-*+]\s+/gm, "")
+    .replace(/^\d+\.\s+/gm, "")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*\n]+)\*/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/[ \t]+/g, " ")
+    .split("\n")
+    .map((line) => line.trim())
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+/* =========================================================
+ * API de Wikipedia
+ * ========================================================= */
+
 function stripHtml(raw) {
-  return String(raw || "")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
+  return decodeEntities(String(raw || "").replace(/<[^>]*>/g, " "))
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -167,34 +523,49 @@ async function api(params) {
   return res.json();
 }
 
-async function fetchCandidate(title) {
+async function resolveCandidate(title) {
   const data = await api({
     action: "query",
-    prop: "extracts|info",
+    prop: "info",
     inprop: "url",
-    explaintext: "1",
-    exsectionformat: "plain",
     redirects: "1",
     titles: title,
   });
   const pages = data?.query?.pages || {};
   for (const page of Object.values(pages)) {
-    if (page.missing !== undefined || !page.extract) continue;
+    if (page.missing !== undefined || page.invalid !== undefined) continue;
     const t = String(page.title || "");
-    if (/desambiguación/i.test(t) || /puede referirse a|pueden referirse a/i.test(String(page.extract).slice(0, 400))) continue;
+    if (/desambiguación/i.test(t)) continue;
     return {
       title: t,
-      extract: cleanExtract(page.extract),
       url: page.fullurl || `https://es.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, "_"))}`,
     };
   }
   return null;
 }
 
+/** Descarga el artículo completo (HTML sin exintro) desde la API REST de Wikipedia. */
+async function fetchFullArticle(title) {
+  try {
+    const res = await fetch(`${REST_HTML}${encodeURIComponent(title.replace(/ /g, "_"))}`, {
+      headers: { "user-agent": UA, accept: "text/html" },
+    });
+    if (res.ok) {
+      const html = await res.text();
+      if (html && html.length > 200) return html;
+    }
+  } catch (err) {
+    console.warn(`  aviso REST ${title}: ${err.message}`);
+  }
+  // Respaldo: action=parse con el texto completo renderizado.
+  const data = await api({ action: "parse", page: title, prop: "text", formatversion: "2", redirects: "1" });
+  return data?.parse?.text || "";
+}
+
 async function searchFallback(query) {
   const data = await api({ action: "query", list: "search", srlimit: "3", srsearch: query });
   for (const hit of data?.query?.search || []) {
-    const found = await fetchCandidate(hit.title);
+    const found = await resolveCandidate(hit.title);
     if (found) return found;
   }
   return null;
@@ -297,7 +668,7 @@ async function buildImages(book, bookName, out, creditRows) {
 }
 
 function updateCredits(creditRows) {
-  if (!existsSync(CREDITS)) return;
+  if (!existsSync(CREDITS) || creditRows.length === 0) return;
   const lines = creditRows.map((row) => {
     const commonsUrl = `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(row.commonsTitle.replace(/ /g, "_"))}`;
     return `- \`public/data/intros/images/${row.filename}\` — «${row.caption}». Autor: ${row.author}. Licencia: ${row.license}. [Archivo original](${commonsUrl}).`;
@@ -318,6 +689,61 @@ ${lines.join("\n")}
   writeFileSync(CREDITS, updated, "utf8");
 }
 
+function hasLocalImages(existingEntry) {
+  if (!Array.isArray(existingEntry?.images) || existingEntry.images.length === 0) return false;
+  return existingEntry.images.every((img) => {
+    if (!img?.src) return false;
+    if (img.src === "/data/intros/images/placeholder.svg") return true;
+    return existsSync(join(ROOT, "public", img.src.replace(/^\//, "")));
+  });
+}
+
+async function buildIntroduction(book) {
+  const candidates = CANDIDATES[book.file] || [book.bookName];
+  let resolved = null;
+  for (const title of candidates) {
+    try {
+      resolved = await resolveCandidate(title);
+    } catch (err) {
+      console.error(`  error ${book.file} «${title}»: ${err.message}`);
+    }
+    if (resolved) break;
+  }
+  if (!resolved) {
+    try {
+      resolved = await searchFallback(`${candidates[0]} Biblia libro`);
+    } catch (err) {
+      console.error(`  error búsqueda ${book.file}: ${err.message}`);
+    }
+  }
+  if (!resolved) return null;
+
+  let html = "";
+  try {
+    html = await fetchFullArticle(resolved.title);
+  } catch (err) {
+    console.error(`  error ${book.file} artículo «${resolved.title}»: ${err.message}`);
+    return null;
+  }
+  let body = markdownFromHtml(html);
+  if (!body || body.length < 100) return null;
+  if (/puede referirse a|pueden referirse a|página de desambiguación/i.test(body.slice(0, 500))) {
+    console.warn(`  aviso: ${book.file} «${resolved.title}» parece desambiguación; se descarta`);
+    return null;
+  }
+  // H1 único solicitado: "Introducción al {Libro}". El cuerpo nunca lleva H1.
+  body = body.replace(/^#\s+/gm, "## ");
+  const markdown = `# Introducción al ${book.bookName}\n\n${body}`.trim();
+  const extract = markdownToPlain(markdown);
+  return {
+    title: resolved.title,
+    extract,
+    markdown,
+    url: resolved.url,
+    license: "CC BY-SA 4.0",
+  };
+}
+
 async function main() {
   const books = JSON.parse(readFileSync(INDEX, "utf8"));
   const existing = existsSync(OUT) ? JSON.parse(readFileSync(OUT, "utf8")) : {};
@@ -329,46 +755,36 @@ async function main() {
   writeFileSync(join(IMAGE_DIR, "placeholder.svg"), PLACEHOLDER_SVG, "utf8");
 
   for (const book of books) {
-    let found = existing[book.file];
-    if (!found || !found.extract) {
-      const candidates = CANDIDATES[book.file] || [book.bookName];
-      found = null;
-      for (const title of candidates) {
-        try {
-          found = await fetchCandidate(title);
-        } catch (err) {
-          console.error(`  error ${book.file} «${title}»: ${err.message}`);
-        }
-        if (found) break;
-      }
-      if (!found) {
-        try {
-          found = await searchFallback(`${candidates[0]} Biblia libro`);
-        } catch (err) {
-          console.error(`  error búsqueda ${book.file}: ${err.message}`);
-        }
-      }
-    }
-    if (!found || !found.extract) {
+    const built = await buildIntroduction(book);
+    if (!built) {
       missing.push(`${book.file} ${book.bookName}`);
+      out[book.file] = {
+        title: book.bookName,
+        missing: true,
+        extract: "",
+        markdown: "",
+        url: `https://es.wikipedia.org/wiki/${encodeURIComponent(book.bookName.replace(/ /g, "_"))}`,
+        license: "CC BY-SA 4.0",
+      };
+      console.warn(`FALTA ${book.file} ${book.bookName}`);
       continue;
     }
-    const extract = cleanExtract(found.extract);
-    out[book.file] = {
-      title: found.title,
-      extract,
-      markdown: extract,
-      url: found.url,
-      license: found.license || "CC BY-SA 4.0",
-    };
-    await buildImages(book, book.bookName, out, creditRows);
-    console.log(`OK ${book.file} ${book.bookName} → ${found.title} (${extract.length} car., ${out[book.file].images?.length || 0} img)`);
+    out[book.file] = built;
+    if (hasLocalImages(existing[book.file])) {
+      out[book.file].images = existing[book.file].images;
+    } else {
+      await buildImages(book, book.bookName, out, creditRows);
+    }
+    const headings = (built.markdown.match(/^## /gm) || []).length;
+    console.log(
+      `OK ${book.file} ${book.bookName} → ${built.title} (${built.markdown.length} car., ${headings} H2, ${out[book.file].images?.length || 0} img)`
+    );
   }
 
   mkdirSync(dirname(OUT), { recursive: true });
   writeFileSync(OUT, JSON.stringify(out, null, 2) + "\n", "utf8");
   updateCredits(creditRows);
-  console.log(`\nGeneradas ${Object.keys(out).length}/66 introducciones. Faltantes: ${missing.length}`);
+  console.log(`\nGeneradas ${Object.keys(out).length - missing.length}/66 introducciones. Faltantes: ${missing.length}`);
   if (missing.length) console.log("FALTAN:", missing.join(", "));
   if (missing.length) process.exitCode = 1;
 }

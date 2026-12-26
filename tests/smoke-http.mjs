@@ -34,12 +34,20 @@ await check("app carga (HTML con título y marca BSS)", async () => {
   assert.match(html, /\/assets\/index-.*\.js/);
 });
 
-await check("fuente y @font-face de marca", async () => {
-  const res = await fetch(BASE + "/fonts/AkiraExpanded-Bold.ttf");
-  assert.equal(res.status, 200);
+await check("fuentes y @font-face (Akira, DM Sans, Instrument Serif)", async () => {
+  for (const font of [
+    "/fonts/AkiraExpanded-Bold.ttf",
+    "/fonts/DMSans-Variable.woff2",
+    "/fonts/InstrumentSerif-Regular.woff2",
+  ]) {
+    const res = await fetch(BASE + font);
+    assert.equal(res.status, 200, `${font} → HTTP ${res.status}`);
+  }
   const css = await getText((await getText("/")).match(/\/assets\/index-[^"]+\.css/)[0]);
   assert.match(css, /@font-face/);
   assert.match(css, /Akira Expanded/);
+  assert.match(css, /DM Sans/);
+  assert.match(css, /Instrument Serif/);
   assert.match(css, /font-display:\s*swap/);
 });
 
@@ -106,7 +114,9 @@ await check("introducciones de los 66 libros con imágenes locales", async () =>
   assert.equal(Object.keys(intros).length, 66);
   assert.ok(intros["01"].extract.length > 100 && intros["43"].extract.length > 100);
   assert.equal(intros["01"].license, "CC BY-SA 4.0");
-  assert.ok(intros["01"].markdown.length > 100);
+  assert.ok(intros["01"].markdown.startsWith("# Introducción al Génesis\n"));
+  assert.match(intros["01"].markdown, /^## /m);
+  assert.ok(intros["01"].markdown.length > 20000);
   for (const file of ["01", "02", "19", "40", "43", "66"]) {
     assert.ok(intros[file].images.length >= 2, `${file} sin imágenes`);
     for (const img of intros[file].images) {

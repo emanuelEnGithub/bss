@@ -786,7 +786,6 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
   const body = markdown ? renderMarkdown(markdown) : `<p class="sheet-placeholder">Introducción no disponible</p>`;
   const images = renderIntroImages(intro.images);
   const html = `<div class="intro-body">
-      <h2 class="intro-title">${escapeHtml(intro.title || bookName)}</h2>
       ${images}
       ${body}
       <p class="intro-source">Fuente: <a href="${escapeHtml(intro.url)}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (${escapeHtml(intro.license || "CC BY-SA 4.0")})</p>
