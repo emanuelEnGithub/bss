@@ -6,6 +6,7 @@ import {
   versionById,
 } from "./core/versionLoader.ts";
 import type { VersionMeta } from "./core/versionLoader.ts";
+import { openCompareSheet } from "./ui/compareSheet.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
 import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
@@ -199,6 +200,12 @@ function complexityLabel(c: VersionMeta["complexity"]): string {
 
 function versionTagsHtml(v: VersionMeta): string {
   return `<span class="version-tag tag-complexity-${v.complexity}">${escapeHtml(complexityLabel(v.complexity))}</span><span class="version-tag tag-year">${escapeHtml(v.year)}</span>`;
+}
+
+function currentSelectedVerse(): number | null {
+  if (!selectedSegmentId || !selectedBookFile || selectedChapter === null) return null;
+  const segs = chapterCache.get(chapterCacheKey(selectedVersionId, selectedBookFile, selectedChapter));
+  return segs?.find((s) => s.id === selectedSegmentId)?.number ?? null;
 }
 
 function refForSegment(segmentId: string): string {
@@ -952,6 +959,11 @@ function openTool(toolId: string, segmentId: string): void {
       : null;
   const host = makeSheetHost();
 
+  if (toolId === "comparar") {
+    void openCompare({ bookFile: selectedBookFile || "01", chapter: selectedChapter ?? 1, verse: seg?.number ?? 1 });
+    return;
+  }
+
   if (verseCtx && toolId === "comentarios") {
     void openCommentariesSheet(host, verseCtx);
     return;
@@ -977,12 +989,31 @@ function openTool(toolId: string, segmentId: string): void {
 
 const GENERAL_TOOLS: { key: string; label: string; short: string; ico: string }[] = [
   { key: "buscador", label: "Buscador", short: "RV1909", ico: "⌕" },
+  { key: "comparar", label: "Comparador de versiones", short: "Diff", ico: "⇄" },
   { key: "comentarios", label: "Comentarios", short: "Versículo", ico: "❝" },
   { key: "interlineal", label: "Interlineal", short: "Versículo", ico: "Aa" },
   { key: "diccionario", label: "Diccionario Strong", short: "Versículo", ico: "G" },
   { key: "notas", label: "Notas", short: "Guardadas", ico: "✎" },
   { key: "estadisticas", label: "Estadísticas", short: "Actividad", ico: "▥" },
 ];
+
+/* ---------- Comparador de versiones (herramienta global y contextual) ---------- */
+
+function openCompare(initial: { bookFile: string; chapter: number; verse: number }): void {
+  openCompareSheet(
+    {
+      setSheet: (title, html, handler) => {
+        openSheetView(title, html, { click: (e) => handler(e) });
+        return sheetToken;
+      },
+      token: () => sheetToken,
+      body: () => byId("sheet-body"),
+      close: () => closeSheet(),
+    },
+    initial,
+    { bookName: (file) => bookEntry(file)?.bookName || file }
+  );
+}
 
 function openToolsSheet(source: "home" | "reading"): void {
   const seg = source === "reading" ? selectedSegmentId : null;
@@ -1018,6 +1049,12 @@ function openToolsSheet(source: "home" | "reading"): void {
         const key = gen.getAttribute("data-general");
         if (key === "buscador") {
           openSearchFrom(currentView);
+        } else if (key === "comparar") {
+          openCompare({
+            bookFile: selectedBookFile || "01",
+            chapter: selectedChapter ?? 1,
+            verse: currentSelectedVerse() ?? 1,
+          });
         } else if (key === "notas") {
           openNotesSheet();
         } else if (key === "estadisticas") {

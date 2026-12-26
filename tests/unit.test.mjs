@@ -11,6 +11,7 @@ import {
   chapterFromScope,
   parseIndexReference,
 } from "../src/core/rv1909Loader.ts";
+import { diffWords, renderDiffHtml } from "../src/core/diff.ts";
 import {
   normalizeStrongs,
   strongCandidates,
@@ -196,6 +197,18 @@ test("versiones: Oso1569 marca libros faltantes (Ester 17 y Daniel 27)", () => {
   const bes = json("public/data/versions/bes/index.json");
   assert.equal(bes.books.length, 66);
   assert.deepEqual(bes.missing, []);
+});
+
+test("diff por palabras: añadidas en verde, eliminadas en rojo", () => {
+  const parts = diffWords("Dios creó los cielos", "Dios hizo el cielo");
+  assert.ok(parts.some((p) => p.type === "same" && p.text === "Dios"));
+  assert.ok(parts.some((p) => p.type === "del" && p.words.includes("creó")));
+  assert.ok(parts.some((p) => p.type === "add" && p.words.includes("hizo")));
+  assert.deepEqual(diffWords("igual texto", "igual texto"), [{ type: "same", text: "igual texto", words: ["igual", "texto"] }]);
+  const html = renderDiffHtml("En el principio creó Dios los cielos", "Al principio Dios hizo el cielo");
+  assert.match(html, /class="diff-add"/);
+  assert.match(html, /class="diff-del"/);
+  assert.ok(!html.includes("class=\"diff-add\">Dios<"));
 });
 
 test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", () => {

@@ -85,7 +85,7 @@ const TOOLS: ToolDef[] = [
     label: "Comparar versiones",
     type: "sheet",
     render: (segmentId) =>
-      `<p class="sheet-placeholder">Comparar versiones pendiente para ${escapeHtml(
+      `<p class="sheet-placeholder">Usa la herramienta Comparador de versiones para ${escapeHtml(
         segmentId
       )}.</p>`,
   },
