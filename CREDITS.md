@@ -3,6 +3,29 @@
 ## Texto bíblico
 - **Reina-Valera 1909** (dominio público), dividida por capítulos en `public/data/rv1909/`.
 
+### Versiones open source en español (multi-versión y comparador)
+`public/data/versions/` se genera con `utils/build-versions.mjs` a partir de los JSON de
+**iesteban-200299/lampara-biblias** (`es/*.json`, textos ya normalizados desde las fuentes indicadas):
+
+- **Reina-Valera 1865** (`rv1865`) — Dominio público. Fuente: scrollmapper/bible_databases.
+- **Biblia del Oso 1569** (`oso1569`, ortografía original) — CC0 (transcripción) / dominio público.
+  Fuente: palabra-de-dios/Biblia-del-Oso-1569. No incluye Ester ni Daniel en la transcripción.
+- **Versión Biblia Libre** (`vbl`) — **CC BY-SA 4.0** <https://creativecommons.org/licenses/by-sa/4.0/>.
+  Copyright © 2018-2020 Jonathan Gallagher y Shelly Barrios de Avila. Fuente: yojananyosef/spavbl_app.
+  Este archivo es una adaptación de formato bajo la misma licencia.
+- **Santa Biblia libre para el mundo (borrador)** (`blm`) — Dominio público (CC0). Fuente: kahunapule/spablm.
+  El autor la marca como borrador y faltan Ezequiel 5:17 y 10:13-22 en la fuente.
+- **La Biblia en Español Sencillo** (`bes`) — **CC BY 4.0** <https://creativecommons.org/licenses/by/4.0/>.
+  © 2018 AudioBiblia.org / Irma Flores. Fuente: wldeh/bible-api (eBible.org).
+
+Cambios hechos por el pipeline (`utils/build-versions.mjs`):
+- Normalización de abreviaturas de libros al esquema canónico 01–66 y nombres en español de la RV1909.
+- Limpieza de marcas de formato (etiquetas HTML, `&nbsp;`, notas `^{...}`), un JSON por libro/capítulo
+  comprimido con gzip (`public/data/versions/<id>/<file>_<capítulo>.json.gz`).
+- Índice por versión (`index.json`) con capítulos disponibles y libros faltantes, y manifiesto
+  `public/data/versions/manifest.json` con licencia, año y complejidad de cada versión.
+- La app carga solo el capítulo solicitado, lo descomprime en runtime y lo guarda en caché IndexedDB.
+
 ## Interlineal (palabras hebreas y griegas)
 Los archivos de `public/data/interlinear/` se derivan de:
 

@@ -1,4 +1,5 @@
-node_modules/
+node_modules
+utils/es/
 dist/
 build/
 *.log
@@ -20,3 +21,6 @@ public/data/rv1909/Spanish-json.zip
 *.gz
 *.tmp
 *.bak
+
+# Capítulos comprimidos de versiones (sí se versionan)
+!public/data/versions/**/*.json.gz

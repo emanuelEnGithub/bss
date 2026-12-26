@@ -1,0 +1,50 @@
+[
+  {
+    "id": "rv1909",
+    "name": "Reina-Valera 1909",
+    "shortName": "RV1909",
+    "year": "1909",
+    "license": "Dominio público",
+    "complexity": "compleja"
+  },
+  {
+    "id": "rv1865",
+    "name": "Reina-Valera 1865",
+    "shortName": "RV1865",
+    "year": "1865",
+    "license": "Dominio público",
+    "complexity": "compleja"
+  },
+  {
+    "id": "oso1569",
+    "name": "Biblia del Oso 1569",
+    "shortName": "Oso1569",
+    "year": "1569",
+    "license": "CC0 / Dominio público",
+    "complexity": "compleja"
+  },
+  {
+    "id": "vbl",
+    "name": "Versión Biblia Libre",
+    "shortName": "VBL",
+    "year": "2018",
+    "license": "CC BY-SA 4.0",
+    "complexity": "comun"
+  },
+  {
+    "id": "blm",
+    "name": "Santa Biblia libre para el mundo (borrador)",
+    "shortName": "BLM",
+    "year": "2024",
+    "license": "Dominio público (CC0)",
+    "complexity": "comun"
+  },
+  {
+    "id": "bes",
+    "name": "La Biblia en Español Sencillo",
+    "shortName": "BES",
+    "year": "2018/2026",
+    "license": "CC BY 4.0",
+    "complexity": "simple"
+  }
+]
