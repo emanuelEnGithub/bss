@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import path from "node:path";
 
 import { normalizeQuery, tokenizeNormalized, invPrefix } from "../src/core/search/text.ts";
@@ -134,6 +135,67 @@ test("Strong V2: código sin datos ES usa el respaldo en inglés (H0798)", () =>
   const h07 = json("public/data/strongs/concordance/H07.json");
   assert.ok(Array.isArray(h07.H0798) && h07.H0798.length === 4);
   assert.equal(h07.H0798[0][1], "laderas");
+});
+
+const gzJson = (rel) => JSON.parse(gunzipSync(readFileSync(path.join(root, rel))).toString("utf8"));
+
+test("versiones: manifiesto con 6 versiones, año, licencia y complejidad", () => {
+  const manifest = json("public/data/versions/manifest.json");
+  assert.equal(manifest.length, 6);
+  const byId = Object.fromEntries(manifest.map((v) => [v.id, v]));
+  assert.deepEqual(Object.keys(byId).sort(), ["bes", "blm", "oso1569", "rv1865", "rv1909", "vbl"]);
+  assert.equal(byId.oso1569.complexity, "compleja");
+  assert.equal(byId.oso1569.year, "1569");
+  assert.equal(byId.rv1865.complexity, "compleja");
+  assert.equal(byId.rv1909.complexity, "compleja");
+  assert.equal(byId.vbl.complexity, "comun");
+  assert.equal(byId.blm.complexity, "comun");
+  assert.equal(byId.bes.complexity, "simple");
+  for (const v of manifest) {
+    assert.ok(v.name && v.shortName && v.license && v.year);
+  }
+});
+
+test("versiones: capítulos gzip por versión con Génesis 1 y Juan 3:16 limpios", () => {
+  const g1 = {
+    rv1865: "En el principio creó Dios los cielos y la tierra.",
+    oso1569: "En el principio crio Dios los cielos, y la tierra.",
+    vbl: "En el principio, Dios creó los cielos y la tierra.",
+    blm: "En el principio, Dios creó los cielos y la tierra.",
+    bes: "Al principio Dios hizo el cielo y la tierra.",
+  };
+  for (const [id, text] of Object.entries(g1)) {
+    const gen = gzJson(`public/data/versions/${id}/01_1.json.gz`);
+    assert.equal(gen.length, 31, `${id} Gn 1`);
+    assert.equal(gen[0].text, text, `${id} Gn 1:1`);
+    assert.equal(gen[0].ref, "Génesis 1:1");
+    assert.equal(gen[0].id, "10001001001");
+    assert.ok(gen.every((s) => s.text.trim().length > 0 && !/[{}<>]/.test(s.text)), `${id} texto limpio`);
+    const jn = gzJson(`public/data/versions/${id}/43_3.json.gz`);
+    const v16 = jn.find((s) => s.number === 16);
+    assert.ok(v16 && v16.ref === "Juan 3:16" && v16.text.length > 20, `${id} Jn 3:16`);
+    assert.ok(gen.some((s) => s.text.includes("cielos")));
+  }
+});
+
+test("versiones: descompresión gzip en runtime y JSON plano (Content-Encoding)", async () => {
+  const { parseMaybeGzipJson } = await import("../src/core/versionLoader.ts");
+  const gz = new Uint8Array(readFileSync(path.join(root, "public/data/versions/bes/01_1.json.gz")));
+  const fromGz = await parseMaybeGzipJson(gz);
+  assert.equal(fromGz.length, 31);
+  assert.equal(fromGz[0].text, "Al principio Dios hizo el cielo y la tierra.");
+  const plain = new TextEncoder().encode(JSON.stringify([{ number: 1, text: "plano" }]));
+  const fromPlain = await parseMaybeGzipJson(plain);
+  assert.equal(fromPlain[0].text, "plano");
+});
+
+test("versiones: Oso1569 marca libros faltantes (Ester 17 y Daniel 27)", () => {
+  const idx = json("public/data/versions/oso1569/index.json");
+  assert.deepEqual(idx.missing, ["17", "27"]);
+  assert.equal(idx.books.length, 64);
+  const bes = json("public/data/versions/bes/index.json");
+  assert.equal(bes.books.length, 66);
+  assert.deepEqual(bes.missing, []);
 });
 
 test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", () => {

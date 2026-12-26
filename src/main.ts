@@ -1,7 +1,11 @@
+import { loadRV1909Index } from "./core/rv1909Loader.ts";
 import {
-  loadRV1909Index,
-  loadRV1909Chapter,
-} from "./core/rv1909Loader.ts";
+  loadVersionsManifest,
+  loadVersionChapter,
+  clearVersionMemoryCache,
+  versionById,
+} from "./core/versionLoader.ts";
+import type { VersionMeta } from "./core/versionLoader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
 import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
@@ -20,6 +24,8 @@ const LAST_KEY = "study-suite-last-read";
 const ACTIVITY_KEY = "study-suite-activity";
 const THEME_KEY = "study-suite-theme";
 const FONT_KEY = "study-suite-fontsize";
+const VERSION_KEY = "study-suite-version";
+const DEFAULT_VERSION_ID = "rv1909";
 
 const FONT_MIN = 14;
 const FONT_MAX = 26;
@@ -33,6 +39,9 @@ let chapterCache = new Map<string, Segment[]>();
 let selectedBookFile: string | null = null;
 let selectedChapter: number | null = null;
 let selectedSegmentId: string | null = null;
+let selectedVersionId = DEFAULT_VERSION_ID;
+let versionsMeta: VersionMeta[] = [];
+let versionsPromise: Promise<VersionMeta[]> | null = null;
 let navPrev: { file: string; chapter: number } | null = null;
 let navNext: { file: string; chapter: number } | null = null;
 let lecturaCargada = false;
@@ -139,13 +148,57 @@ async function ensureBooks(): Promise<BookEntry[]> {
   return booksPromise;
 }
 
-async function loadChapter(bookFile: string, chapter: number): Promise<Segment[]> {
-  const key = `${bookFile}_${chapter}`;
+function chapterCacheKey(versionId: string, bookFile: string, chapter: number): string {
+  return `${versionId}:${bookFile}_${chapter}`;
+}
+
+async function ensureVersions(): Promise<VersionMeta[]> {
+  if (versionsMeta.length > 0) return versionsMeta;
+  if (!versionsPromise) {
+    versionsPromise = withTimeout(loadVersionsManifest(), LOAD_TIMEOUT_MS)
+      .then((loaded) => {
+        versionsMeta = loaded;
+        if (!versionById(loaded, selectedVersionId)) selectedVersionId = DEFAULT_VERSION_ID;
+        return loaded;
+      })
+      .catch((err) => {
+        versionsPromise = null;
+        throw err;
+      });
+  }
+  return versionsPromise;
+}
+
+async function loadChapterFor(versionId: string, bookFile: string, chapter: number): Promise<Segment[] | null> {
+  const key = chapterCacheKey(versionId, bookFile, chapter);
   const cached = chapterCache.get(key);
   if (cached) return cached;
-  const segments = await loadRV1909Chapter(bookFile, chapter);
-  chapterCache.set(key, segments);
+  const segments = await loadVersionChapter(versionId, bookFile, chapter);
+  if (segments) chapterCache.set(key, segments);
   return segments;
+}
+
+async function loadChapter(bookFile: string, chapter: number): Promise<Segment[] | null> {
+  return loadChapterFor(selectedVersionId, bookFile, chapter);
+}
+
+function activeVersionMeta(): VersionMeta | undefined {
+  return versionById(versionsMeta, selectedVersionId);
+}
+
+function setVersionDot(): void {
+  const btn = byId("read-version-btn");
+  if (!btn) return;
+  btn.textContent = activeVersionMeta()?.shortName || selectedVersionId.toUpperCase();
+  btn.setAttribute("data-version-id", selectedVersionId);
+}
+
+function complexityLabel(c: VersionMeta["complexity"]): string {
+  return c === "compleja" ? "Compleja" : c === "comun" ? "Común" : "Simple";
+}
+
+function versionTagsHtml(v: VersionMeta): string {
+  return `<span class="version-tag tag-complexity-${v.complexity}">${escapeHtml(complexityLabel(v.complexity))}</span><span class="version-tag tag-year">${escapeHtml(v.year)}</span>`;
 }
 
 function refForSegment(segmentId: string): string {
@@ -376,10 +429,10 @@ async function openRandomVerse(): Promise<void> {
     if (books.length === 0) return;
     const book = books[Math.floor(Math.random() * books.length)];
     const chapter = book.chapters[Math.floor(Math.random() * book.chapters.length)];
-    const segments = await loadChapter(book.file, chapter);
-    const seg = segments[Math.floor(Math.random() * segments.length)];
+    const segments = await loadChapterFor(DEFAULT_VERSION_ID, book.file, chapter);
+    const seg = segments && segments.length ? segments[Math.floor(Math.random() * segments.length)] : null;
     showView("lectura");
-    await goToChapter(book.file, chapter, seg ? seg.id : null);
+    await goToChapter(book.file, chapter, DEFAULT_VERSION_ID, seg ? seg.id : null);
   } catch (err) {
     console.error(err);
     showToastSheet("Texto aleatorio", `<p class="sheet-placeholder">No se pudo abrir un texto aleatorio: ${escapeHtml(String((err as Error).message || err))}</p>`);
@@ -467,9 +520,10 @@ async function cargarLectura(): Promise<void> {
   if (container) container.innerHTML = `<p class="reading-placeholder">Cargando índice…</p>`;
   try {
     await ensureBooks();
+    await ensureVersions();
     const genesis = books.find((b) => b.file === "01") || books[0];
     if (!genesis) throw new Error("No se encontraron libros en el índice");
-    await goToChapter(genesis.file, genesis.chapters[0]);
+    await goToChapter(genesis.file, genesis.chapters[0], selectedVersionId);
   } catch (err) {
     console.error(err);
     renderReadingError(`No se pudo cargar el índice: ${String((err as Error).message || err)}`);
@@ -490,53 +544,137 @@ function renderReadingError(message: string): void {
   });
 }
 
-async function goToChapter(file: string, chapter: number, targetSegmentId: string | null = null): Promise<void> {
+async function goToChapter(
+  file: string,
+  chapter: number,
+  versionId: string = selectedVersionId,
+  targetSegmentId: string | null = null,
+  opts: { preserveScroll?: boolean } = {}
+): Promise<void> {
   const entry = bookEntry(file);
   if (!entry) return;
   selectedBookFile = file;
   selectedChapter = chapter;
+  selectedVersionId = versionId;
   selectedSegmentId = targetSegmentId;
 
+  const canvas = byId("reading-canvas");
+  const prevScroll = opts.preserveScroll && canvas ? canvas.scrollTop : 0;
+
   setReadingHeader(entry.bookName, chapter);
+  setVersionDot();
   setDockLoading();
   const container = byId("verses-container");
   if (container) container.innerHTML = `<p class="reading-placeholder">Cargando capítulo…</p>`;
-  byId("reading-canvas")?.scrollTo({ top: 0 });
+  if (!opts.preserveScroll) canvas?.scrollTo({ top: 0 });
 
   try {
-    const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
-    // Si el usuario navegó a otro capítulo mientras cargaba, descartar.
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    const segments = await withTimeout(loadChapterFor(versionId, file, chapter), LOAD_TIMEOUT_MS);
+    // Si el usuario navegó a otro capítulo o versión mientras cargaba, descartar.
+    if (selectedBookFile !== file || selectedChapter !== chapter || selectedVersionId !== versionId) return;
 
-    renderChapter(entry.bookName, chapter, segments);
     const prev = prevChapterRef(file, chapter);
     const next = nextChapterRef(file, chapter);
     setDockNav(prev, next);
 
+    if (!segments) {
+      const meta = activeVersionMeta();
+      if (container) {
+        container.innerHTML = `<div class="reading-error">
+          <p>${escapeHtml(meta?.shortName || versionId)} no incluye ${escapeHtml(entry.bookName)} ${chapter} en esta versión.</p>
+          <button class="m3-btn btn-tonal" data-action="switch-rv1909">Abrir en RV1909</button>
+        </div>`;
+        container.querySelector('[data-action="switch-rv1909"]')?.addEventListener("click", () => {
+          void switchVersion(DEFAULT_VERSION_ID);
+        });
+      }
+      return;
+    }
+
+    renderChapter(entry.bookName, chapter, segments);
+
     saveLastRead(file, chapter, entry.bookName);
     recordActivity();
 
-    // Prefetch silencioso del capítulo siguiente.
+    // Prefetch silencioso del capítulo siguiente en la misma versión.
     if (next) {
-      const key = `${next.file}_${next.chapter}`;
+      const key = chapterCacheKey(versionId, next.file, next.chapter);
       if (!chapterCache.has(key)) {
-        loadChapter(next.file, next.chapter).catch(() => {});
+        loadChapterFor(versionId, next.file, next.chapter).catch(() => {});
       }
     }
 
-    const canvas = byId("reading-canvas");
-    if (canvas) canvas.scrollTop = 0;
-    if (targetSegmentId && canvas) {
-      requestAnimationFrame(() => {
-        const el = canvas.querySelector(`[data-segment-id="${targetSegmentId}"]`);
-        el?.scrollIntoView({ behavior: "smooth", block: "center" });
-      });
+    if (canvas) {
+      if (opts.preserveScroll) {
+        canvas.scrollTop = prevScroll;
+      } else {
+        canvas.scrollTop = 0;
+        if (targetSegmentId) {
+          requestAnimationFrame(() => {
+            const el = canvas.querySelector(`[data-segment-id="${targetSegmentId}"]`);
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+        }
+      }
     }
   } catch (err) {
     console.error(err);
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    if (selectedBookFile !== file || selectedChapter !== chapter || selectedVersionId !== versionId) return;
     renderReadingError(`Error cargando capítulo: ${String((err as Error).message || err)}`);
   }
+}
+
+async function switchVersion(versionId: string, opts: { preserveScroll?: boolean } = {}): Promise<void> {
+  if (versionId === selectedVersionId) {
+    setVersionDot();
+    return;
+  }
+  selectedVersionId = versionId;
+  try {
+    localStorage.setItem(VERSION_KEY, versionId);
+  } catch {}
+  setVersionDot();
+  if (selectedBookFile && selectedChapter !== null && lecturaCargada) {
+    await goToChapter(selectedBookFile, selectedChapter, versionId, selectedSegmentId, {
+      preserveScroll: opts.preserveScroll ?? true,
+    });
+  }
+}
+
+function openVersionSheet(): void {
+  void ensureVersions()
+    .then(() => {
+      const rows = versionsMeta
+        .map((v) => {
+          const active = v.id === selectedVersionId;
+          return `<button class="version-item ${active ? "active" : ""}" data-version-id="${escapeHtml(v.id)}">
+            <span class="version-item-main">
+              <span class="version-short">${escapeHtml(v.shortName)}</span>
+              <span class="version-name">${escapeHtml(v.name)}</span>
+            </span>
+            <span class="version-tags">${versionTagsHtml(v)}</span>
+          </button>`;
+        })
+        .join("");
+      openSheetView(
+        "Versión",
+        `<div class="version-list">${rows}</div>
+         <p class="sheet-placeholder">Desliza horizontalmente en la lectura para cambiar de versión.</p>`,
+        {
+          click: (e) => {
+            const btn = (e.target as Element).closest("[data-version-id]");
+            if (!btn) return;
+            const id = btn.getAttribute("data-version-id");
+            if (!id) return;
+            closeSheet();
+            void switchVersion(id);
+          },
+        }
+      );
+    })
+    .catch((err) => {
+      openSheetView("Versión", `<p class="sheet-placeholder">No se pudo cargar el manifiesto de versiones: ${escapeHtml(String((err as Error).message || err))}</p>`);
+    });
 }
 
 async function openInReading(file: string, chapter: number, targetSegmentId: string | null = null): Promise<void> {
@@ -544,11 +682,12 @@ async function openInReading(file: string, chapter: number, targetSegmentId: str
   lecturaCargada = true;
   try {
     await ensureBooks();
+    await ensureVersions();
     if (!bookEntry(file)) {
       renderReadingError(`No se encontró el libro ${file}.`);
       return;
     }
-    await goToChapter(file, chapter, targetSegmentId);
+    await goToChapter(file, chapter, selectedVersionId, targetSegmentId);
   } catch (err) {
     console.error(err);
     renderReadingError(`No se pudo abrir el capítulo: ${String((err as Error).message || err)}`);
@@ -560,7 +699,7 @@ function toggleSegment(id: string): void {
   if (!selectedBookFile || selectedChapter === null) return;
   const container = byId("verses-container");
   if (!container) return;
-  const segments = chapterCache.get(`${selectedBookFile}_${selectedChapter}`);
+  const segments = chapterCache.get(chapterCacheKey(selectedVersionId, selectedBookFile, selectedChapter));
   if (!segments) return;
   container.innerHTML = buildVersesHtml(segments);
 }
@@ -587,9 +726,10 @@ function initReading(): void {
     if (selectedBookFile) openChooser(selectedBookFile);
     else openChooser();
   });
-  byId("read-menu-btn")?.addEventListener("click", openReadingMenuSheet);
+  byId("read-version-btn")?.addEventListener("click", openVersionSheet);
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
+  initReadingSwipe();
 
   byId("dock-chat")?.addEventListener("click", openChatSheet);
   byId("dock-tools")?.addEventListener("click", () => openToolsSheet("reading"));
@@ -599,6 +739,105 @@ function initReading(): void {
   });
   byId("dock-next")?.addEventListener("click", () => {
     if (navNext) void goToChapter(navNext.file, navNext.chapter);
+  });
+}
+
+/* ---------- Swipe horizontal para cambiar de versión ---------- */
+
+const SWIPE_THRESHOLD_PX = 70;
+
+function swipeVersion(direction: 1 | -1): void {
+  if (versionsMeta.length < 2) return;
+  const idx = versionsMeta.findIndex((v) => v.id === selectedVersionId);
+  if (idx < 0) return;
+  const nextIdx = (idx + direction + versionsMeta.length) % versionsMeta.length;
+  void switchVersion(versionsMeta[nextIdx].id, { preserveScroll: true });
+}
+
+function initReadingSwipe(): void {
+  const canvas = byId("reading-canvas");
+  if (!canvas) return;
+
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+  let lockedHorizontal = false;
+  let activePointer: number | null = null;
+
+  const onStart = (x: number, y: number, pointerId: number) => {
+    startX = x;
+    startY = y;
+    tracking = true;
+    lockedHorizontal = false;
+    activePointer = pointerId;
+  };
+  const onMove = (x: number, y: number) => {
+    if (!tracking || lockedHorizontal) return;
+    const dx = Math.abs(x - startX);
+    const dy = Math.abs(y - startY);
+    if (dy > 12 && dy > dx) {
+      // Scroll vertical: abandonar el gesto.
+      tracking = false;
+      activePointer = null;
+      return;
+    }
+    if (dx > 12 && dx > dy * 1.5) lockedHorizontal = true;
+  };
+  const onEnd = (x: number) => {
+    if (!tracking) return;
+    const dx = x - startX;
+    tracking = false;
+    activePointer = null;
+    if (Math.abs(dx) < SWIPE_THRESHOLD_PX) return;
+    // Deslizar a la izquierda → siguiente versión; a la derecha → anterior.
+    swipeVersion(dx < 0 ? 1 : -1);
+  };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if ((e.target as Element).closest(".verse-actions")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    onStart(e.clientX, e.clientY, e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (activePointer !== e.pointerId) return;
+    onMove(e.clientX, e.clientY);
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (activePointer !== e.pointerId) return;
+    onEnd(e.clientX);
+  });
+  canvas.addEventListener("pointercancel", () => {
+    tracking = false;
+    activePointer = null;
+  });
+  // Respaldo para navegadores móviles con eventos touch sin pointer.
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (activePointer !== null || e.touches.length !== 1) return;
+      if ((e.target as Element).closest(".verse-actions")) return;
+      onStart(e.touches[0].clientX, e.touches[0].clientY, -1);
+    },
+    { passive: true }
+  );
+  canvas.addEventListener(
+    "touchmove",
+    (e) => {
+      if (activePointer !== -1 || e.touches.length !== 1) return;
+      onMove(e.touches[0].clientX, e.touches[0].clientY);
+    },
+    { passive: true }
+  );
+  canvas.addEventListener("touchend", (e) => {
+    if (activePointer !== -1) return;
+    const t = e.changedTouches[0];
+    if (t) onEnd(t.clientX);
+  });
+  canvas.addEventListener("touchcancel", () => {
+    if (activePointer === -1) {
+      tracking = false;
+      activePointer = null;
+    }
   });
 }
 
@@ -667,7 +906,7 @@ function onNoteInput(e: Event): void {
 
 async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
   try {
-    const segments = await loadChapter(file, chapter);
+    const segments = (await loadChapterFor(DEFAULT_VERSION_ID, file, chapter)) || [];
     const seg = segments.find((s) => s.number === verse);
     closeSheet();
     await openInReading(file, chapter, seg ? seg.id : null);
@@ -701,8 +940,11 @@ function openTool(toolId: string, segmentId: string): void {
     return;
   }
 
-  // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
-  const key = `${selectedBookFile}_${selectedChapter}`;
+  // Interlineal, Diccionario Strong y Comparador: datos reales bajo demanda.
+  const key =
+    selectedBookFile && selectedChapter !== null
+      ? chapterCacheKey(selectedVersionId, selectedBookFile, selectedChapter)
+      : "";
   const seg = segmentId ? chapterCache.get(key)?.find((s) => s.id === segmentId) : undefined;
   const verseCtx: VerseContext | null =
     seg && selectedBookFile && selectedChapter !== null
@@ -905,6 +1147,7 @@ function openDiagSheet(): void {
 async function clearCaches(): Promise<string> {
   const memCount = chapterCache.size;
   chapterCache.clear();
+  clearVersionMemoryCache();
   clearSearchCache();
   let deleted = 0;
   try {
@@ -1272,14 +1515,22 @@ function initSearch(): void {
 /* ---------- Arranque ---------- */
 
 function init(): void {
+  try {
+    const storedVersion = localStorage.getItem(VERSION_KEY);
+    if (storedVersion) selectedVersionId = storedVersion;
+  } catch {}
   initTheme();
   initFont();
   initSheetChrome();
   initHome();
   initReading();
   initSearch();
+  setVersionDot();
 
   renderHome();
+  void ensureVersions()
+    .then(() => setVersionDot())
+    .catch(() => {});
   void ensureBooks()
     .then(() => {
       if (currentView === "lectura" && !lecturaCargada) {

@@ -1905,3 +1905,126 @@ svg {
   font-size: 0.85rem;
   color: var(--md-on-surface-variant);
 }
+
+/* ---------- Multi-versión (dot de cabecera, hoja de versiones, tags) ---------- */
+
+.reading-canvas {
+  touch-action: pan-y;
+}
+
+.version-pill {
+  border-color: var(--md-primary);
+  color: var(--md-primary);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.version-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.version-item {
+  width: 100%;
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  padding: 10px 14px;
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+
+.version-item.active {
+  border-color: var(--md-primary);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.version-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.version-short {
+  font-weight: 800;
+  font-size: 0.92rem;
+  letter-spacing: 0.02em;
+  color: var(--md-primary);
+}
+
+.version-name {
+  font-size: 0.8rem;
+  color: var(--md-on-surface-variant);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.version-tags {
+  display: inline-flex;
+  gap: 6px;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.version-tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 9px;
+  border-radius: var(--shape-pill);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.tag-complexity-compleja {
+  color: #ffd7c2;
+  border-color: #8a4b2a;
+  background: #3a2418;
+}
+
+.tag-complexity-comun {
+  color: #cfe0ff;
+  border-color: #3e5a8a;
+  background: #1d2c44;
+}
+
+.tag-complexity-simple {
+  color: #c6f0d0;
+  border-color: #2f6b44;
+  background: #1a3324;
+}
+
+html[data-theme="light"] .tag-complexity-compleja {
+  color: #7a3a12;
+  border-color: #e0a47c;
+  background: #fde7d8;
+}
+
+html[data-theme="light"] .tag-complexity-comun {
+  color: #1f3f75;
+  border-color: #9db8e6;
+  background: #e3ecfb;
+}
+
+html[data-theme="light"] .tag-complexity-simple {
+  color: #1c5a32;
+  border-color: #8fc9a3;
+  background: #dff3e6;
+}
+
