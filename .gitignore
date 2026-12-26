@@ -1,7 +1,11 @@
 node_modules/
 dist/
 build/
+.vite/
+.cache/
+node_modules/.cache/
 *.log
+*.map
 .env
 .DS_Store
 
