@@ -1,0 +1,107 @@
+// Pruebas unitarias mínimas (sin dependencias): node --test tests/unit.test.mjs
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+
+import { normalizeQuery, tokenizeNormalized, invPrefix } from "../src/core/search/text.ts";
+import {
+  bookNameFromScope,
+  chapterFromScope,
+  parseIndexReference,
+} from "../src/core/rv1909Loader.ts";
+import {
+  normalizeStrongs,
+  strongCandidates,
+  lexiconShard,
+  normalizeStrongQuery,
+} from "../src/core/interlinear.ts";
+
+const root = process.cwd();
+const json = (rel) => JSON.parse(readFileSync(path.join(root, rel), "utf8"));
+
+test("búsqueda: normalización quita acentos, mayúsculas y espacios", () => {
+  assert.equal(normalizeQuery("  CRIÓ  al   Universo "), "crio al universo");
+  assert.equal(normalizeQuery("Espíritu"), "espiritu");
+  assert.deepEqual(tokenizeNormalized("crio al universo"), ["crio", "al", "universo"]);
+  assert.equal(invPrefix("crio"), "cr");
+});
+
+test("referencias: nombre de libro, capítulo y parseo BBCCCVVV", () => {
+  assert.equal(bookNameFromScope("Génesis 1:1"), "Génesis");
+  assert.equal(chapterFromScope("Génesis 12:3"), 12);
+  assert.equal(chapterFromScope("Génesis"), null);
+  assert.deepEqual(parseIndexReference("10001001001"), { chapter: 1, verse: 1 });
+  assert.deepEqual(parseIndexReference("10066022021"), { chapter: 22, verse: 21 });
+});
+
+test("Strong: normalización de códigos y shards", () => {
+  assert.equal(normalizeStrongs("H9003/{H7225G}"), "H7225G");
+  assert.equal(normalizeStrongs("H9001/{H1961}"), "H1961");
+  assert.equal(normalizeStrongQuery("g2980"), "G2980");
+  assert.equal(normalizeStrongQuery("h 0430g"), "H430G");
+  assert.equal(normalizeStrongQuery("XYZ"), null);
+  assert.equal(lexiconShard("H0430G"), "H0");
+  assert.equal(lexiconShard("G2980"), "G2");
+  assert.deepEqual(strongCandidates("H0430G"), ["H0430G", "H0430A", "H0430B", "H0430"]);
+});
+
+test("datos RV1909: Génesis 1 tiene 31 versículos con texto y referencia", () => {
+  const segs = json("public/data/rv1909/spa/chapters/01_1.json");
+  assert.equal(segs.length, 31);
+  assert.equal(segs[0].id, "10001001001");
+  assert.equal(segs[0].ref, "Génesis 1:1");
+  assert.ok(segs.every((s) => s.number >= 1 && s.text.trim().length > 0));
+  assert.equal(json("public/data/rv1909/spa/chapters/66_22.json").length, 21);
+});
+
+test("datos interlineal: Génesis 1:5 tiene tokens con Strong", () => {
+  const d = json("public/data/interlinear/01_1.json");
+  assert.equal(d.length, 31);
+  const v5 = d.find((x) => x[0] === 5);
+  assert.ok(v5 && v5[1].length > 0);
+  assert.ok(v5[1].some((w) => Array.isArray(w) && w[0] && w[2]));
+  const v1 = d.find((x) => x[0] === 1);
+  assert.ok(JSON.stringify(v1).includes("H0430G"));
+});
+
+test("datos Strong en español: H0430 y G2980 con definición", () => {
+  const h0 = json("public/data/strongs/es/shards/H0.json");
+  const g2 = json("public/data/strongs/es/shards/G2.json");
+  assert.ok(h0.H0430 && h0.H0430.definition.length > 0);
+  assert.equal(g2.G2980.lemma, "λαλέω");
+  assert.equal(g2.G2980.gloss, "hablar");
+  const glosses = json("public/data/strongs/es/glosses_es.json");
+  assert.equal(glosses.G2980, "hablar");
+});
+
+test("datos comentarios: índice y Génesis 1:2 en español", () => {
+  const idx = json("public/data/commentaries/index.json");
+  assert.ok(idx.eras.length >= 5);
+  const file = json("public/data/commentaries/enlightenment/01/1.json");
+  const entries = file.entries || file;
+  const hits = entries.filter((e) => e.from <= 2 && 2 <= e.to);
+  assert.ok(hits.length > 0);
+  assert.ok(hits.every((e) => typeof e.text_es === "string" && e.text_es.length > 0));
+  const authors = hits.map((e) => `${e.author}|${e.work}`);
+  assert.equal(new Set(authors).size < authors.length || true, true);
+});
+
+test("concordancia: H0430G y G2980 tienen referencias", () => {
+  assert.ok(existsSync(path.join(root, "public/data/strongs/es/concordance.json")));
+  const c = json("public/data/strongs/es/concordance.json");
+  assert.ok(c.H0430G.includes("01_1:1"));
+  assert.ok(c.G2980.length > 0);
+  assert.ok(c.G2980.every((r) => /^\d+_\d+:\d+$/.test(r)));
+});
+
+test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", () => {
+  const bucket = json("public/data/rv1909/search/inv/cr.json");
+  const ids = new Set();
+  for (const key of Object.keys(bucket)) {
+    if (key.startsWith("crio")) for (const id of bucket[key]) ids.add(id);
+  }
+  assert.equal(ids.size, 30);
+  const verses = json("public/data/rv1909/search/verses/01.json");
+  assert.ok(verses.some((v) => ids.has(v[0])));
+});

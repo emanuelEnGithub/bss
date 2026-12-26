@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "node scripts/vite.mjs",
     "build": "node scripts/vite.mjs build",
-    "preview": "node scripts/vite.mjs preview"
+    "preview": "node scripts/vite.mjs preview",
+    "test": "node --test tests/unit.test.mjs",
+    "test:smoke": "node tests/smoke-http.mjs",
+    "test:smoke:browser": "node tests/smoke-browser.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

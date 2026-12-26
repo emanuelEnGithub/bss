@@ -1,0 +1,211 @@
+// Smoke de navegador (Playwright/Chromium) sobre el build de producción.
+// Requiere Playwright instalado aparte (no es dependencia del proyecto):
+//   npm run preview   (en otra terminal)
+//   node tests/smoke-browser.mjs [URL]
+// URL por defecto: http://localhost:3002
+// Si Playwright no está disponible, el script termina con SKIP (código 0).
+import assert from "node:assert/strict";
+
+let chromium;
+try {
+  ({ chromium } = await import("playwright"));
+} catch {
+  console.log("SKIP smoke-browser: Playwright no está instalado en este entorno.");
+  process.exit(0);
+}
+
+const URL = process.argv[2] || process.env.SMOKE_BASE || "http://localhost:3002";
+const results = [];
+let failed = 0;
+
+async function step(name, fn) {
+  try {
+    await fn();
+    results.push(`PASS ${name}`);
+  } catch (err) {
+    failed += 1;
+    results.push(`FAIL ${name}: ${err.message}`);
+  }
+}
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+page.setDefaultTimeout(15000);
+const consoleErrors = [];
+page.on("console", (m) => {
+  if (m.type() === "error") consoleErrors.push(m.text());
+});
+page.on("pageerror", (e) => consoleErrors.push(String(e)));
+
+await page.goto(URL, { waitUntil: "domcontentloaded" });
+await page.evaluate(() => localStorage.clear());
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForTimeout(900);
+
+await step("1. App carga sin errores de consola, BSS y Akira Expanded", async () => {
+  await page.waitForSelector("#view-home.active");
+  const info = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return {
+      title: document.title,
+      brand: document.querySelector(".bbs-logo")?.textContent,
+      font: document.fonts.check('900 16px "Akira Expanded"'),
+      family: getComputedStyle(document.querySelector(".bbs-logo")).fontFamily,
+    };
+  });
+  assert.equal(info.brand, "BSS");
+  assert.match(info.title, /BSS/);
+  assert.ok(info.font);
+  assert.match(info.family, /Akira Expanded/);
+  assert.deepEqual(consoleErrors, []);
+});
+
+await step("2-4. Lectura: Génesis 1 (31 versículos), navegación y toggle con chips", async () => {
+  await page.click("#home-last-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-nav='genesis']");
+  await page.click("#bottom-sheet.open [data-nav='genesis']");
+  await page.waitForSelector("#view-lectura.active #verses-container .verse");
+  await page.waitForFunction(() => document.querySelectorAll("#verses-container .verse").length === 31);
+  assert.equal(await page.isDisabled("#dock-prev"), true);
+  assert.equal(await page.isDisabled("#dock-next"), false);
+  assert.equal(await page.locator(".read-dock .dock-btn").count(), 5);
+  await page.click("#dock-next");
+  await page.waitForFunction(() => document.getElementById("read-chapter-btn")?.textContent?.startsWith("2"));
+  assert.equal(await page.locator("#verses-container .verse").count(), 25);
+  await page.click("#dock-prev");
+  await page.waitForFunction(() => document.getElementById("read-chapter-btn")?.textContent?.startsWith("1"));
+  await page.click("#verses-container .verse:nth-child(2)");
+  await page.waitForSelector("#verses-container .verse.selected .verse-actions");
+  const chips = await page.$$eval("#verses-container .verse.selected .chip", (els) => els.map((e) => e.textContent.trim()));
+  assert.deepEqual(chips, ["Comentarios", "Interlineal", "+"]);
+});
+
+await step("5. Comentarios Génesis 1:2 en español y sin autores duplicados", async () => {
+  await page.click("#verses-container .verse.selected [data-tool='comentarios']");
+  await page.waitForSelector("#bottom-sheet.open .commentaries");
+  const info = await page.evaluate(() => {
+    const sheet = document.getElementById("bottom-sheet");
+    const authors = [...sheet.querySelectorAll(".comm-author-name")].map((e) => e.textContent.trim());
+    return { authors, text: sheet.textContent || "", title: document.getElementById("sheet-title")?.textContent };
+  });
+  assert.match(info.title, /Comentarios — Génesis 1:2/);
+  assert.ok(info.authors.length > 0);
+  assert.equal(new Set(info.authors).size, info.authors.length);
+  assert.ok(!/en inglés/.test(info.text));
+  await page.click("#bottom-sheet .sheet-close");
+});
+
+await step("6. Interlineal Génesis 1:5 con tokens y glosa ES", async () => {
+  await page.click("#verses-container .verse:nth-child(5)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001005']");
+  await page.click("#verses-container .verse.selected [data-tool='interlineal']");
+  await page.waitForSelector("#bottom-sheet.open .interlinear-list .token-card");
+  const info = await page.evaluate(() => {
+    const sheet = document.getElementById("bottom-sheet");
+    const cards = [...sheet.querySelectorAll(".token-card")];
+    return {
+      tokens: cards.length,
+      strongs: [...sheet.querySelectorAll(".strong-pill")].map((e) => e.textContent.trim()),
+      glosses: cards.map((c) => c.querySelector(".token-gloss")?.textContent || ""),
+      english: /en inglés/.test(sheet.textContent || ""),
+    };
+  });
+  assert.ok(info.tokens > 0);
+  assert.ok(info.strongs.includes("H0430G"));
+  assert.ok(info.glosses.some((g) => g.trim().length > 0));
+  assert.equal(info.english, false);
+});
+
+await step("7. Strong H0430G y g2980 en español, concordancia y salto a Lectura", async () => {
+  await page.click("#bottom-sheet .token-card[data-strong='H0430G']");
+  await page.waitForSelector("#bottom-sheet.open .lexicon-detail .lex-lemma");
+  const h = await page.evaluate(() => document.getElementById("bottom-sheet").textContent || "");
+  assert.match(h, /Léxico — H0430G/);
+  assert.match(h, /seres celestiales/);
+  assert.match(h, /Door43 es-419 UHL/);
+  await page.click("#bottom-sheet [data-action='concordance']");
+  await page.waitForSelector("#bottom-sheet.open .sheet-tool-btn[data-action='goto']");
+  assert.match(await page.textContent("#bottom-sheet .interlinear-note"), /aparición/);
+  await page.click("#bottom-sheet .sheet-tool-btn[data-action='goto']");
+  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
+  assert.equal(await page.locator("#view-lectura.active").count(), 1);
+  // g2980 desde el menú + → Strong
+  await page.click("#verses-container .verse.selected .chip-plus");
+  await page.waitForSelector("#bottom-sheet.open [data-tool='strong']");
+  await page.click("#bottom-sheet [data-tool='strong']");
+  await page.waitForSelector("#bottom-sheet.open #lex-search-input");
+  await page.fill("#bottom-sheet #lex-search-input", "g2980");
+  await page.click("#bottom-sheet [data-action='search']");
+  await page.waitForSelector("#bottom-sheet.open #lex-search-result .lex-lemma");
+  const g = await page.textContent("#bottom-sheet #lex-search-result");
+  assert.match(g, /G2980/);
+  assert.match(g, /hablar/);
+  assert.match(g, /Door43 es-419 UGL/);
+  await page.click("#bottom-sheet .sheet-close");
+});
+
+await step("8. Buscador «crio»: 30 resultados y salto a Lectura", async () => {
+  await page.click("#read-home-btn");
+  await page.waitForSelector("#view-home.active");
+  await page.click("#home-tools-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-general='buscador']");
+  await page.click("#bottom-sheet [data-general='buscador']");
+  await page.waitForSelector("#view-buscador.active #search-input");
+  await page.fill("#search-input", "crio");
+  await page.click("#search-btn");
+  await page.waitForFunction(() => /30 resultado/.test(document.getElementById("search-status")?.textContent || ""), null, {
+    timeout: 20000,
+  });
+  assert.equal(await page.locator("#search-results .search-result").count(), 30);
+  await page.click("#search-results .search-result");
+  await page.waitForSelector("#view-lectura.active #verses-container .verse.selected");
+  assert.match(await page.textContent("#read-book-btn"), /Génesis/);
+});
+
+await step("9. Notas: guardar por segment.id y recuperar tras recarga", async () => {
+  const note = "Nota smoke BSS " + Date.now();
+  await page.click("#verses-container .verse.selected .chip-plus");
+  await page.waitForSelector("#bottom-sheet.open [data-tool='notas']");
+  await page.click("#bottom-sheet [data-tool='notas']");
+  await page.waitForSelector("#bottom-sheet.open textarea.note-input");
+  await page.fill("#bottom-sheet textarea.note-input", note);
+  await page.waitForTimeout(150);
+  await page.click("#bottom-sheet .sheet-close");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  await page.click("#home-notes-btn");
+  await page.waitForSelector("#bottom-sheet.open .note-item");
+  const texts = await page.$$eval("#bottom-sheet .note-item-text", (els) => els.map((e) => e.textContent));
+  assert.ok(texts.includes(note));
+});
+
+await step("10. Apocalipsis 22: botón Siguiente deshabilitado", async () => {
+  await page.click("#bottom-sheet .sheet-close");
+  await page.click("#home-tools-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-general='buscador']");
+  await page.click("#bottom-sheet [data-general='buscador']");
+  await page.waitForSelector("#view-buscador.active #search-input");
+  await page.click("#search-back-btn");
+  await page.waitForSelector("#view-home.active");
+  await page.click("#hero-read-btn");
+  await page.waitForSelector("#view-lectura.active #verses-container .verse");
+  await page.click("#read-book-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-file='66']");
+  await page.click("#bottom-sheet [data-chooser-file='66']");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-chapter='22']");
+  await page.click("#bottom-sheet [data-chooser-chapter='22']");
+  await page.waitForFunction(() => document.getElementById("read-chapter-btn")?.textContent?.startsWith("22"));
+  await page.waitForSelector("#view-lectura.active #verses-container .verse");
+  assert.equal(await page.locator("#verses-container .verse").count(), 21);
+  assert.equal(await page.isDisabled("#dock-next"), true);
+  assert.equal(await page.isDisabled("#dock-prev"), false);
+});
+
+await step("Consola sin errores durante todo el recorrido", async () => {
+  assert.deepEqual(consoleErrors, []);
+});
+
+await browser.close();
+for (const line of results) console.log(line);
+console.log(`\n${results.length - failed}/${results.length} PASS`);
+process.exit(failed ? 1 : 0);
