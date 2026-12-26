@@ -4,6 +4,9 @@ import {
 } from "./core/rv1909Loader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
+import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
+import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
+import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 
 type Segment = { id: string; ref: string; text: string; number: number };
 type BookEntry = { file: string; bookName: string; chapters: number[] };
@@ -36,6 +39,8 @@ let lecturaCargada = false;
 let currentView: ViewName = "home";
 let searchReturnView: ViewName = "home";
 let fontSize = 17;
+// Cambia cada vez que se pinta o se cierra la hoja inferior (invalida cargas asíncronas viejas).
+let sheetToken = 0;
 
 let searchQuery = "";
 let searchResults: { id: string; ref: string; number: number; chapter: number; text: string; bookFile: string }[] = [];
@@ -610,6 +615,7 @@ function openSheetView(title: string, html: string, handlers?: SheetHandlers): v
   const titleEl = byId("sheet-title");
   const body = byId("sheet-body");
   if (!sheet || !titleEl || !body) return;
+  sheetToken += 1;
   titleEl.textContent = title;
   body.innerHTML = html;
   body.scrollTop = 0;
@@ -621,6 +627,7 @@ function openSheetView(title: string, html: string, handlers?: SheetHandlers): v
 }
 
 function closeSheet(): void {
+  sheetToken += 1;
   const sheet = byId("bottom-sheet");
   if (!sheet) return;
   sheet.classList.remove("open");
@@ -658,12 +665,64 @@ function onNoteInput(e: Event): void {
   saveNote(segmentId, (ta as HTMLTextAreaElement).value);
 }
 
+async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
+  try {
+    const segments = await loadChapter(file, chapter);
+    const seg = segments.find((s) => s.number === verse);
+    closeSheet();
+    await openInReading(file, chapter, seg ? seg.id : null);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function makeSheetHost(): SheetHost {
+  return {
+    setSheet: (title, html, handler) => {
+      openSheetView(title, html, { click: (e) => handler(e) });
+      return sheetToken;
+    },
+    token: () => sheetToken,
+    body: () => byId("sheet-body"),
+    openVerse: (file, chapter, verse) => void openVerseFromConcordance(file, chapter, verse),
+    verseLabel: (file, chapter, verse) => `${bookEntry(file)?.bookName || file} ${chapter}:${verse}`,
+  };
+}
+
 function openTool(toolId: string, segmentId: string): void {
   if (toolId === "menu") {
     const ref = refForSegment(segmentId);
     openSheetView(`Herramientas${ref ? ` — ${ref}` : ""}`, renderMenu(segmentId), { click: onToolSheetClick });
     return;
   }
+  if (toolId === "buscador") {
+    openSearchFrom(currentView);
+    return;
+  }
+
+  // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
+  const key = `${selectedBookFile}_${selectedChapter}`;
+  const seg = segmentId ? chapterCache.get(key)?.find((s) => s.id === segmentId) : undefined;
+  const verseCtx: VerseContext | null =
+    seg && selectedBookFile && selectedChapter !== null
+      ? { bookFile: selectedBookFile, chapter: selectedChapter, verse: seg.number, ref: seg.ref }
+      : null;
+  const host = makeSheetHost();
+
+  if (verseCtx && toolId === "comentarios") {
+    void openCommentariesSheet(host, verseCtx);
+    return;
+  }
+  if (verseCtx && toolId === "interlineal") {
+    void openInterlinearSheet(host, verseCtx);
+    return;
+  }
+  if (toolId === "diccionario" || toolId === "strong") {
+    const ctx: VerseContext = verseCtx || { bookFile: "", chapter: 0, verse: 0, ref: "" };
+    void openDictionarySheet(host, ctx);
+    return;
+  }
+
   const tool = toolById(toolId);
   if (!tool) return;
   const ref = refForSegment(segmentId);
@@ -721,8 +780,8 @@ function openToolsSheet(source: "home" | "reading"): void {
         } else if (key === "estadisticas") {
           openStatsSheet();
         } else if (key === "comentarios" || key === "interlineal" || key === "diccionario") {
-          if (selectedSegmentId) {
-            openTool(key, selectedSegmentId);
+          if (selectedSegmentId || key === "diccionario") {
+            openTool(key, selectedSegmentId || "");
           } else {
             const label = GENERAL_TOOLS.find((t) => t.key === key)?.label || key;
             openSheetView(
