@@ -6,15 +6,25 @@
  */
 import { idbGet, idbSet } from "./cache/idb.ts";
 
+export interface BookIntroImage {
+  src: string;
+  alt: string;
+  caption?: string;
+  credit?: string;
+}
+
 export interface BookIntro {
   title: string;
   extract: string;
+  markdown?: string;
   url: string;
   license: string;
+  images?: BookIntroImage[];
 }
 
 const URL = "/data/intros/books.json";
-const IDB_KEY = "intros:books";
+// v2: invalida cachés antiguas sin markdown ni imágenes.
+const IDB_KEY = "intros:books:v2";
 
 let memory: Record<string, BookIntro> | null = null;
 let inflight: Promise<Record<string, BookIntro>> | null = null;

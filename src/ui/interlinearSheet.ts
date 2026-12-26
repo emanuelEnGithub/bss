@@ -1,5 +1,5 @@
 /**
- * Hojas de herramientas: Interlineal y Diccionario Strong.
+ * Hojas de herramientas: Interlineal y Strong.
  * Reciben un SheetHost desde main.ts para pintar el contenido en la hoja inferior existente.
  */
 import { escapeHtml } from "../core/tools.ts";
@@ -143,7 +143,7 @@ function tokensHtml(verse: InterlinearVerse): string {
 }
 
 /* =========================================================
- * Detalle de léxico (compartido por Interlineal y Diccionario)
+ * Detalle de léxico (compartido por Interlineal y Strong)
  * ========================================================= */
 
 function lexiconSourceLine(entry: LexiconEntry): string {
@@ -483,7 +483,7 @@ function showStrongDetail(host: SheetHost, strong: string, onBack: () => void) {
 
 
 /* =========================================================
- * Diccionario Strong
+ * Strong
  * ========================================================= */
 
 type DictStatus = "idle" | "loading" | "found" | "notfound" | "invalid" | "error";
@@ -494,8 +494,8 @@ interface DictState {
   message?: string;
 }
 
-export async function openDictionarySheet(host: SheetHost, ctx: VerseContext): Promise<void> {
-  const title = `Diccionario — ${ctx.ref}`;
+export async function openStrongSheet(host: SheetHost, ctx: VerseContext): Promise<void> {
+  const title = ctx.ref ? `Strong — ${ctx.ref}` : "Strong";
   let verse: InterlinearVerse | null = null;
   let verseFailed = false;
   let lastQuery = "";
@@ -514,7 +514,7 @@ export async function openDictionarySheet(host: SheetHost, ctx: VerseContext): P
         return;
       }
       if (target.closest("[data-action='retry-verse']")) {
-        void openDictionarySheet(host, ctx);
+        void openStrongSheet(host, ctx);
         return;
       }
       const strongEl = target.closest("[data-strong]");

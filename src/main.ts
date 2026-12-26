@@ -4,10 +4,11 @@ import {
 } from "./core/rv1909Loader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
-import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
+import { openInterlinearSheet, openStrongSheet } from "./ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
 import { loadCrossrefs, type Crossref } from "./core/crossrefs.ts";
 import { getBookIntro } from "./core/bookIntros.ts";
+import { renderMarkdown, renderIntroImages } from "./core/markdown.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 
 type Segment = { id: string; ref: string; text: string; number: number };
@@ -466,6 +467,7 @@ function renderIntroSlot(html: string): void {
   if (!slot) {
     slot = document.createElement("div");
     slot.id = "chapter-intro-slot";
+    slot.addEventListener("click", onVersesClick);
     canvas.insertBefore(slot, container);
   }
   slot.innerHTML = html;
@@ -754,23 +756,38 @@ function onNoteInput(e: Event): void {
   saveNote(segmentId, (ta as HTMLTextAreaElement).value);
 }
 
+function wireIntroImageFallback(root: HTMLElement | null): void {
+  root?.querySelectorAll<HTMLImageElement>("img.intro-img").forEach((img) => {
+    const degrade = () => {
+      if (img.dataset.fallback) return;
+      img.dataset.fallback = "1";
+      const placeholder = document.createElement("div");
+      placeholder.className = "intro-img-placeholder";
+      placeholder.setAttribute("role", "img");
+      placeholder.setAttribute("aria-label", img.alt || "Imagen no disponible");
+      placeholder.textContent = "Imagen no disponible";
+      img.replaceWith(placeholder);
+    };
+    img.addEventListener("error", degrade);
+    if (img.complete && img.naturalWidth === 0) degrade();
+  });
+}
+
 async function openBookIntroSheet(bookFile: string): Promise<void> {
   const book = bookEntry(bookFile);
   const bookName = book?.bookName || bookFile;
   const title = `Introducción a ${bookName}`;
   const intro = await getBookIntro(bookFile);
   if (!intro) {
-    openSheetView(title, `<div class="sheet-state"><p class="sheet-placeholder">No hay introducción disponible para este libro.</p></div>`);
+    openSheetView(title, `<div class="sheet-state"><p class="sheet-placeholder">Introducción no disponible</p></div>`);
     return;
   }
-  const body = intro.extract
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter(Boolean)
-    .map((p) => `<p>${escapeHtml(p)}</p>`)
-    .join("");
+  const markdown = String(intro.markdown || intro.extract || "").trim();
+  const body = markdown ? renderMarkdown(markdown) : `<p class="sheet-placeholder">Introducción no disponible</p>`;
+  const images = renderIntroImages(intro.images);
   const html = `<div class="intro-body">
       <h2 class="intro-title">${escapeHtml(intro.title || bookName)}</h2>
+      ${images}
       ${body}
       <p class="intro-source">Fuente: <a href="${escapeHtml(intro.url)}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (${escapeHtml(intro.license || "CC BY-SA 4.0")})</p>
       <button type="button" class="m3-btn btn-tonal intro-back" data-action="intro-close">Volver</button>
@@ -781,6 +798,7 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
     },
   });
   byId("bottom-sheet")?.classList.add("sheet-full");
+  wireIntroImageFallback(byId("sheet-body"));
 }
 
 async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
@@ -819,7 +837,7 @@ function openTool(toolId: string, segmentId: string): void {
     return;
   }
 
-  // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
+  // Interlineal, Strong y Comentarios: datos reales bajo demanda.
   const key = `${selectedBookFile}_${selectedChapter}`;
   const seg = segmentId ? chapterCache.get(key)?.find((s) => s.id === segmentId) : undefined;
   const verseCtx: VerseContext | null =
@@ -836,9 +854,9 @@ function openTool(toolId: string, segmentId: string): void {
     void openInterlinearSheet(host, verseCtx);
     return;
   }
-  if (toolId === "diccionario" || toolId === "strong") {
+  if (toolId === "strong") {
     const ctx: VerseContext = verseCtx || { bookFile: "", chapter: 0, verse: 0, ref: "" };
-    void openDictionarySheet(host, ctx);
+    void openStrongSheet(host, ctx);
     return;
   }
 
@@ -855,7 +873,7 @@ const GENERAL_TOOLS: { key: string; label: string; short: string; ico: string }[
   { key: "buscador", label: "Buscador", short: "RV1909", ico: "⌕" },
   { key: "comentarios", label: "Comentarios", short: "Versículo", ico: "❝" },
   { key: "interlineal", label: "Interlineal", short: "Versículo", ico: "Aa" },
-  { key: "diccionario", label: "Diccionario Strong", short: "Versículo", ico: "G" },
+  { key: "strong", label: "Strong", short: "Versículo", ico: "G" },
   { key: "notas", label: "Notas", short: "Guardadas", ico: "✎" },
   { key: "estadisticas", label: "Estadísticas", short: "Actividad", ico: "▥" },
 ];
@@ -898,8 +916,8 @@ function openToolsSheet(source: "home" | "reading"): void {
           openNotesSheet();
         } else if (key === "estadisticas") {
           openStatsSheet();
-        } else if (key === "comentarios" || key === "interlineal" || key === "diccionario") {
-          if (selectedSegmentId || key === "diccionario") {
+        } else if (key === "comentarios" || key === "interlineal" || key === "strong") {
+          if (selectedSegmentId || key === "strong") {
             openTool(key, selectedSegmentId || "");
           } else {
             const label = GENERAL_TOOLS.find((t) => t.key === key)?.label || key;

@@ -140,3 +140,24 @@ Cambios hechos por el pipeline:
 - Temporadas: `patristic` (Padres de la Iglesia), `medieval` (Edad Media), `reformation` (Reforma),
   `enlightenment` (Ilustración / Post-Reforma), `modern` (Modernos) y `contemporary`
   (Contemporáneo / Acceso Abierto).
+
+<!-- INTRO-IMAGES:START -->
+## Imágenes de las introducciones
+
+Las imágenes de `public/data/intros/images/` se descargan en el build (`utils/build-book-intros.mjs`)
+desde la API de Wikipedia en español / **Wikimedia Commons** y se guardan en local para funcionar sin red.
+Si una descarga falla, la app muestra un placeholder local (`placeholder.svg`).
+
+- `public/data/intros/images/01-1.jpg` — «La caída del hombre, por Lucas Cranach el Viejo». Autor: Lucas Cranach el Viejo. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Adam-und-Eva-1513.jpg).
+- `public/data/intros/images/01-2.jpg` — «El sacrificio de Isaac, por Andrea del Sarto». Autor: Andrea del Sarto. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Andrea_del_Sarto_006.jpg).
+- `public/data/intros/images/02-1.jpg` — «Los israelitas saliendo de Egipto, por David Roberts». Autor: David Roberts. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:David_Roberts-IsraelitesLeavingEgypt_1828.jpg).
+- `public/data/intros/images/02-2.jpg` — «Decálogo de Jekuthiel Sofer (1768)». Autor: Jekuthiel Sofer. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Decalogue_parchment_by_Jekuthiel_Sofer_1768.jpg).
+- `public/data/intros/images/19-1.jpg` — «Salterio de San Floriano». Autor: Desconocido Unknown (Wawel Castle scriptorium). Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Psa%C5%82terz_florianski1.jpg).
+- `public/data/intros/images/19-2.jpg` — «Salterio de Utrecht». Autor: Unknown monks c. 800. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Utrecht_Psalter_(cropped).jpg).
+- `public/data/intros/images/40-1.jpg` — «Evangelio de Mateo, códice de la escuela de Ada». Autor: Meister der Ada-Gruppe. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Meister_der_Ada-Gruppe_002.jpg).
+- `public/data/intros/images/40-2.jpg` — «Monograma Chi-Rho del Libro de Kells». Autor: Wikimedia Commons. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:KellsFol034rChiRhoMonogram.jpg).
+- `public/data/intros/images/43-1.jpg` — «Evangelio de Juan, Codex Aureus de Echternach». Autor: Wikimedia Commons. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Codexaureus_25.jpg).
+- `public/data/intros/images/43-2.jpg` — «Papiro P52 (recto), fragmento del Evangelio de Juan». Autor: Papyrologist Bernard Grenfell (1920), as preserved at the John Rylands Library . Photo: courtesy of JRUL.. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:P52_recto.jpg).
+- `public/data/intros/images/66-1.jpg` — «El Apocalipsis, icono bizantino». Autor: Desconocido Unknown author. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Apokalipsis_XVI.jpg).
+- `public/data/intros/images/66-2.jpg` — «Los cuatro jinetes del Apocalipsis, por Alberto Durero». Autor: Alberto Durero. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Durer_Revelation_Four_Riders.jpg).
+<!-- INTRO-IMAGES:END -->

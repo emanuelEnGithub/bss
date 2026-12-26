@@ -183,7 +183,7 @@ await step("7. Strong V2: H0430G, g2980, XYZ y H0798 (sin ES), concordancia y sa
   await page.waitForSelector("#view-lectura.active #verses-container .verse.selected");
   assert.equal(await page.locator("#view-lectura.active").count(), 1);
 
-  // g2980 desde el menú + → Strong (Diccionario) y ficha Strong V2.
+  // g2980 desde el menú + → Strong y ficha Strong V2.
   await page.click("#verses-container .verse.selected .chip-plus");
   await page.waitForSelector("#bottom-sheet.open [data-tool='strong']");
   await page.click("#bottom-sheet [data-tool='strong']");
