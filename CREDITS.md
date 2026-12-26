@@ -64,6 +64,21 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
 - División del mapa en shards deterministas `public/data/strongs/en/shards/` + `manifest.json`; el runtime carga solo el shard necesario.
 - Sin cambios en el texto de las definiciones.
 
+## Referencias cruzadas
+`public/data/crossrefs/` se genera con `utils/build-crossrefs.py` a partir de:
+
+- **Treasury of Scripture Knowledge (TSK)** — dominio público, empaquetada como JSON en
+  **j0sue-dev/Comentarios** (`es/tsk/tsk.json.xz`, <https://github.com/j0sue-dev/Comentarios>).
+- Cambios hechos para esta app: extracción de las referencias `[[ref:...]]` de cada versículo,
+  etiquetas con los nombres de libro en español de `index.json`, eliminación de autorreferencias y
+  duplicados, y límite de 16 enlaces por versículo. Salida: `public/data/crossrefs/{bookFile}_{chapter}.json`.
+
+## Introducciones a los libros
+`public/data/intros/books.json` se genera con `utils/build-book-intros.mjs` desde la **API oficial de
+Wikipedia en español** (<https://es.wikipedia.org/w/api.php>), un extracto por cada uno de los 66 libros.
+El texto de Wikipedia está bajo **Creative Commons Atribución-CompartirIgual 4.0 Internacional
+(CC BY-SA 4.0)**. La app muestra el enlace a la fuente y la atribución «Fuente: Wikipedia (CC BY-SA 4.0)».
+
 ## Comentarios históricos por temporadas
 `public/data/commentaries/` se genera con `utils/build-commentaries.py` a partir de:
 
@@ -77,6 +92,9 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   *Comentario crítico y explicativo de toda la Biblia (JFB)* (Robert Jamieson, A. R. Fausset y David Brown);
   *Notas de la Biblia de Ginebra (1599)* (Teodoro de Beza); *Catena Aurea* (Tomás de Aquino);
   *Notas explicativas sobre el Nuevo Testamento* (John Wesley).
+- **rust-sword-modules** (módulos ya en español): `calvin-es` (*Comentarios sobre la Biblia*, Juan Calvino)
+  y `scio-evangelios` (*Notas a los Santos Evangelios (1790)*, Felipe Scío de San Miguel).
+  Textos en dominio público; indexado CC0 1.0.
 
 ### Traducciones al español con LLM
 - Los comentarios que **solo existen en inglés** (Padres de la Iglesia, Calvino, Adam Clarke,
@@ -99,7 +117,8 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   y los nombres de autor mostrados en la app se presentan en español como etiqueta de UI.
 - **rust-sword-modules** — <https://github.com/garridolecca/rust-sword-modules>. Textos en dominio público;
   el indexado por versículo y los archivos JSON están bajo **CC0 1.0**. Módulos incluidos:
-  `jfb`, `barnes-notes`, `keil-delitzsch`, `catena-aurea` y `geneva-notes`.
+  `jfb`, `barnes-notes`, `keil-delitzsch`, `catena-aurea`, `geneva-notes` y `scofield`
+  (*Notas de referencia de la Biblia Scofield (1917)*, Cyrus I. Scofield, dominio público).
 - **bibliaco-dados** — <https://github.com/joathanmf/bibliaco-dados>, release `classicos-en-2026-10-19`.
   Obra incluida: `adam-clarke` (Adam Clarke, *Commentary and Critical Notes on the Holy Bible*),
   dominio público.
@@ -107,7 +126,8 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   se genera vacía con `"pending": true` (aviso «En preparación» en la UI).
 
 Cambios hechos por el pipeline:
-- Normalización de cada comentario a `{ era, author, work, ref, from, to, html, text_en?, text_es?, key }`.
+- Normalización de cada comentario a `{ era, author, work, ref, scope, from, to, lang, html, text_en?, text_es?, key }`,
+  con `scope` = `verse` o `chapter` y `lang` = `es` o `en` según el texto principal disponible.
 - Autor y obra canónicos por obra (JFB, Keil-Delitzsch, Catena Aurea, Ginebra): un mismo comentario
   no se reparte entre varias etiquetas de autor.
 - Deduplicación por `(temporada, autor, obra, from-to, hash del texto normalizado)` y similitud de

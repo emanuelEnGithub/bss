@@ -86,12 +86,27 @@ await step("5. Comentarios Génesis 1:2 en español y sin autores duplicados", a
   const info = await page.evaluate(() => {
     const sheet = document.getElementById("bottom-sheet");
     const authors = [...sheet.querySelectorAll(".comm-author-name")].map((e) => e.textContent.trim());
-    return { authors, text: sheet.textContent || "", title: document.getElementById("sheet-title")?.textContent };
+    const eras = [...sheet.querySelectorAll(".comm-era-title")].map((e) => e.textContent.trim());
+    const entries = [...sheet.querySelectorAll(".comm-entry")];
+    const spanish = entries.filter((e) => !/en inglés/.test(e.textContent || "")).length;
+    const englishWithTranslate = entries
+      .filter((e) => /en inglés/.test(e.textContent || ""))
+      .every((e) => !!e.querySelector("[data-action='translate']"));
+    return {
+      authors,
+      text: sheet.textContent || "",
+      title: document.getElementById("sheet-title")?.textContent,
+      eras,
+      spanish,
+      englishWithTranslate,
+    };
   });
   assert.match(info.title, /Comentarios — Génesis 1:2/);
   assert.ok(info.authors.length > 0);
   assert.equal(new Set(info.authors).size, info.authors.length);
-  assert.ok(!/en inglés/.test(info.text));
+  assert.ok(info.eras.length >= 3, `temporadas mostradas: ${info.eras.join(", ")}`);
+  assert.ok(info.spanish > 0, "debe haber comentarios en español");
+  assert.ok(info.englishWithTranslate, "los comentarios solo en inglés deben tener botón Traducir");
   await page.click("#bottom-sheet .sheet-close");
 });
 

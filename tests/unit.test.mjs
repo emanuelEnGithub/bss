@@ -136,6 +136,91 @@ test("Strong V2: código sin datos ES usa el respaldo en inglés (H0798)", () =>
   assert.equal(h07.H0798[0][1], "laderas");
 });
 
+const normText = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+test("comentarios: esquema por temporada, español en Génesis 1:2 y Juan 3:16, sin duplicados", () => {
+  const idx = json("public/data/commentaries/index.json");
+  assert.deepEqual(
+    idx.eras.map((e) => e.id),
+    ["patristic", "medieval", "reformation", "enlightenment", "modern", "contemporary"]
+  );
+  const contemporary = idx.eras.find((e) => e.id === "contemporary");
+  assert.equal(contemporary.pending, true);
+  assert.equal(contemporary.entries, 0);
+
+  for (const [book, chapter, verse, minEras] of [
+    ["01", 1, 2, 3],
+    ["43", 3, 16, 3],
+  ]) {
+    const id = `${book}/${chapter}.json`;
+    const esEras = [];
+    for (const era of ["patristic", "medieval", "reformation", "enlightenment", "modern"]) {
+      const rel = `public/data/commentaries/${era}/${id}`;
+      if (!existsSync(path.join(root, rel))) continue;
+      const entries = json(rel).entries;
+      assert.ok(entries.length > 0, `${era}/${id} no debe estar vacío`);
+      const seen = new Set();
+      for (const e of entries) {
+        assert.equal(e.era, era);
+        assert.ok(e.author && e.work && e.ref);
+        assert.ok(e.scope === "verse" || e.scope === "chapter");
+        assert.equal(e.lang === "es", !!e.text_es);
+        const text = e.text_es || e.text_en || e.html || "";
+        const sig = [e.era, e.author, e.work, e.ref, normText(text)].join("|");
+        assert.ok(!seen.has(sig), `duplicado en ${era}/${id}: ${e.author} ${e.ref}`);
+        seen.add(sig);
+      }
+      const hits = entries.filter((e) => e.from <= verse && verse <= e.to);
+      if (hits.some((e) => e.text_es && e.text_es.length > 20)) esEras.push(era);
+    }
+    assert.ok(esEras.length >= minEras, `${book} ${chapter}:${verse} en español solo en ${esEras.join(", ")}`);
+  }
+});
+
+test("referencias cruzadas: Génesis 1:1 y Juan 3:16 con etiquetas válidas y sin duplicados", () => {
+  const books = json("public/data/rv1909/spa/index.json");
+  const names = new Map(books.map((b) => [b.file, b.bookName]));
+  for (const [rel, verse, min] of [
+    ["01_1.json", "1", 4],
+    ["43_3.json", "16", 4],
+  ]) {
+    const data = json(`public/data/crossrefs/${rel}`);
+    const refs = data[verse];
+    assert.ok(Array.isArray(refs) && refs.length >= min, `${rel} v${verse}`);
+    assert.ok(refs.length <= 16);
+    const seen = new Set();
+    for (const r of refs) {
+      assert.ok(names.has(r.bookFile));
+      assert.ok(Number.isInteger(r.chapter) && r.chapter >= 1);
+      assert.ok(Number.isInteger(r.verse) && r.verse >= 1);
+      assert.equal(r.label, `${names.get(r.bookFile)} ${r.chapter}:${r.verse}`);
+      const key = `${r.bookFile}_${r.chapter}_${r.verse}`;
+      assert.ok(!seen.has(key), `duplicado ${key}`);
+      seen.add(key);
+    }
+  }
+});
+
+test("introducciones: 66 libros con extracto, URL y licencia CC BY-SA 4.0", () => {
+  const books = json("public/data/rv1909/spa/index.json");
+  const intros = json("public/data/intros/books.json");
+  assert.equal(Object.keys(intros).length, 66);
+  for (const b of books) {
+    const it = intros[b.file];
+    assert.ok(it, `falta ${b.file} ${b.bookName}`);
+    assert.ok(it.title && it.title.length > 1);
+    assert.ok(it.extract && it.extract.length > 100);
+    assert.match(it.url, /^https:\/\/es\.wikipedia\.org\/wiki\//);
+    assert.equal(it.license, "CC BY-SA 4.0");
+  }
+});
+
 test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", () => {
   const bucket = json("public/data/rv1909/search/inv/cr.json");
   const ids = new Set();

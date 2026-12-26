@@ -1905,3 +1905,96 @@ svg {
   font-size: 0.85rem;
   color: var(--md-on-surface-variant);
 }
+
+/* ---------- Referencias cruzadas en el versículo ---------- */
+.verse-xrefs {
+  padding: 4px 0 0 28px;
+}
+
+.verse-xrefs:empty {
+  display: none;
+}
+
+.xref-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.xref-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.xref-list[hidden] {
+  display: none;
+}
+
+.xref-pill {
+  appearance: none;
+  border: none;
+  border-radius: var(--shape-pill);
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  cursor: pointer;
+}
+
+/* ---------- Introducción a libros ---------- */
+.chapter-intro-row {
+  display: flex;
+  justify-content: flex-start;
+  padding: 2px 4px 8px 10px;
+}
+
+.bottom-sheet.sheet-full .sheet-panel {
+  height: 94vh;
+  max-height: 96vh;
+}
+
+.intro-body p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+
+.intro-title {
+  margin: 2px 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.intro-source {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+.intro-back {
+  margin-top: 12px;
+}
+
+/* ---------- Fuentes de comentarios ---------- */
+.comm-sources {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+.comm-sources summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.comm-sources ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}
