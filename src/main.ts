@@ -686,6 +686,7 @@ function makeSheetHost(): SheetHost {
     body: () => byId("sheet-body"),
     openVerse: (file, chapter, verse) => void openVerseFromConcordance(file, chapter, verse),
     verseLabel: (file, chapter, verse) => `${bookEntry(file)?.bookName || file} ${chapter}:${verse}`,
+    close: () => closeSheet(),
   };
 }
 

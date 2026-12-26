@@ -76,6 +76,15 @@ await check("concordancia responde", async () => {
   assert.ok(c.G2980.length > 0);
 });
 
+await check("concordancia Strong V2: manifiesto y shards con glosa ES", async () => {
+  const manifest = await getJson("/data/strongs/concordance/manifest.json");
+  assert.ok(manifest.shards.H04 && manifest.shards.G29);
+  const h04 = await getJson("/data/strongs/concordance/H04.json");
+  assert.deepEqual(h04.H0430G[0], ["01_1:1", "seres celestiales"]);
+  const g29 = await getJson("/data/strongs/concordance/G29.json");
+  assert.ok(g29.G2980.some((e) => e[0] === "46_13:1" && e[1] === "hablar"));
+});
+
 await check("comentarios Génesis 1:2 en español", async () => {
   const idx = await getJson("/data/commentaries/index.json");
   assert.ok(idx.eras.length >= 5);

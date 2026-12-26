@@ -1813,3 +1813,95 @@ svg {
     transition: none !important;
   }
 }
+
+/* ---------- Strong V2: ficha analítica y concordancia (M3) ---------- */
+
+.strong-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.strong-field {
+  padding: 0 2px;
+}
+
+.strong-field-label {
+  margin: 0 0 4px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--md-on-surface-variant);
+}
+
+.strong-field-value {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--md-on-surface);
+  overflow-wrap: anywhere;
+}
+
+.strong-field-value .lex-lemma {
+  font-size: 1.9rem;
+}
+
+.strong-translated {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.strong-translated-item {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 12px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-pill);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.strong-translated-item:active {
+  background: var(--md-surface-container-highest);
+}
+
+.strong-count {
+  color: var(--md-on-surface-variant);
+  font-weight: 600;
+}
+
+.strong-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.strong-actions .action-pill {
+  flex: 1 1 auto;
+}
+
+.concordance-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.concordance-ref {
+  font-weight: 600;
+  color: var(--md-primary);
+}
+
+.concordance-gloss {
+  font-size: 0.85rem;
+  color: var(--md-on-surface-variant);
+}

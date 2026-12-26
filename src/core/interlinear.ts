@@ -18,7 +18,7 @@ import { idbGet, idbSet } from "./cache/idb.ts";
 
 const INTERLINEAR_BASE = "/data/interlinear";
 const GLOSSES_ES_URL = "/data/strongs/es/glosses_es.json";
-const CONCORDANCE_URL = "/data/strongs/es/concordance.json";
+const CONCORDANCE_BASE = "/data/strongs/concordance";
 const LEXICON_BASES = { es: "/data/strongs/es", en: "/data/strongs/en" } as const;
 type LexLang = keyof typeof LEXICON_BASES;
 const INTERLINEAR_TIMEOUT_MS = 10000;
@@ -44,8 +44,14 @@ export interface LexiconEntry {
   translit: string;
   gloss?: string;
   definition: string;
+  /** Clase de palabra (POS). Procede del campo morph del léxico. */
   morph?: string;
   source?: string;
+  /** Campos opcionales para la ficha Strong V2 (se omiten si no existen). */
+  pos?: string;
+  phonetic?: string;
+  origin?: string;
+  usage?: string;
   /** Idioma de la definición: "es" o "en" (respaldo). */
   lang?: "es" | "en";
 }
@@ -57,9 +63,22 @@ interface RawLexiconEntry {
   definition?: string;
   morph?: string;
   source?: string;
+  pos?: string;
+  phonetic?: string;
+  origin?: string;
+  usage?: string;
 }
 
 interface LexiconManifest {
+  shards?: Record<string, unknown>;
+}
+
+export interface ConcordanceEntry {
+  ref: string;
+  gloss: string;
+}
+
+interface ConcordanceManifest {
   shards?: Record<string, unknown>;
 }
 
@@ -72,8 +91,10 @@ const shardInflight = new Map<string, Promise<Record<string, RawLexiconEntry> | 
 const manifestCache = new Map<LexLang, LexiconManifest | null>();
 let glossesEsCache: Record<string, string> | null = null;
 let glossesEsInflight: Promise<Record<string, string>> | null = null;
-let concordanceCache: Record<string, string[]> | null = null;
-let concordanceInflight: Promise<Record<string, string[]>> | null = null;
+let concordanceManifestCache: ConcordanceManifest | null | undefined;
+let concordanceManifestInflight: Promise<ConcordanceManifest | null> | null = null;
+const concordanceShardCache = new Map<string, Record<string, [string, string][]> | null>();
+const concordanceShardInflight = new Map<string, Promise<Record<string, [string, string][]> | null>>();
 
 /* ---------- Strong ---------- */
 
@@ -118,6 +139,28 @@ export function lexiconShard(strong: string): string | null {
   if (!m) return null;
   const base = String(parseInt(m[2], 10)).padStart(4, "0");
   return `${m[1]}${base[0]}`;
+}
+
+/**
+ * Código Strong canónico para mostrar y consultar: H/G + base con 4 dígitos mínimo + sufijo.
+ * "g2980" → "G2980", "H430G" → "H0430G". Si no es un código válido, devuelve el texto en mayúsculas.
+ */
+export function canonicalStrongCode(raw: string): string {
+  const code = normalizeStrongs(raw) || String(raw ?? "").toUpperCase().replace(/\s+/g, "");
+  const m = code.match(/^([HG])0*(\d+)([A-Z]?)$/);
+  if (!m) return code;
+  return `${m[1]}${String(parseInt(m[2], 10)).padStart(4, "0")}${m[3] ?? ""}`;
+}
+
+/**
+ * Shard determinista de concordancia: letra + primeros 2 dígitos de la base Strong
+ * con 4 dígitos mínimo (H0430G → H04, G2980 → G29). Misma regla que el script de build.
+ */
+export function concordanceShard(strong: string): string | null {
+  const m = String(strong ?? "").toUpperCase().replace(/\s+/g, "").match(/^([HG])0*(\d+)([A-Z]?)$/);
+  if (!m) return null;
+  const base = String(parseInt(m[2], 10)).padStart(4, "0");
+  return `${m[1]}${base.slice(0, 2)}`;
 }
 
 /**
@@ -186,44 +229,106 @@ function ensureSpanishGlosses(signal?: AbortSignal): Promise<Record<string, stri
   return glossesEsInflight;
 }
 
-/**
- * Concordancia: referencias "bookFile_chapter:verse" donde aparece el código Strong.
- * Se carga una sola vez (memoria → IndexedDB → red) y se reutiliza.
- */
-export async function loadStrongConcordance(signal?: AbortSignal): Promise<Record<string, string[]>> {
-  if (concordanceCache) return concordanceCache;
-  if (!concordanceInflight) {
-    concordanceInflight = (async () => {
-      const stored = await idbGet<Record<string, string[]>>("concordance:es");
-      if (stored && typeof stored === "object" && !Array.isArray(stored)) {
-        concordanceCache = stored;
-        return stored;
+/* ---------- Concordancia en shards (carga perezosa) ---------- */
+
+async function ensureConcordanceManifest(signal?: AbortSignal): Promise<ConcordanceManifest | null> {
+  if (concordanceManifestCache !== undefined) return concordanceManifestCache;
+  if (!concordanceManifestInflight) {
+    concordanceManifestInflight = (async () => {
+      try {
+        const stored = await idbGet<ConcordanceManifest>("concordance:manifest");
+        if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+          concordanceManifestCache = stored;
+          return stored;
+        }
+        const data = await fetchJsonMap<ConcordanceManifest>(
+          `${CONCORDANCE_BASE}/manifest.json`,
+          "concordancia",
+          LEXICON_TIMEOUT_MS,
+          signal
+        );
+        concordanceManifestCache = data;
+        void idbSet("concordance:manifest", data);
+        return data;
+      } catch {
+        concordanceManifestCache = null;
+        return null;
       }
-      const data = await fetchJsonMap<Record<string, string[]>>(
-        CONCORDANCE_URL,
-        "concordancia",
-        LEXICON_TIMEOUT_MS,
-        signal
-      );
-      concordanceCache = data;
-      void idbSet("concordance:es", data);
-      return data;
     })().finally(() => {
-      concordanceInflight = null;
+      concordanceManifestInflight = null;
     });
   }
-  return concordanceInflight;
+  return concordanceManifestInflight;
 }
 
-/** Busca las referencias de un código Strong en la concordancia (probando candidatos). */
-export async function lookupConcordance(strong: string, signal?: AbortSignal): Promise<string[]> {
-  const code = normalizeStrongs(strong) || String(strong ?? "").toUpperCase().trim();
+/** Carga solo el shard de concordancia consultado (memoria → IndexedDB → red). */
+async function loadConcordanceShard(
+  shard: string,
+  signal?: AbortSignal
+): Promise<Record<string, [string, string][]> | null> {
+  if (concordanceShardCache.has(shard)) return concordanceShardCache.get(shard) ?? null;
+  const inflight = concordanceShardInflight.get(shard);
+  if (inflight) return inflight;
+
+  const promise = (async (): Promise<Record<string, [string, string][]> | null> => {
+    const manifest = await ensureConcordanceManifest(signal);
+    if (manifest?.shards && !Object.prototype.hasOwnProperty.call(manifest.shards, shard)) {
+      concordanceShardCache.set(shard, null);
+      return null;
+    }
+    const idbKey = `concordance:shard:${shard}`;
+    const stored = await idbGet<Record<string, [string, string][]>>(idbKey);
+    if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+      concordanceShardCache.set(shard, stored);
+      return stored;
+    }
+    const res = await fetchWithTimeout(
+      `${CONCORDANCE_BASE}/${encodeURIComponent(shard)}.json`,
+      LEXICON_TIMEOUT_MS,
+      signal
+    );
+    if (res.status === 404) {
+      concordanceShardCache.set(shard, null);
+      return null;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} cargando concordancia`);
+    const data = await res.json();
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      throw new Error("Formato de concordancia no válido");
+    }
+    const map = data as Record<string, [string, string][]>;
+    concordanceShardCache.set(shard, map);
+    void idbSet(idbKey, map);
+    return map;
+  })().finally(() => {
+    concordanceShardInflight.delete(shard);
+  });
+
+  concordanceShardInflight.set(shard, promise);
+  return promise;
+}
+
+/**
+ * Devuelve las apariciones (ref + glosa ES del token) de un código Strong.
+ * Solo carga el shard determinado por el código; prueba los candidatos habituales.
+ */
+export async function lookupStrongConcordance(
+  strong: string,
+  signal?: AbortSignal
+): Promise<ConcordanceEntry[]> {
+  const code = canonicalStrongCode(strong);
   const candidates = strongCandidates(code);
-  if (candidates.length === 0) return [];
-  const data = await loadStrongConcordance(signal);
+  const shard = concordanceShard(code);
+  if (!shard || candidates.length === 0) return [];
+  const data = await loadConcordanceShard(shard, signal);
+  if (!data) return [];
   for (const key of [code, ...candidates]) {
-    const refs = data[key];
-    if (Array.isArray(refs)) return refs;
+    const rows = data[key];
+    if (Array.isArray(rows)) {
+      return rows
+        .filter((row) => Array.isArray(row) && typeof row[0] === "string")
+        .map((row) => ({ ref: row[0], gloss: typeof row[1] === "string" ? row[1] : "" }));
+    }
   }
   return [];
 }
@@ -372,6 +477,10 @@ function toEntry(key: string, raw: RawLexiconEntry): LexiconEntry {
   if (raw.gloss) entry.gloss = raw.gloss;
   if (raw.morph) entry.morph = raw.morph;
   if (raw.source) entry.source = raw.source;
+  if (raw.pos) entry.pos = raw.pos;
+  if (raw.phonetic) entry.phonetic = raw.phonetic;
+  if (raw.origin) entry.origin = raw.origin;
+  if (raw.usage) entry.usage = raw.usage;
   return entry;
 }
 

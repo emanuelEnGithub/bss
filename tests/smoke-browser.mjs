@@ -116,20 +116,59 @@ await step("6. Interlineal Génesis 1:5 con tokens y glosa ES", async () => {
   assert.equal(info.english, false);
 });
 
-await step("7. Strong H0430G y g2980 en español, concordancia y salto a Lectura", async () => {
+await step("7. Strong V2: H0430G, g2980, XYZ y H0798 (sin ES), concordancia y salto a Lectura", async () => {
   await page.click("#bottom-sheet .token-card[data-strong='H0430G']");
-  await page.waitForSelector("#bottom-sheet.open .lexicon-detail .lex-lemma");
-  const h = await page.evaluate(() => document.getElementById("bottom-sheet").textContent || "");
-  assert.match(h, /Léxico — H0430G/);
-  assert.match(h, /seres celestiales/);
-  assert.match(h, /Door43 es-419 UHL/);
-  await page.click("#bottom-sheet [data-action='concordance']");
-  await page.waitForSelector("#bottom-sheet.open .sheet-tool-btn[data-action='goto']");
+  await page.waitForSelector("#bottom-sheet.open .strong-v2 .strong-fields");
+  const h = await page.evaluate(() => {
+    const sheet = document.getElementById("bottom-sheet");
+    return {
+      title: document.getElementById("sheet-title")?.textContent || "",
+      labels: [...sheet.querySelectorAll(".strong-field-label")].map((e) => e.textContent.trim()),
+      translated: [...sheet.querySelectorAll(".strong-translated-item")].map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+      actions: [...sheet.querySelectorAll(".strong-actions .action-pill")].map((e) => e.textContent.trim()),
+      text: sheet.textContent || "",
+    };
+  });
+  assert.equal(h.title, "Strong H0430G");
+  assert.deepEqual(h.labels.slice(0, 3), ["Léxico", "Transliteración", "Clase de Palabra"]);
+  assert.ok(h.labels.includes("Definición"));
+  assert.ok(h.labels.includes("Traducido como"));
+  assert.deepEqual(h.actions, ["COPIAR", "CERRAR", "CONCORDANCIA"]);
+  assert.ok(h.translated.includes("seres celestiales(2088)"));
+  assert.match(h.text, /אֱלֹהִים/);
+  assert.match(h.text, /sust\. m\./);
+  assert.match(h.text, /Door43 es-419 UHL/);
+
+  // COPIAR muestra confirmación sin re-renderizar la ficha.
+  await page.click("#bottom-sheet .strong-actions [data-action='copy']");
+  await page.waitForFunction(
+    () => document.querySelector("#bottom-sheet .strong-actions [data-action='copy']")?.textContent?.trim() === "COPIADO"
+  );
+
+  // «Traducido como» abre la concordancia filtrada por glosa; Volver regresa a la ficha.
+  await page.click("#bottom-sheet .strong-translated-item");
+  await page.waitForSelector("#bottom-sheet.open .concordance-row");
+  const c1 = await page.evaluate(() => ({
+    note: document.querySelector("#bottom-sheet .interlinear-note")?.textContent || "",
+    rows: [...document.querySelectorAll("#bottom-sheet .concordance-row")].map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+  }));
+  assert.match(c1.note, /2088 aparición/);
+  assert.match(c1.note, /seres celestiales/);
+  assert.ok(c1.rows[0].includes("Génesis 1:1"));
+  assert.ok(c1.rows[0].includes("seres celestiales"));
+  await page.click("#bottom-sheet [data-action='back']");
+  await page.waitForSelector("#bottom-sheet.open .strong-v2 .strong-fields");
+
+  // CONCORDANCIA y salto a Lectura desde la referencia.
+  await page.click("#bottom-sheet .strong-actions [data-action='concordance']");
+  await page.waitForSelector("#bottom-sheet.open .concordance-row");
   assert.match(await page.textContent("#bottom-sheet .interlinear-note"), /aparición/);
-  await page.click("#bottom-sheet .sheet-tool-btn[data-action='goto']");
+  await page.click("#bottom-sheet .concordance-row");
   await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
+  await page.waitForSelector("#view-lectura.active #verses-container .verse.selected");
   assert.equal(await page.locator("#view-lectura.active").count(), 1);
-  // g2980 desde el menú + → Strong
+
+  // g2980 desde el menú + → Strong (Diccionario) y ficha Strong V2.
   await page.click("#verses-container .verse.selected .chip-plus");
   await page.waitForSelector("#bottom-sheet.open [data-tool='strong']");
   await page.click("#bottom-sheet [data-tool='strong']");
@@ -141,7 +180,49 @@ await step("7. Strong H0430G y g2980 en español, concordancia y salto a Lectura
   assert.match(g, /G2980/);
   assert.match(g, /hablar/);
   assert.match(g, /Door43 es-419 UGL/);
-  await page.click("#bottom-sheet .sheet-close");
+  await page.click("#bottom-sheet #lex-search-result [data-strong='G2980']");
+  await page.waitForSelector("#bottom-sheet.open .strong-v2 .strong-fields");
+  assert.equal(await page.textContent("#sheet-title"), "Strong G2980");
+  const gv = await page.evaluate(() => {
+    const sheet = document.getElementById("bottom-sheet");
+    return {
+      labels: [...sheet.querySelectorAll(".strong-field-label")].map((e) => e.textContent.trim()),
+      translated: [...sheet.querySelectorAll(".strong-translated-item")].map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+      text: sheet.textContent || "",
+    };
+  });
+  assert.ok(gv.labels.includes("Clase de Palabra"));
+  assert.ok(gv.labels.includes("Traducido como"));
+  assert.ok(gv.translated.includes("hablar(274)"));
+  assert.match(gv.text, /verbo/);
+  // CERRAR conserva Lectura sin re-renderizar.
+  await page.click("#bottom-sheet .strong-actions [data-action='close']");
+  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
+  assert.equal(await page.locator("#verses-container .verse.selected").count(), 1);
+
+  // XYZ (inexistente: el buscador de códigos lo rechaza con aviso) y H0798 (sin datos ES → respaldo en inglés).
+  await page.click("#verses-container .verse.selected .chip-plus");
+  await page.waitForSelector("#bottom-sheet.open [data-tool='strong']");
+  await page.click("#bottom-sheet [data-tool='strong']");
+  await page.waitForSelector("#bottom-sheet.open #lex-search-input");
+  await page.fill("#bottom-sheet #lex-search-input", "XYZ");
+  await page.click("#bottom-sheet [data-action='search']");
+  await page.waitForFunction(() => /Código no válido/.test(document.getElementById("lex-search-result")?.textContent || ""));
+
+  await page.fill("#bottom-sheet #lex-search-input", "H0798");
+  await page.click("#bottom-sheet [data-action='search']");
+  await page.waitForSelector("#bottom-sheet.open #lex-search-result .lex-lemma");
+  const en = await page.textContent("#bottom-sheet #lex-search-result");
+  assert.match(en, /en inglés/);
+  assert.match(en, /Pisgah/);
+  await page.click("#bottom-sheet #lex-search-result [data-strong='H0798']");
+  await page.waitForSelector("#bottom-sheet.open .strong-v2 .strong-fields");
+  assert.equal(await page.textContent("#sheet-title"), "Strong H0798");
+  const enText = await page.textContent("#bottom-sheet");
+  assert.match(enText, /no tiene datos en español/);
+  assert.match(enText, /laderas/);
+  await page.click("#bottom-sheet .strong-actions [data-action='close']");
+  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
 });
 
 await step("8. Buscador «crio»: 30 resultados y salto a Lectura", async () => {

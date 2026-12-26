@@ -15,6 +15,8 @@ import {
   strongCandidates,
   lexiconShard,
   normalizeStrongQuery,
+  canonicalStrongCode,
+  concordanceShard,
 } from "../src/core/interlinear.ts";
 
 const root = process.cwd();
@@ -93,6 +95,45 @@ test("concordancia: H0430G y G2980 tienen referencias", () => {
   assert.ok(c.H0430G.includes("01_1:1"));
   assert.ok(c.G2980.length > 0);
   assert.ok(c.G2980.every((r) => /^\d+_\d+:\d+$/.test(r)));
+});
+
+test("Strong V2: códigos canónicos y shards de concordancia", () => {
+  assert.equal(canonicalStrongCode("g2980"), "G2980");
+  assert.equal(canonicalStrongCode("H430G"), "H0430G");
+  assert.equal(canonicalStrongCode("H0430G"), "H0430G");
+  assert.equal(canonicalStrongCode("XYZ"), "XYZ");
+  assert.equal(concordanceShard("H0430G"), "H04");
+  assert.equal(concordanceShard("g2980"), "G29");
+  assert.equal(concordanceShard("XYZ"), null);
+
+  const manifest = json("public/data/strongs/concordance/manifest.json");
+  assert.equal(manifest.version, 1);
+  assert.ok(manifest.shards.H04 && manifest.shards.G29);
+  assert.ok(manifest.shards.H04.strongs.includes("H0430G"));
+  assert.ok(manifest.shards.G29.strongs.includes("G2980"));
+
+  const h04 = json("public/data/strongs/concordance/H04.json");
+  const h = h04.H0430G;
+  assert.ok(Array.isArray(h) && h.length === 2088);
+  assert.deepEqual(h[0], ["01_1:1", "seres celestiales"]);
+  assert.ok(h.every((e) => /^\d+_\d+:\d+$/.test(e[0]) && typeof e[1] === "string"));
+
+  const g29 = json("public/data/strongs/concordance/G29.json");
+  const g = g29.G2980;
+  assert.ok(Array.isArray(g) && g.length === 274);
+  assert.ok(g.some((e) => e[0] === "46_13:1" && e[1] === "hablar"));
+  assert.ok(g.every((e) => e[1] === "hablar"));
+});
+
+test("Strong V2: código sin datos ES usa el respaldo en inglés (H0798)", () => {
+  const esH0 = json("public/data/strongs/es/shards/H0.json");
+  assert.equal(esH0.H0798, undefined);
+  const enH0 = json("public/data/strongs/en/shards/H0.json");
+  assert.ok(enH0.H0798 && enH0.H0798.definition.length > 0);
+  assert.equal(enH0.H0798.gloss, "Pisgah");
+  const h07 = json("public/data/strongs/concordance/H07.json");
+  assert.ok(Array.isArray(h07.H0798) && h07.H0798.length === 4);
+  assert.equal(h07.H0798[0][1], "laderas");
 });
 
 test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", () => {
