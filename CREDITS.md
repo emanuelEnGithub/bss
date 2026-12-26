@@ -3,6 +3,23 @@
 ## Texto bíblico
 - **Reina-Valera 1909** (dominio público), dividida por capítulos en `public/data/rv1909/`.
 
+### Versiones adicionales (`public/data/versions/`)
+Generadas con `utils/build-versions.mjs` desde las fuentes descargadas en `utils/src/` (no versionadas).
+
+| Versión | Fuente | Licencia |
+| --- | --- | --- |
+| **RV1865** — Reina-Valera 1865 | `scrollmapper/bible_databases` → `formats/json/SpaRV1865.json`, a partir del módulo `SpaRV1865` de CrossWire (Ministerios Valera 1865) | Dominio público; edición digital 2018 bajo CC0 |
+| **Oso1569** — Biblia del Oso 1569 | `psdann/biblias-espanol-json` → `Spanish1569Bible.json` (texto de Casiodoro de Reina, 1569) | Dominio público por antigüedad. El repositorio no tiene archivo LICENSE propio: la digitalización se toma tal cual y se cita la fuente |
+| **VBL** — Versión Biblia Libre | <https://ebible.org/spavbl/> (USFM) | © 2018–2020 Jonathan Gallagher y Shelly Barrios de Avila; **CC BY-SA 4.0** |
+| **BLM** — Santa Biblia Libre para el Mundo | <https://ebible.org/spablm/> (USFM) | Dominio público (David Williams y Michael Paul Johnson). Borrador de traducción |
+| **BES** — La Biblia en Español Sencillo | <https://ebible.org/spabes/> (USFM) | Dominio público (AudioBiblia.org, Irma Flores) |
+
+Cambios hechos para esta app (`utils/build-versions.mjs`):
+- Conversión de USFM y de JSON a `Segment[]` por capítulo en `public/data/versions/{id}/{libro}/{capítulo}.json`.
+- Se quitan marcadores USFM (`\w`, `\f`, `\x`, `\add`, etc.); se conserva el texto.
+- Solo se incluyen los 66 libros canónicos (se excluye el material deuterocanónico de BLM).
+- `manifest.json` con id, nombre, abreviatura, año, licencia, complejidad y libros.
+
 ## Interlineal (palabras hebreas y griegas)
 Los archivos de `public/data/interlinear/` se derivan de:
 
