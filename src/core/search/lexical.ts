@@ -26,6 +26,10 @@ const SEARCH_BASE = "/data/rv1909/search";
 // Cache de archivos descargados en memoria
 const fileCache = new Map<string, SearchItem[]>();
 
+export function clearSearchCache(): void {
+  fileCache.clear();
+}
+
 export function normalizeQuery(q: string): string {
   return String(q ?? "")
     .toLowerCase()

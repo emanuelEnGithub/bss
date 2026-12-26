@@ -2,67 +2,159 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Study Suite</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#111318" />
+    <title>BBS — Study Suite</title>
     <link rel="stylesheet" href="/src/styles/app.css" />
   </head>
   <body>
     <div class="shell">
-      <header>
-        <h1>Study Suite</h1>
-        <p class="subtitle">Suite de estudio — prototipo</p>
-      </header>
-      <nav>
-        <button class="tab active" data-tab="inicio">Inicio</button>
-        <button class="tab" data-tab="lectura">Lectura</button>
-        <button class="tab" data-tab="buscador">Buscador</button>
-        <button class="tab" data-tab="notas">Notas</button>
-      </nav>
-      <div class="views">
-        <section id="view-inicio" class="view active">
-          <div class="card">
-            <h2>Bienvenido</h2>
-            <p>Selecciona una vista desde las pestañas superiores. Esta es la versión base de la suite.</p>
-            <div class="hello-row">
-              <button class="hello-btn" id="hello-btn">Saludar al core</button>
-              <p id="hello-out" class="hello-out"></p>
+      <!-- HOME / DASHBOARD -->
+      <section id="view-home" class="view view-home active">
+        <header class="home-header">
+          <button class="icon-btn" id="home-account-btn" aria-label="Cuenta">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+          </button>
+          <div class="bbs-logo" aria-label="BBS">BBS</div>
+          <button class="icon-btn" id="home-settings-btn" aria-label="Ajustes">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.65 8.86a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.08A1.7 1.7 0 0 0 10.12 3V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1.03z"/></svg>
+          </button>
+        </header>
+
+        <div class="home-scroll" id="home-scroll">
+          <!-- Hero IA -->
+          <article class="m3-card hero-card">
+            <div class="hero-top">
+              <span class="m3-chip chip-hero">✦ IA</span>
+              <h2 class="hero-title">Textos recomendados con IA</h2>
+            </div>
+            <p class="hero-verse" id="hero-verse-text">Cargando recomendación…</p>
+            <p class="hero-ref" id="hero-verse-ref"></p>
+            <div class="hero-actions">
+              <button class="m3-btn btn-filled" id="hero-chat-btn">Abrir Chat IA</button>
+              <button class="m3-btn btn-tonal" id="hero-read-btn">Leer texto</button>
+            </div>
+          </article>
+
+          <!-- Fila de 3 acciones -->
+          <div class="home-row3">
+            <button class="m3-card mini-card pressable" id="home-last-btn">
+              <span class="mini-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0-9-9"/><path d="M3 12l-2-2m0 0l2-2m-2 2h2"/><path d="M12 7v5l3 2"/></svg>
+              </span>
+              <span class="mini-title">Última lectura</span>
+              <span class="mini-sub" id="home-last-sub">Sin lecturas</span>
+            </button>
+            <button class="m3-card mini-card pressable" id="home-tools-btn">
+              <span class="mini-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>
+              </span>
+              <span class="mini-title">Herramientas</span>
+              <span class="mini-sub">Estudio</span>
+            </button>
+            <button class="m3-card mini-card pressable" id="home-news-btn">
+              <span class="mini-ico">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H5a1 1 0 0 1-1-1z"/><path d="M17 8h3v9a2 2 0 0 1-3 2"/><path d="M7 9h7M7 13h7M7 17h4"/></svg>
+              </span>
+              <span class="mini-title">Noticias</span>
+              <span class="mini-sub">Novedades</span>
+            </button>
+          </div>
+
+          <!-- Zona inferior: estadísticas + botones circulares -->
+          <div class="home-bottom">
+            <article class="m3-card stats-card">
+              <div class="stats-head">
+                <h3>Estadísticas</h3>
+                <span class="stats-sub" id="stats-sub">Últimos 7 días</span>
+              </div>
+              <div class="stats-chart" id="home-stats-chart"></div>
+              <div class="stats-empty-note" id="home-stats-note"></div>
+            </article>
+            <div class="home-fabs">
+              <button class="fab" id="home-random-btn" aria-label="Texto aleatorio" title="Texto aleatorio">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.1" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button class="fab" id="home-notes-btn" aria-label="Notas" title="Notas">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M9 3v18"/><path d="M12 8h4M12 12h4"/></svg>
+              </button>
+              <button class="fab fab-large fab-primary" id="home-chat-btn" aria-label="Chat IA" title="Chat IA">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+              </button>
             </div>
           </div>
-        </section>
-        <section id="view-lectura" class="view">
-          <div class="card">
-            <h2>Lectura</h2>
-            <p>Área de lectura del corpus. Placeholder sin lógica todavía.</p>
+        </div>
+      </section>
+
+      <!-- LECTURA -->
+      <section id="view-lectura" class="view view-lectura">
+        <header class="read-header">
+          <button class="bbs-logo-btn" id="read-home-btn" aria-label="Volver a Home">BBS</button>
+          <div class="read-selectors">
+            <button class="pill-select" id="read-book-btn">Génesis ▾</button>
+            <button class="pill-select" id="read-chapter-btn">1 ▾</button>
+            <button class="icon-btn" id="read-menu-btn" aria-label="Más opciones">⋯</button>
           </div>
-        </section>
-        <section id="view-buscador" class="view">
-          <div class="card">
-            <h2>Buscador</h2>
-            <p class="subtitle" style="text-align:left;margin-bottom:12px">Busca palabras o frases en la Reina-Valera 1909.</p>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <input id="search-input" type="search" placeholder="Buscar palabra o frase..." style="flex:1;padding:10px 12px;border:1px solid var(--glass-border);border-radius:var(--radius);background:var(--glass);font-size:1rem;" />
-              <button id="search-btn" class="action-pill">Buscar</button>
-            </div>
-            <div id="search-status" style="margin-top:12px;color:var(--text-muted);font-size:0.9rem;"></div>
-            <div id="search-results" style="margin-top:12px;display:flex;flex-direction:column;gap:8px;"></div>
+        </header>
+
+        <div class="reading-canvas" id="reading-canvas">
+          <div class="reading-sheet" id="verses-container">
+            <p class="reading-placeholder">Cargando…</p>
           </div>
-        </section>
-        <section id="view-notas" class="view">
-          <div class="card">
-            <h2>Notas</h2>
-            <p>Anotaciones y marcadores del usuario. Placeholder sin lógica todavía.</p>
+        </div>
+
+        <nav class="read-dock" aria-label="Navegación de lectura">
+          <button class="dock-btn" id="dock-chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+            <span>Chat IA</span>
+          </button>
+          <button class="dock-btn" id="dock-prev" disabled>
+            <span class="dock-glyph" aria-hidden="true">◀</span>
+            <span>Anterior</span>
+          </button>
+          <button class="dock-btn dock-tools" id="dock-tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            <span>Herramientas</span>
+          </button>
+          <button class="dock-btn" id="dock-next" disabled>
+            <span class="dock-glyph" aria-hidden="true">▶</span>
+            <span>Siguiente</span>
+          </button>
+          <button class="dock-btn" id="dock-settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4h4v2.2a4 4 0 0 1 1.6.9l2-.8 2 3.4-1.7 1.4a4 4 0 0 1 0 1.8l1.7 1.4-2 3.4-2-.8a4 4 0 0 1-1.6.9V20h-4v-2.2a4 4 0 0 1-1.6-.9l-2 .8-2-3.4 1.7-1.4a4 4 0 0 1 0-1.8L4.4 9.7l2-3.4 2 .8a4 4 0 0 1 1.6-.9z"/><circle cx="12" cy="12" r="2"/></svg>
+            <span>Config.</span>
+          </button>
+        </nav>
+      </section>
+
+      <!-- BUSCADOR -->
+      <section id="view-buscador" class="view view-buscador">
+        <header class="sub-header">
+          <button class="icon-btn" id="search-back-btn" aria-label="Volver">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          </button>
+          <h2>Buscador</h2>
+        </header>
+        <div class="search-scroll">
+          <p class="search-hint">Busca palabras o frases en la Reina-Valera 1909.</p>
+          <div class="search-bar">
+            <input id="search-input" class="search-input" type="search" placeholder="Buscar palabra o frase…" autocomplete="off" />
+            <button id="search-btn" class="m3-btn btn-filled">Buscar</button>
           </div>
-        </section>
-      </div>
+          <div id="search-status" class="search-status"></div>
+          <div id="search-results" class="search-results"></div>
+        </div>
+      </section>
     </div>
 
-    <div class="bottom-sheet" id="bottom-sheet">
+    <!-- BOTTOM SHEET M3 -->
+    <div class="bottom-sheet" id="bottom-sheet" aria-hidden="true">
       <div class="sheet-overlay" data-action="close"></div>
-      <div class="sheet-panel">
-        <div class="sheet-handle"></div>
+      <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
           <h3 id="sheet-title">Título</h3>
-          <button class="sheet-close" data-action="close">✕</button>
+          <button class="sheet-close" data-action="close" aria-label="Cerrar">✕</button>
         </div>
         <div class="sheet-body" id="sheet-body"></div>
       </div>
