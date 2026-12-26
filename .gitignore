@@ -4,3 +4,19 @@ build/
 *.log
 .env
 .DS_Store
+
+# Archivos crudos y temporales de utils/
+utils/.cache/
+utils/*.zip
+utils/*.xz
+utils/*.gz
+utils/*.tar
+utils/*.tmp
+
+# ZIP crudo duplicado (los datos procesados de public/data/ se conservan)
+public/data/rv1909/Spanish-json.zip
+*.zip
+*.xz
+*.gz
+*.tmp
+*.bak
