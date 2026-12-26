@@ -18,6 +18,7 @@ import {
   canonicalStrongCode,
   concordanceShard,
 } from "../src/core/interlinear.ts";
+import { renderMarkdown, renderIntroImages } from "../src/core/markdown.ts";
 
 const root = process.cwd();
 const json = (rel) => JSON.parse(readFileSync(path.join(root, rel), "utf8"));
@@ -134,6 +135,126 @@ test("Strong V2: código sin datos ES usa el respaldo en inglés (H0798)", () =>
   const h07 = json("public/data/strongs/concordance/H07.json");
   assert.ok(Array.isArray(h07.H0798) && h07.H0798.length === 4);
   assert.equal(h07.H0798[0][1], "laderas");
+});
+
+const normText = (s) =>
+  String(s || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+test("comentarios: esquema por temporada, español en Génesis 1:2 y Juan 3:16, sin duplicados", () => {
+  const idx = json("public/data/commentaries/index.json");
+  assert.deepEqual(
+    idx.eras.map((e) => e.id),
+    ["patristic", "medieval", "reformation", "enlightenment", "modern", "contemporary"]
+  );
+  const contemporary = idx.eras.find((e) => e.id === "contemporary");
+  assert.equal(contemporary.pending, true);
+  assert.equal(contemporary.entries, 0);
+
+  for (const [book, chapter, verse, minEras] of [
+    ["01", 1, 2, 3],
+    ["43", 3, 16, 3],
+  ]) {
+    const id = `${book}/${chapter}.json`;
+    const esEras = [];
+    for (const era of ["patristic", "medieval", "reformation", "enlightenment", "modern"]) {
+      const rel = `public/data/commentaries/${era}/${id}`;
+      if (!existsSync(path.join(root, rel))) continue;
+      const entries = json(rel).entries;
+      assert.ok(entries.length > 0, `${era}/${id} no debe estar vacío`);
+      const seen = new Set();
+      for (const e of entries) {
+        assert.equal(e.era, era);
+        assert.ok(e.author && e.work && e.ref);
+        assert.ok(e.scope === "verse" || e.scope === "chapter");
+        assert.equal(e.lang === "es", !!e.text_es);
+        const text = e.text_es || e.text_en || e.html || "";
+        const sig = [e.era, e.author, e.work, e.ref, normText(text)].join("|");
+        assert.ok(!seen.has(sig), `duplicado en ${era}/${id}: ${e.author} ${e.ref}`);
+        seen.add(sig);
+      }
+      const hits = entries.filter((e) => e.from <= verse && verse <= e.to);
+      if (hits.some((e) => e.text_es && e.text_es.length > 20)) esEras.push(era);
+    }
+    assert.ok(esEras.length >= minEras, `${book} ${chapter}:${verse} en español solo en ${esEras.join(", ")}`);
+  }
+});
+
+test("referencias cruzadas: Génesis 1:1 y Juan 3:16 con etiquetas válidas y sin duplicados", () => {
+  const books = json("public/data/rv1909/spa/index.json");
+  const names = new Map(books.map((b) => [b.file, b.bookName]));
+  for (const [rel, verse, min] of [
+    ["01_1.json", "1", 4],
+    ["43_3.json", "16", 4],
+  ]) {
+    const data = json(`public/data/crossrefs/${rel}`);
+    const refs = data[verse];
+    assert.ok(Array.isArray(refs) && refs.length >= min, `${rel} v${verse}`);
+    assert.ok(refs.length <= 16);
+    const seen = new Set();
+    for (const r of refs) {
+      assert.ok(names.has(r.bookFile));
+      assert.ok(Number.isInteger(r.chapter) && r.chapter >= 1);
+      assert.ok(Number.isInteger(r.verse) && r.verse >= 1);
+      assert.equal(r.label, `${names.get(r.bookFile)} ${r.chapter}:${r.verse}`);
+      const key = `${r.bookFile}_${r.chapter}_${r.verse}`;
+      assert.ok(!seen.has(key), `duplicado ${key}`);
+      seen.add(key);
+    }
+  }
+});
+
+test("markdown de introducciones: formato, imágenes y escape de HTML peligroso", () => {
+  const html = renderMarkdown(
+    "## Título\n\nTexto con **negrita**, *cursiva* y [enlace](https://es.wikipedia.org/wiki/G%C3%A9nesis).\n\n- Uno\n- Dos\n\n> Cita\n\n![Caída](data/intros/images/01-1.jpg)\n\n<script>alert(1)</script> [malo](javascript:alert(1))"
+  );
+  assert.match(html, /<h2 class="intro-h">Título<\/h2>/);
+  assert.match(html, /<strong>negrita<\/strong>/);
+  assert.match(html, /<em>cursiva<\/em>/);
+  assert.match(html, /<a href="https:\/\/es\.wikipedia\.org\/wiki\/G%C3%A9nesis" target="_blank" rel="noopener noreferrer">enlace<\/a>/);
+  assert.match(html, /<ul><li>Uno<\/li><li>Dos<\/li><\/ul>/);
+  assert.match(html, /<blockquote><p>Cita<\/p><\/blockquote>/);
+  assert.match(html, /<img class="intro-img" src="data\/intros\/images\/01-1\.jpg" alt="Caída" loading="lazy"/);
+  assert.ok(!/<script/i.test(html));
+  assert.ok(!/href="javascript:/i.test(html));
+
+  const figs = renderIntroImages([
+    { src: "/data/intros/images/01-1.jpg", alt: "Alt", caption: "Pie", credit: "Autor · CC BY-SA 4.0" },
+  ]);
+  assert.match(figs, /<figure class="intro-figure">/);
+  assert.match(figs, /loading="lazy"/);
+  assert.match(figs, /alt="Alt"/);
+  assert.match(figs, /Pie · <span class="intro-credit">Autor · CC BY-SA 4.0<\/span>/);
+});
+
+test("introducciones: 66 libros con extracto, markdown, URL y licencia CC BY-SA 4.0", () => {
+  const books = json("public/data/rv1909/spa/index.json");
+  const intros = json("public/data/intros/books.json");
+  assert.equal(Object.keys(intros).length, 66);
+  for (const b of books) {
+    const it = intros[b.file];
+    assert.ok(it, `falta ${b.file} ${b.bookName}`);
+    assert.ok(it.title && it.title.length > 1);
+    assert.ok(it.extract && it.extract.length > 100);
+    assert.ok(it.markdown && it.markdown.length > 100);
+    assert.match(it.url, /^https:\/\/es\.wikipedia\.org\/wiki\//);
+    assert.equal(it.license, "CC BY-SA 4.0");
+  }
+  for (const file of ["01", "02", "19", "40", "43", "66"]) {
+    const it = intros[file];
+    assert.ok(Array.isArray(it.images) && it.images.length >= 2, `${file} sin imágenes`);
+    for (const img of it.images) {
+      assert.match(img.src, /^\/data\/intros\/images\/[0-9]{2}-[12]\.(jpg|png|webp)$/);
+      assert.ok(img.alt && img.alt.length > 2);
+      assert.ok(img.caption && img.caption.length > 2);
+      assert.ok(img.credit && /Wikimedia Commons/.test(img.credit));
+      assert.ok(existsSync(path.join(root, "public", img.src)), `falta ${img.src}`);
+    }
+  }
 });
 
 test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", () => {

@@ -1905,3 +1905,194 @@ svg {
   font-size: 0.85rem;
   color: var(--md-on-surface-variant);
 }
+
+/* ---------- Referencias cruzadas en el versículo ---------- */
+.verse-xrefs {
+  padding: 4px 0 0 28px;
+}
+
+.verse-xrefs:empty {
+  display: none;
+}
+
+.xref-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+.xref-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 0 2px;
+}
+
+.xref-list[hidden] {
+  display: none;
+}
+
+.xref-pill {
+  appearance: none;
+  border: none;
+  border-radius: var(--shape-pill);
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  cursor: pointer;
+}
+
+/* ---------- Introducción a libros ---------- */
+.chapter-intro-row {
+  display: flex;
+  justify-content: flex-start;
+  padding: 2px 4px 8px 10px;
+}
+
+.bottom-sheet.sheet-full .sheet-panel {
+  height: 94vh;
+  max-height: 96vh;
+}
+
+.bottom-sheet.sheet-full .sheet-body {
+  scroll-behavior: smooth;
+  overscroll-behavior: contain;
+}
+
+.intro-body {
+  padding-bottom: 8px;
+}
+
+.intro-body p {
+  margin: 0 0 10px;
+  line-height: 1.6;
+}
+
+.intro-body a {
+  color: var(--md-primary);
+}
+
+.intro-body h1,
+.intro-body h2,
+.intro-body h3,
+.intro-body h4,
+.intro-body h5,
+.intro-body h6 {
+  margin: 16px 0 8px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.intro-body h1,
+.intro-body h2 {
+  font-size: 1.05rem;
+}
+
+.intro-body h3,
+.intro-body h4 {
+  font-size: 0.96rem;
+}
+
+.intro-body ul,
+.intro-body ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+  line-height: 1.55;
+}
+
+.intro-body li + li {
+  margin-top: 4px;
+}
+
+.intro-body blockquote {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--md-primary);
+  border-radius: 0 12px 12px 0;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+}
+
+.intro-body hr {
+  border: none;
+  border-top: 1px solid var(--md-outline-variant);
+  margin: 14px 0;
+}
+
+.intro-body img,
+.intro-img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 16px;
+}
+
+.intro-figure {
+  margin: 0 0 14px;
+}
+
+.intro-figure figcaption {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--md-on-surface-variant);
+}
+
+.intro-credit {
+  opacity: 0.88;
+}
+
+.intro-img-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  margin: 0 0 14px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px dashed var(--md-outline-variant);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.intro-title {
+  margin: 2px 0 12px;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.intro-source {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+.intro-back {
+  margin-top: 12px;
+}
+
+/* ---------- Fuentes de comentarios ---------- */
+.comm-sources {
+  margin-top: 14px;
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+.comm-sources summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.comm-sources ul {
+  margin: 6px 0;
+  padding-left: 18px;
+}

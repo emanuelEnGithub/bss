@@ -12,6 +12,7 @@
 import { escapeHtml } from "../core/tools.ts";
 import {
   loadCommentaryForVerse,
+  loadCommentarySources,
   type CommentaryEntry,
   type CommentaryEraGroup,
 } from "../core/commentaries.ts";
@@ -90,7 +91,14 @@ function renderEntries(entries: CommentaryEntry[]): string {
     .join("");
 }
 
-function renderGroups(groups: CommentaryEraGroup[]): string {
+function sourcesHtml(sources: { id: string; name: string; license: string }[]): string {
+  if (!sources.length) return "";
+  return `<details class="comm-sources"><summary>Fuentes y licencias</summary><ul>${sources
+    .map((s) => `<li>${escapeHtml(s.name)} · ${escapeHtml(s.license)}</li>`)
+    .join("")}</ul><p>Las traducciones automáticas al español son asistidas y pueden contener errores.</p></details>`;
+}
+
+function renderGroups(groups: CommentaryEraGroup[], sources: { id: string; name: string; license: string }[] = []): string {
   let firstOpened = false;
   const sections = groups
     .filter((g) => g.authors.length > 0)
@@ -117,7 +125,7 @@ function renderGroups(groups: CommentaryEraGroup[]): string {
     })
     .join("");
 
-  return `<div class="commentaries">${sections}${pendingNoteHtml(groups)}</div>`;
+  return `<div class="commentaries">${sections}${pendingNoteHtml(groups)}${sourcesHtml(sources)}</div>`;
 }
 
 function collectEntries(groups: CommentaryEraGroup[]): Map<string, CommentaryEntry> {
@@ -176,6 +184,8 @@ export async function openCommentariesSheet(host: SheetHost, ctx: VerseContext):
   try {
     const loaded = await loadCommentaryForVerse(ctx.bookFile, ctx.chapter, ctx.verse);
     if (host.token() !== token) return;
+    const sources = await loadCommentarySources();
+    if (host.token() !== token) return;
     groups = loaded;
     await applyCachedTranslations(groups);
     if (host.token() !== token) return;
@@ -192,7 +202,7 @@ export async function openCommentariesSheet(host: SheetHost, ctx: VerseContext):
       );
       return;
     }
-    host.setSheet(title, renderGroups(groups), handler);
+    host.setSheet(title, renderGroups(groups, sources), handler);
   } catch (err) {
     if (host.token() !== token) return;
     host.setSheet(
