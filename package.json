@@ -12,7 +12,12 @@
     "test:smoke:browser": "node tests/smoke-browser.mjs"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
     "typescript": "^5.9.3",
     "vite": "^5.4.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11"
   }
 }
