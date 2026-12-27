@@ -1,0 +1,109 @@
+// Comprobaciones estáticas de la arquitectura modular (sin navegador ni build).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+
+const root = path.resolve(import.meta.dirname, "..");
+const read = (rel) => readFileSync(path.join(root, rel), "utf8");
+
+function walk(dir) {
+  const out = [];
+  for (const name of readdirSync(dir)) {
+    const p = path.join(dir, name);
+    if (statSync(p).isDirectory()) out.push(...walk(p));
+    else out.push(p);
+  }
+  return out;
+}
+
+const srcFiles = walk(path.join(root, "src")).filter((f) => f.endsWith(".ts"));
+const rel = (f) => path.relative(root, f).split(path.sep).join("/");
+
+test("main.ts es un bootstrap mínimo (< 120 líneas) y solo importa app/boot", () => {
+  const main = read("src/main.ts");
+  const lines = main.split("\n").length;
+  assert.ok(lines < 120, `src/main.ts tiene ${lines} líneas`);
+  const imports = [...main.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+  assert.deepEqual(imports, ["./app/boot.ts"]);
+  assert.match(main, /initApp\(\)/);
+});
+
+test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
+  const html = read("index.html");
+  assert.match(html, /<script type="module" src="\/src\/main\.ts"><\/script>/);
+  for (const id of [
+    "view-home",
+    "view-lectura",
+    "view-buscador",
+    "view-vault",
+    "read-version-btn",
+    "read-menu-btn",
+    "verses-container",
+    "reading-canvas",
+    "bottom-sheet",
+    "sheet-body",
+    "home-account-btn",
+    "home-tools-btn",
+    "search-input",
+    "search-results",
+  ]) {
+    assert.ok(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
+  }
+});
+
+test("src/core no importa app ni features", () => {
+  const bad = [];
+  for (const f of srcFiles.filter((f) => rel(f).startsWith("src/core/"))) {
+    const text = readFileSync(f, "utf8");
+    if (/from\s+["'][^"']*(\/app\/|\/features\/)/.test(text)) bad.push(rel(f));
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("ninguna feature importa main.ts ni otra feature", () => {
+  const bad = [];
+  for (const f of srcFiles.filter((f) => rel(f).startsWith("src/features/"))) {
+    const text = readFileSync(f, "utf8");
+    const file = rel(f);
+    const ownDir = path.posix.dirname(file);
+    for (const m of text.matchAll(/from\s+["']([^"']+)["']/g)) {
+      const spec = m[1];
+      if (spec.includes("/main")) bad.push(`${file} -> ${spec}`);
+      if (spec.includes("/features/")) {
+        const resolved = path.posix.normalize(path.posix.join(ownDir, spec));
+        if (!resolved.startsWith(ownDir + "/")) bad.push(`${file} -> ${spec}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("solo src/app/modules.ts importa features desde src/app", () => {
+  const bad = [];
+  for (const f of srcFiles.filter((f) => rel(f).startsWith("src/app/"))) {
+    const file = rel(f);
+    if (file === "src/app/modules.ts") continue;
+    const text = readFileSync(f, "utf8");
+    if (/from\s+["'][^"']*\/features\//.test(text)) bad.push(file);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test("modules.ts registra todas las features existentes", () => {
+  const modules = read("src/app/modules.ts");
+  const featDir = path.join(root, "src/features");
+  for (const name of readdirSync(featDir)) {
+    if (!statSync(path.join(featDir, name)).isDirectory()) continue;
+    assert.ok(modules.includes(`../features/${name}/index.ts`), `Falta ${name} en modules.ts`);
+  }
+});
+
+test("cada feature exporta register() y no edita main.ts", () => {
+  const featDir = path.join(root, "src/features");
+  for (const name of readdirSync(featDir)) {
+    if (!statSync(path.join(featDir, name)).isDirectory()) continue;
+    const index = read(`src/features/${name}/index.ts`);
+    assert.match(index, /export function register\(/, `${name} no exporta register()`);
+  }
+});

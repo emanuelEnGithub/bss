@@ -1,6 +1,6 @@
 /**
  * Hojas de herramientas: Interlineal y Strong.
- * Reciben un SheetHost desde main.ts para pintar el contenido en la hoja inferior existente.
+ * Reciben un SheetHost desde la app (src/app/sheet.ts) para pintar el contenido en la hoja inferior existente.
  */
 import { escapeHtml } from "../core/tools.ts";
 import { skeletonHtml } from "./skeleton.ts";
