@@ -10,6 +10,7 @@
  *   «Traducir todo el bloque» (caché en IndexedDB).
  */
 import { escapeHtml } from "../core/tools.ts";
+import { skeletonHtml } from "./skeleton.ts";
 import {
   loadCommentaryForVerse,
   loadCommentarySources,
@@ -31,10 +32,6 @@ import {
   type CommentaryWorkView,
 } from "../core/commentariesView.ts";
 import type { SheetHost, VerseContext } from "./interlinearSheet.ts";
-
-function errorText(err: unknown): string {
-  return String((err as Error)?.message || err);
-}
 
 /** Aplica las traducciones ya guardadas en IndexedDB a los bloques sin español. */
 async function applyCachedTranslations(groups: CommentaryEraGroup[]): Promise<void> {
@@ -77,7 +74,7 @@ async function handleTranslateBlock(
   if (!translateConfig()) {
     const actions = button.closest(".comm-entry-actions");
     if (actions) {
-      actions.innerHTML = `<span class="comm-translate-note">Traducción no configurada (BBS_TRANSLATE.baseUrl).</span>`;
+      actions.innerHTML = `<span class="comm-translate-note">Traducción no configurada.</span>`;
     }
     return;
   }
@@ -144,7 +141,7 @@ export async function openCommentariesSheet(host: SheetHost, ctx: VerseContext):
     }
   };
 
-  const token = host.setSheet(title, `<div class="sheet-state">Cargando comentarios…</div>`, handler);
+  const token = host.setSheet(title, skeletonHtml("list", 4), handler);
 
   try {
     const loaded = await loadCommentaryForVerse(ctx.bookFile, ctx.chapter, ctx.verse);
@@ -172,7 +169,7 @@ export async function openCommentariesSheet(host: SheetHost, ctx: VerseContext):
     host.setSheet(
       title,
       `<div class="sheet-state sheet-error">
-        <p>No se pudieron cargar los comentarios: ${escapeHtml(errorText(err))}</p>
+        <p>No se pudieron cargar los comentarios.</p>
         <button type="button" class="action-pill action-primary" data-action="retry">Reintentar</button>
       </div>`,
       handler

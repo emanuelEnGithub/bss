@@ -21,6 +21,7 @@ import { renderMarkdown, renderIntroImages } from "./core/markdown.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 import { idbClearKv } from "./core/cache/idb.ts";
 import { vaultView } from "./ui/vaultView.ts";
+import { skeletonHtml } from "./ui/skeleton.ts";
 import {
   createVaultNote,
   ensureVaultLoaded,
@@ -552,7 +553,7 @@ function renderChapter(bookName: string, chapter: number, segments: Segment[], i
 
 async function cargarLectura(): Promise<void> {
   const container = byId("verses-container");
-  if (container) container.innerHTML = `<p class="reading-placeholder">Cargando índice…</p>`;
+  if (container) container.innerHTML = skeletonHtml("reading");
   try {
     await ensureBooks();
     const genesis = books.find((b) => b.file === "01") || books[0];
@@ -560,7 +561,7 @@ async function cargarLectura(): Promise<void> {
     await goToChapter(genesis.file, genesis.chapters[0]);
   } catch (err) {
     console.error(err);
-    renderReadingError(`No se pudo cargar el índice: ${String((err as Error).message || err)}`);
+    renderReadingError("No se pudo cargar el índice.");
   }
 }
 
@@ -605,7 +606,7 @@ async function goToChapter(
   setDockLoading();
   renderIntroSlot("");
   const container = byId("verses-container");
-  if (container) container.innerHTML = `<p class="reading-placeholder">Cargando capítulo…</p>`;
+  if (container) container.innerHTML = skeletonHtml("reading");
   byId("reading-canvas")?.scrollTo({ top: 0 });
 
   try {
@@ -660,7 +661,7 @@ async function goToChapter(
       renderReadingError(err.message);
       return;
     }
-    renderReadingError(`Error cargando capítulo: ${String((err as Error).message || err)}`);
+    renderReadingError("No se pudo cargar el capítulo.");
   }
 }
 
@@ -670,13 +671,13 @@ async function openInReading(file: string, chapter: number, target: string | num
   try {
     await ensureBooks();
     if (!bookEntry(file)) {
-      renderReadingError(`No se encontró el libro ${file}.`);
+      renderReadingError("No se encontró el libro.");
       return;
     }
     await goToChapter(file, chapter, target);
   } catch (err) {
     console.error(err);
-    renderReadingError(`No se pudo abrir el capítulo: ${String((err as Error).message || err)}`);
+    renderReadingError("No se pudo abrir el capítulo.");
   }
 }
 
@@ -891,7 +892,8 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
   const book = bookEntry(bookFile);
   const bookName = book?.bookName || bookFile;
   const title = `Introducción a ${bookName}`;
-  const intro = await getBookIntro(bookFile);
+  openSheetView(title, skeletonHtml("sheet", 6));
+  const intro = await getBookIntro(bookFile).catch(() => null);
   if (!intro) {
     openSheetView(title, `<div class="sheet-state"><p class="sheet-placeholder">Introducción no disponible</p></div>`);
     return;
@@ -1123,17 +1125,13 @@ function versionRowHtml(v: VersionInfo): string {
   const active = v.id === currentVersionId;
   return `<button class="version-row ${active ? "current" : ""}" data-version="${escapeHtml(v.id)}">
     <span class="version-name">${escapeHtml(v.name)}</span>
-    <span class="version-tags">
-      <span class="m3-chip">${escapeHtml(v.shortName)}</span>
-      <span class="m3-chip">${escapeHtml(complexityLabel(v.complexity))}</span>
-      <span class="m3-chip">${v.year}</span>
-    </span>
+    <span class="version-tags">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
     ${active ? `<span class="version-check" aria-label="Versión actual">✓</span>` : ""}
   </button>`;
 }
 
 async function openVersionSheet(): Promise<void> {
-  openSheetView("Versión", `<div class="sheet-state">Cargando versiones…</div>`);
+  openSheetView("Versión", skeletonHtml("list", 5));
   try {
     await ensureVersions();
     openSheetView("Versión", `<div class="version-list">${versions.map(versionRowHtml).join("")}</div>`, {
@@ -1149,9 +1147,7 @@ async function openVersionSheet(): Promise<void> {
   } catch (err) {
     openSheetView(
       "Versión",
-      `<p class="sheet-placeholder">No se pudo cargar la lista de versiones: ${escapeHtml(
-        String((err as Error).message || err)
-      )}</p>`
+      `<p class="sheet-placeholder">No se pudo cargar la lista de versiones.</p>`
     );
   }
 }
@@ -1163,9 +1159,12 @@ async function switchVersion(id: string): Promise<void> {
     localStorage.setItem(VERSION_KEY, id);
   } catch {}
   selectedSegmentId = null;
+  const canvas = byId("reading-canvas");
+  const keepScroll = canvas ? canvas.scrollTop : 0;
   setReadingHeader(bookEntry(selectedBookFile || "")?.bookName || "Lectura", selectedChapter);
   if (selectedBookFile && selectedChapter !== null) {
     await goToChapter(selectedBookFile, selectedChapter);
+    if (currentVersionId === id && canvas) canvas.scrollTop = keepScroll;
   }
 }
 
@@ -1241,7 +1240,7 @@ async function openNotesSheet(): Promise<void> {
           </button>`
             )
             .join("")}</div>`
-        : `<p class="sheet-placeholder">Aún no hay notas guardadas. Abre un versículo en Lectura, toca <strong>+</strong> y elige <strong>Notas</strong>, o crea una en el Vault.</p>`
+        : `<p class="sheet-placeholder">Aún no hay notas guardadas.</p>`
     }`;
   openSheetView("Notas", html, {
     click: (e) => {
@@ -1383,7 +1382,7 @@ function openSettingsSheet(): void {
     <div class="setting-row">
       <div>
         <div class="setting-label">Cachés</div>
-        <div class="setting-desc">IndexedDB, buscador y capítulos en memoria</div>
+        <div class="setting-desc">Datos temporales del buscador y de los capítulos</div>
       </div>
       <button class="m3-btn btn-tonal" data-action="clear-cache">Limpiar</button>
     </div>
@@ -1439,7 +1438,7 @@ function sendChat(): void {
   chatMessages.push({ role: "user", text });
   chatMessages.push({
     role: "assistant",
-    text: "Modo offline: el Chat IA todavía no está conectado a una API. Pronto podrás hacer preguntas sobre el texto bíblico aquí.",
+    text: "El Chat IA aún no está conectado.",
   });
   input.value = "";
   const thread = byId("chat-thread");
@@ -1596,10 +1595,10 @@ function renderSearchResults(): void {
   const shown = searchResults.slice(0, searchVisibleCount);
   let html = shown
     .map(
-      (r) => `<div class="m3-card search-result" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-segment="${r.id}">
-      <div class="search-ref">${escapeHtml(r.ref)}</div>
-      <div class="search-text">${highlightMatch(r.text, searchQuery)}</div>
-    </div>`
+      (r) => `<button type="button" class="m3-card search-result" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-segment="${r.id}">
+      <span class="search-ref">${escapeHtml(r.ref)}</span>
+      <span class="search-text">${highlightMatch(r.text, searchQuery)}</span>
+    </button>`
     )
     .join("");
 
@@ -1647,21 +1646,22 @@ async function runSearch(): Promise<void> {
   renderSearchResults();
 
   if (qn.length < 2) {
-    if (statusEl) statusEl.textContent = qn.length === 0 ? "Busca en la Reina-Valera 1909." : "Escribe al menos 2 caracteres.";
+    if (statusEl) statusEl.textContent = qn.length === 0 ? "" : "Escribe al menos 2 caracteres.";
     return;
   }
 
   searchAbortController = new AbortController();
   const signal = searchAbortController.signal;
-  if (statusEl) statusEl.textContent = "Buscando… (0/66 libros)";
+  if (statusEl) statusEl.textContent = "";
+  const resultsEl = byId("search-results");
+  if (resultsEl) resultsEl.innerHTML = skeletonHtml("search", 4);
 
   try {
     await searchLexical(searchQuery, {
       signal,
-      onBatch: (results, progress) => {
+      onBatch: (results) => {
         if (signal.aborted) return;
         searchResults = results;
-        if (statusEl) statusEl.textContent = `Buscando… (${progress.done}/66 libros)`;
         renderSearchResults();
       },
     });
@@ -1669,9 +1669,10 @@ async function runSearch(): Promise<void> {
       if (searchResults.length === 0) statusEl.textContent = `Sin resultados para «${searchQuery}».`;
       else statusEl.textContent = `${searchResults.length} resultado(s)`;
     }
-  } catch (err) {
+  } catch {
     if (!signal.aborted) {
-      if (statusEl) statusEl.textContent = `Error: ${(err as Error).message || err}`;
+      if (resultsEl) resultsEl.innerHTML = "";
+      if (statusEl) statusEl.textContent = "No se pudo completar la búsqueda.";
     }
   }
 }
@@ -1685,8 +1686,6 @@ function openSearchFrom(from: ViewName): void {
 function initSearch(): void {
   const input = byId<HTMLInputElement>("search-input");
   const btn = byId("search-btn");
-  const statusEl = byId("search-status");
-  if (statusEl && !statusEl.textContent) statusEl.textContent = "Busca en la Reina-Valera 1909.";
   renderSearchResults();
   btn?.addEventListener("click", () => void runSearch());
   input?.addEventListener("keydown", (e) => {

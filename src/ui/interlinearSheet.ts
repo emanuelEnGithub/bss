@@ -3,6 +3,7 @@
  * Reciben un SheetHost desde main.ts para pintar el contenido en la hoja inferior existente.
  */
 import { escapeHtml } from "../core/tools.ts";
+import { skeletonHtml } from "./skeleton.ts";
 import {
   canonicalStrongCode,
   findInterlinearVerse,
@@ -50,10 +51,6 @@ function langAttrs(text: string): { cls: string; attr: string } {
     : { cls: "is-greek", attr: 'lang="el"' };
 }
 
-function errorText(err: unknown): string {
-  return String((err as Error)?.message || err);
-}
-
 function backButtonHtml(label: string): string {
   return `<button type="button" class="lex-back" data-action="back">${ICON_BACK}<span>${escapeHtml(label)}</span></button>`;
 }
@@ -71,7 +68,7 @@ export async function openInterlinearSheet(host: SheetHost, ctx: VerseContext): 
   const retryHandler = (e: Event) => {
     if ((e.target as Element).closest("[data-action='retry']")) void openInterlinearSheet(host, ctx);
   };
-  const token = host.setSheet(title, `<div class="sheet-state">Cargando interlineal…</div>`, retryHandler);
+  const token = host.setSheet(title, skeletonHtml("sheet", 4), retryHandler);
 
   try {
     const verses = await loadInterlinearChapter(ctx.bookFile, ctx.chapter);
@@ -80,7 +77,7 @@ export async function openInterlinearSheet(host: SheetHost, ctx: VerseContext): 
     if (!verse || verse.words.length === 0) {
       host.setSheet(
         title,
-        `<div class="sheet-state"><p class="sheet-placeholder">Interlineal no disponible para este libro/versículo.</p></div>`,
+        `<div class="sheet-state"><p class="sheet-placeholder">Interlineal no disponible para este versículo.</p></div>`,
         () => {}
       );
       return;
@@ -91,7 +88,7 @@ export async function openInterlinearSheet(host: SheetHost, ctx: VerseContext): 
     host.setSheet(
       title,
       errorHtml(
-        `No se pudo cargar el interlineal: ${errorText(err)}`,
+        "No se pudo cargar el interlineal.",
         `<button type="button" class="action-pill action-primary" data-action="retry">Reintentar</button>`
       ),
       retryHandler
@@ -138,9 +135,7 @@ function tokensHtml(verse: InterlinearVerse): string {
     })
     .join("");
 
-  return `
-    <div class="interlinear-note">Toca una palabra o su código Strong para ver la definición.</div>
-    <div class="interlinear-list">${items}</div>`;
+  return `<div class="interlinear-list">${items}</div>`;
 }
 
 /* =========================================================
@@ -292,9 +287,9 @@ function strongFichaHtml(code: string, entry: LexiconEntry | null, translated: T
   if (entry) blocks.push(`<div class="lex-source">${escapeHtml(lexiconSourceLine(entry))}</div>`);
 
   blocks.push(`<div class="strong-actions">
-    <button type="button" class="action-pill" data-action="copy">COPIAR</button>
-    <button type="button" class="action-pill" data-action="close">CERRAR</button>
-    <button type="button" class="action-pill action-primary" data-action="concordance">CONCORDANCIA</button>
+    <button type="button" class="action-pill" data-action="copy">Copiar</button>
+    <button type="button" class="action-pill" data-action="close">Cerrar</button>
+    <button type="button" class="action-pill action-primary" data-action="concordance">Concordancia</button>
   </div>`);
 
   return `<div class="strong-fields">${blocks.join("")}</div>`;
@@ -348,9 +343,9 @@ async function copyStrongText(text: string, button: Element | null): Promise<voi
   } catch {}
   if (!ok) ok = fallbackCopy(text);
   if (ok && button instanceof HTMLElement) {
-    button.textContent = "COPIADO";
+    button.textContent = "Copiado";
     window.setTimeout(() => {
-      if (button.isConnected) button.textContent = "COPIAR";
+      if (button.isConnected) button.textContent = "Copiar";
     }, 1400);
   }
 }
@@ -454,7 +449,7 @@ function showStrongDetail(host: SheetHost, strong: string, onBack: () => void) {
   const loadingHandler = (e: Event) => {
     if ((e.target as Element).closest("[data-action='back']")) onBack();
   };
-  const token = host.setSheet(title, shell(`<div class="sheet-state">Cargando ficha Strong…</div>`), loadingHandler);
+  const token = host.setSheet(title, shell(skeletonHtml("sheet", 5)), loadingHandler);
 
   void Promise.all([
     lookupStrong(code),
@@ -495,7 +490,7 @@ function showStrongDetail(host: SheetHost, strong: string, onBack: () => void) {
     })
     .catch((err) => {
       if (host.token() !== token) return;
-      host.setSheet(title, shell(errorHtml(`No se pudo cargar el léxico: ${errorText(err)}`)), loadingHandler);
+      host.setSheet(title, shell(errorHtml("No se pudo cargar el léxico.")), loadingHandler);
     });
 }
 
@@ -575,14 +570,14 @@ export async function openStrongSheet(host: SheetHost, ctx: VerseContext): Promi
       } else {
         render({ status: "found", entry });
       }
-    } catch (err) {
+    } catch {
       if (host.token() !== token) return;
-      render({ status: "error", message: `No se pudo cargar el léxico: ${errorText(err)}` });
+      render({ status: "error", message: "No se pudo cargar el léxico." });
     }
   };
 
   if (ctx.bookFile) {
-    const token = host.setSheet(title, `<div class="sheet-state">Cargando palabras del versículo…</div>`, () => {});
+    const token = host.setSheet(title, skeletonHtml("sheet", 4), () => {});
     try {
       const verses = await loadInterlinearChapter(ctx.bookFile, ctx.chapter);
       if (host.token() !== token) return;
@@ -625,12 +620,12 @@ function dictionaryHtml(
   } else if (verse && verse.words.length > 0) {
     verseBlock = strongChipsHtml(verse);
   } else {
-    verseBlock = `<p class="sheet-placeholder">Sin interlineal para este versículo. Puedes buscar un código Strong manualmente.</p>`;
+    verseBlock = `<p class="sheet-placeholder">Sin interlineal para este versículo.</p>`;
   }
 
   let resultBlock = "";
   if (state.status === "loading") {
-    resultBlock = `<div class="sheet-state">Buscando en el léxico…</div>`;
+    resultBlock = skeletonHtml("sheet", 3);
   } else if (state.status === "found" && state.entry) {
     resultBlock = `<div class="lex-result">${lexiconEntryHtml(state.entry)}</div>`;
   } else if (state.status === "notfound") {

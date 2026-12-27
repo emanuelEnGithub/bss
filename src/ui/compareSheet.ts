@@ -8,6 +8,7 @@ import { diffWords, type DiffPart } from "../core/diff.ts";
 import { loadVersions, loadVersionChapter, type VersionInfo } from "../core/versionLoader.ts";
 import type { Segment } from "../core/types.ts";
 import type { SheetHost } from "./interlinearSheet.ts";
+import { skeletonHtml } from "./skeleton.ts";
 
 export interface CompareContext {
   bookFile: string;
@@ -50,6 +51,12 @@ function partsHtml(parts: DiffPart[]): string {
     .join(" ");
 }
 
+function complexityLabel(complexity: string): string {
+  if (complexity === "simple") return "Simple";
+  if (complexity === "comun") return "Común";
+  return "Compleja";
+}
+
 function pickerHtml(versions: VersionInfo[], active: string): string {
   const rows = versions
     .map(
@@ -57,14 +64,11 @@ function pickerHtml(versions: VersionInfo[], active: string): string {
         v.id
       )}">
         <span class="version-name">${escapeHtml(v.name)}</span>
-        <span class="version-tags">
-          <span class="m3-chip">${escapeHtml(v.shortName)}</span>
-          <span class="m3-chip">${v.year}</span>
-        </span>
+        <span class="version-tags">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
       </button>`
     )
     .join("");
-  return `<div class="version-list">${rows}</div>`;
+  return `<button type="button" class="lex-back" data-cmp-back>Volver</button><div class="version-list">${rows}</div>`;
 }
 
 export async function openCompareSheet(
@@ -82,6 +86,11 @@ export async function openCompareSheet(
 
   const handler = (e: Event): void => {
     const target = e.target as Element;
+    if (target.closest("[data-cmp-back]")) {
+      picking = null;
+      void render();
+      return;
+    }
     const pickBtn = target.closest("[data-cmp-target]");
     if (pickBtn) {
       picking = pickBtn.getAttribute("data-cmp-target") === "b" ? "b" : "a";
@@ -108,13 +117,13 @@ export async function openCompareSheet(
   };
 
   async function render(): Promise<void> {
-    token = host.setSheet(title, `<div class="sheet-state">Cargando…</div>`, handler);
+    token = host.setSheet(title, skeletonHtml("list", 4), handler);
 
     if (versions.length === 0) {
       try {
         versions = await loadVersions();
       } catch (err) {
-        if (host.token() === token) fail(`No se pudo cargar la lista de versiones: ${String((err as Error).message || err)}`);
+        if (host.token() === token) fail("No se pudo cargar la lista de versiones.");
         return;
       }
       if (host.token() !== token) return;

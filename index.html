@@ -26,10 +26,9 @@
           <!-- Hero IA -->
           <article class="m3-card hero-card">
             <div class="hero-top">
-              <span class="m3-chip chip-hero">✦ IA</span>
               <h2 class="hero-title">Textos recomendados con IA</h2>
             </div>
-            <p class="hero-verse" id="hero-verse-text">Cargando recomendación…</p>
+            <p class="hero-verse" id="hero-verse-text"></p>
             <p class="hero-ref" id="hero-verse-ref"></p>
             <div class="hero-actions">
               <button class="m3-btn btn-filled" id="hero-chat-btn">Abrir Chat IA</button>
@@ -51,14 +50,12 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>
               </span>
               <span class="mini-title">Herramientas</span>
-              <span class="mini-sub">Estudio</span>
             </button>
             <button class="m3-card mini-card pressable" id="home-news-btn">
               <span class="mini-ico">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H5a1 1 0 0 1-1-1z"/><path d="M17 8h3v9a2 2 0 0 1-3 2"/><path d="M7 9h7M7 13h7M7 17h4"/></svg>
               </span>
               <span class="mini-title">Noticias</span>
-              <span class="mini-sub">Novedades</span>
             </button>
           </div>
 
@@ -101,7 +98,16 @@
 
         <div class="reading-canvas" id="reading-canvas">
           <div class="reading-sheet" id="verses-container">
-            <p class="reading-placeholder">Cargando…</p>
+            <div class="skeleton skeleton-reading" role="status" aria-label="Cargando">
+              <span class="skeleton-line" style="width:100%"></span>
+              <span class="skeleton-line" style="width:94%"></span>
+              <span class="skeleton-line" style="width:88%"></span>
+              <span class="skeleton-line" style="width:97%"></span>
+              <span class="skeleton-line" style="width:90%"></span>
+              <span class="skeleton-line" style="width:82%"></span>
+              <span class="skeleton-line" style="width:96%"></span>
+              <span class="skeleton-line" style="width:86%"></span>
+            </div>
           </div>
         </div>
 
@@ -138,7 +144,6 @@
           <h2>Buscador</h2>
         </header>
         <div class="search-scroll">
-          <p class="search-hint">Busca palabras o frases en la Reina-Valera 1909.</p>
           <div class="search-bar">
             <input id="search-input" class="search-input" type="search" placeholder="Buscar palabra o frase…" autocomplete="off" />
             <button id="search-btn" class="m3-btn btn-filled">Buscar</button>

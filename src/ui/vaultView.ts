@@ -32,6 +32,7 @@ import {
   type ParsedLink,
 } from "../core/vault/markdown.ts";
 import { normalizeName, parseRefTarget, resolveVersion } from "../core/vault/refs.ts";
+import { skeletonHtml } from "./skeleton.ts";
 import {
   applyTrigger,
   detectTrigger,
@@ -134,7 +135,7 @@ function resultsHtml(): string {
   const notesHtml = results.length
     ? `<div class="vault-note-list">${results.map(noteCardHtml).join("")}</div>`
     : `<p class="vault-empty">${
-        hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas. Crea una con «+ Nueva nota» o importa un .md."
+        hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas."
       }</p>`;
   const more =
     total > results.length
@@ -159,7 +160,7 @@ function tagsSectionHtml(): string {
     ${
       tags.length
         ? `<div class="vault-tags">${chips}</div>`
-        : `<p class="vault-empty">Aún no hay etiquetas. Escribe #estudio en una nota.</p>`
+        : `<p class="vault-empty">Aún no hay etiquetas.</p>`
     }`;
 }
 
@@ -620,7 +621,7 @@ function showTriggerSheet(seq: number, match: TriggerMatch, items: TriggerSugges
         : "Strong en español · código, lema o glosa";
   let body: string;
   if (items === null) {
-    body = `<div class="trigger-empty">Buscando…</div>`;
+    body = skeletonHtml("sheet", 2);
   } else if (items.length === 0) {
     body = `<div class="trigger-empty">Sin sugerencias para «${escapeMdHtml(match.query)}»</div>`;
   } else {
