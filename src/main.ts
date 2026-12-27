@@ -2,10 +2,17 @@ import {
   loadRV1909Index,
   loadRV1909Chapter,
 } from "./core/rv1909Loader.ts";
+import {
+  loadVersions,
+  loadVersionChapter,
+  DEFAULT_VERSION_ID,
+  type VersionInfo,
+} from "./core/versionLoader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
 import { openInterlinearSheet, openDictionarySheet, openStrongByCode } from "./ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
+import { openCompareSheet } from "./ui/compareSheet.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 import { idbClearKv } from "./core/cache/idb.ts";
 import { vaultView } from "./ui/vaultView.ts";
@@ -31,6 +38,11 @@ const LAST_KEY = "study-suite-last-read";
 const ACTIVITY_KEY = "study-suite-activity";
 const THEME_KEY = "study-suite-theme";
 const FONT_KEY = "study-suite-fontsize";
+const VERSION_KEY = "study-suite-version";
+
+// Swipe horizontal entre versiones: recorrido mínimo del gesto.
+const SWIPE_MIN_PX = 60;
+const SWIPE_MAX_PX = 80;
 
 const FONT_MIN = 14;
 const FONT_MAX = 26;
@@ -41,6 +53,9 @@ const READ_ACTION_ORDER = ["comentarios", "interlineal"];
 let books: BookEntry[] = [];
 let booksPromise: Promise<BookEntry[]> | null = null;
 let chapterCache = new Map<string, Segment[]>();
+let versions: VersionInfo[] = [];
+let versionsPromise: Promise<VersionInfo[]> | null = null;
+let currentVersionId = storedVersionId();
 let selectedBookFile: string | null = null;
 let selectedChapter: number | null = null;
 let selectedSegmentId: string | null = null;
@@ -150,11 +165,54 @@ async function ensureBooks(): Promise<BookEntry[]> {
   return booksPromise;
 }
 
+function storedVersionId(): string {
+  try {
+    return localStorage.getItem(VERSION_KEY) || DEFAULT_VERSION_ID;
+  } catch {
+    return DEFAULT_VERSION_ID;
+  }
+}
+
+/** Clave de caché en memoria: una entrada por versión, libro y capítulo. */
+function chapterKey(bookFile: string, chapter: number): string {
+  return `${currentVersionId}_${bookFile}_${chapter}`;
+}
+
+function versionInfo(id: string = currentVersionId): VersionInfo | undefined {
+  return versions.find((v) => v.id === id);
+}
+
+function versionLabel(): string {
+  return versionInfo()?.shortName || "RV1909";
+}
+
+function complexityLabel(complexity: string): string {
+  if (complexity === "simple") return "Simple";
+  if (complexity === "comun") return "Común";
+  return "Compleja";
+}
+
+async function ensureVersions(): Promise<VersionInfo[]> {
+  if (versions.length > 0) return versions;
+  if (!versionsPromise) {
+    versionsPromise = withTimeout(loadVersions(), LOAD_TIMEOUT_MS)
+      .then((loaded) => {
+        versions = loaded;
+        return loaded;
+      })
+      .catch((err) => {
+        versionsPromise = null;
+        throw err;
+      });
+  }
+  return versionsPromise;
+}
+
 async function loadChapter(bookFile: string, chapter: number): Promise<Segment[]> {
-  const key = `${bookFile}_${chapter}`;
+  const key = chapterKey(bookFile, chapter);
   const cached = chapterCache.get(key);
   if (cached) return cached;
-  const segments = await loadRV1909Chapter(bookFile, chapter);
+  const segments = await loadVersionChapter(currentVersionId, bookFile, chapter);
   chapterCache.set(key, segments);
   return segments;
 }
@@ -443,8 +501,10 @@ function buildVersesHtml(segments: Segment[]): string {
 function setReadingHeader(bookName: string, chapter: number | null): void {
   const bookBtn = byId("read-book-btn");
   const chBtn = byId("read-chapter-btn");
+  const verBtn = byId("read-version-btn");
   if (bookBtn) bookBtn.textContent = `${bookName} ▾`;
   if (chBtn) chBtn.textContent = `${chapter !== null ? chapter : "…"} ▾`;
+  if (verBtn) verBtn.textContent = `${versionLabel()} ▾`;
 }
 
 function setDockNav(prev: { file: string; chapter: number } | null, next: { file: string; chapter: number } | null): void {
@@ -523,7 +583,7 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
 
     // Prefetch silencioso del capítulo siguiente.
     if (next) {
-      const key = `${next.file}_${next.chapter}`;
+      const key = chapterKey(next.file, next.chapter);
       if (!chapterCache.has(key)) {
         loadChapter(next.file, next.chapter).catch(() => {});
       }
@@ -565,7 +625,7 @@ function toggleSegment(id: string): void {
   if (!selectedBookFile || selectedChapter === null) return;
   const container = byId("verses-container");
   if (!container) return;
-  const segments = chapterCache.get(`${selectedBookFile}_${selectedChapter}`);
+  const segments = chapterCache.get(chapterKey(selectedBookFile, selectedChapter));
   if (!segments) return;
   container.innerHTML = buildVersesHtml(segments);
 }
@@ -592,9 +652,11 @@ function initReading(): void {
     if (selectedBookFile) openChooser(selectedBookFile);
     else openChooser();
   });
+  byId("read-version-btn")?.addEventListener("click", () => void openVersionSheet());
   byId("read-menu-btn")?.addEventListener("click", openReadingMenuSheet);
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
+  initVersionSwipe();
 
   byId("dock-chat")?.addEventListener("click", openChatSheet);
   byId("dock-tools")?.addEventListener("click", () => openToolsSheet("reading"));
@@ -734,10 +796,15 @@ function openTool(toolId: string, segmentId: string): void {
     });
     return;
   }
+  if (toolId === "comparar") {
+    openCompareFromSelection();
+    return;
+  }
 
   // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
-  const key = `${selectedBookFile}_${selectedChapter}`;
-  const seg = segmentId ? chapterCache.get(key)?.find((s) => s.id === segmentId) : undefined;
+  const key =
+    selectedBookFile && selectedChapter !== null ? chapterKey(selectedBookFile, selectedChapter) : "";
+  const seg = segmentId && key ? chapterCache.get(key)?.find((s) => s.id === segmentId) : undefined;
   const verseCtx: VerseContext | null =
     seg && selectedBookFile && selectedChapter !== null
       ? { bookFile: selectedBookFile, chapter: selectedChapter, verse: seg.number, ref: seg.ref }
@@ -767,8 +834,26 @@ function openTool(toolId: string, segmentId: string): void {
   });
 }
 
+/** Abre el comparador con el capítulo visible en Lectura. */
+function openCompareFromSelection(): void {
+  if (!selectedBookFile || selectedChapter === null) {
+    openSheetView(
+      "Comparar versiones",
+      `<p class="sheet-placeholder">Abre un capítulo en Lectura para comparar versiones.</p>`
+    );
+    return;
+  }
+  const ref = `${bookEntry(selectedBookFile)?.bookName || "Capítulo"} ${selectedChapter}`;
+  void openCompareSheet(
+    makeSheetHost(),
+    { bookFile: selectedBookFile, chapter: selectedChapter, ref },
+    currentVersionId
+  );
+}
+
 const GENERAL_TOOLS: { key: string; label: string; short: string; ico: string }[] = [
   { key: "buscador", label: "Buscador", short: "RV1909", ico: "⌕" },
+  { key: "comparar", label: "Comparar versiones", short: "Capítulo", ico: "⇄" },
   { key: "comentarios", label: "Comentarios", short: "Versículo", ico: "❝" },
   { key: "interlineal", label: "Interlineal", short: "Versículo", ico: "Aa" },
   { key: "diccionario", label: "Diccionario Strong", short: "Versículo", ico: "G" },
@@ -817,6 +902,8 @@ function openToolsSheet(source: "home" | "reading"): void {
           openVaultView();
         } else if (key === "estadisticas") {
           openStatsSheet();
+        } else if (key === "comparar") {
+          openCompareFromSelection();
         } else if (key === "comentarios" || key === "interlineal" || key === "diccionario") {
           if (selectedSegmentId || key === "diccionario") {
             openTool(key, selectedSegmentId || "");
@@ -860,6 +947,115 @@ function openReadingMenuSheet(): void {
       else if (key === "diagnostico") openDiagSheet();
     },
   });
+}
+
+/* ---------- Selector de versión y swipe ---------- */
+
+function versionRowHtml(v: VersionInfo): string {
+  const active = v.id === currentVersionId;
+  return `<button class="version-row ${active ? "current" : ""}" data-version="${escapeHtml(v.id)}">
+    <span class="version-name">${escapeHtml(v.name)}</span>
+    <span class="version-tags">
+      <span class="m3-chip">${escapeHtml(v.shortName)}</span>
+      <span class="m3-chip">${escapeHtml(complexityLabel(v.complexity))}</span>
+      <span class="m3-chip">${v.year}</span>
+    </span>
+    ${active ? `<span class="version-check" aria-label="Versión actual">✓</span>` : ""}
+  </button>`;
+}
+
+async function openVersionSheet(): Promise<void> {
+  openSheetView("Versión", `<div class="sheet-state">Cargando versiones…</div>`);
+  try {
+    await ensureVersions();
+    openSheetView("Versión", `<div class="version-list">${versions.map(versionRowHtml).join("")}</div>`, {
+      click: (e) => {
+        const btn = (e.target as Element).closest("[data-version]");
+        if (!btn) return;
+        const id = btn.getAttribute("data-version");
+        if (!id) return;
+        closeSheet();
+        void switchVersion(id);
+      },
+    });
+  } catch (err) {
+    openSheetView(
+      "Versión",
+      `<p class="sheet-placeholder">No se pudo cargar la lista de versiones: ${escapeHtml(
+        String((err as Error).message || err)
+      )}</p>`
+    );
+  }
+}
+
+async function switchVersion(id: string): Promise<void> {
+  if (id === currentVersionId) return;
+  currentVersionId = id;
+  try {
+    localStorage.setItem(VERSION_KEY, id);
+  } catch {}
+  selectedSegmentId = null;
+  setReadingHeader(bookEntry(selectedBookFile || "")?.bookName || "Lectura", selectedChapter);
+  if (selectedBookFile && selectedChapter !== null) {
+    await goToChapter(selectedBookFile, selectedChapter);
+  }
+}
+
+/** Pasa a la versión siguiente (+1) o anterior (−1) de la lista. */
+async function cycleVersion(direction: number): Promise<void> {
+  try {
+    await ensureVersions();
+  } catch {
+    return;
+  }
+  if (versions.length < 2) return;
+  const idx = versions.findIndex((v) => v.id === currentVersionId);
+  const next = versions[(idx + direction + versions.length) % versions.length];
+  if (next) await switchVersion(next.id);
+}
+
+/** Swipe horizontal de 60–80 px sobre el texto para cambiar de versión. */
+function initVersionSwipe(): void {
+  const canvas = byId("reading-canvas");
+  if (!canvas) return;
+  let startX = 0;
+  let startY = 0;
+  let startTime = 0;
+  let tracking = false;
+
+  canvas.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      tracking = true;
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = Date.now();
+    },
+    { passive: true }
+  );
+
+  canvas.addEventListener(
+    "touchend",
+    (e) => {
+      if (!tracking) return;
+      tracking = false;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const dx = touch.clientX - startX;
+      const dy = touch.clientY - startY;
+      const distance = Math.abs(dx);
+      if (distance < SWIPE_MIN_PX || Math.abs(dy) > distance) return;
+      // Gestos rápidos y largos también cuentan; los lentos deben quedar en 60–80 px.
+      const isFlick = Date.now() - startTime <= 250;
+      if (distance > SWIPE_MAX_PX && !isFlick) return;
+      void cycleVersion(dx < 0 ? 1 : -1);
+    },
+    { passive: true }
+  );
 }
 
 async function openNotesSheet(): Promise<void> {
@@ -1361,6 +1557,12 @@ function init(): void {
     if (document.visibilityState === "hidden") void flushVault();
   });
   void ensureVaultLoaded();
+  void ensureVersions()
+    .then(() => {
+      const entry = selectedBookFile ? bookEntry(selectedBookFile) : undefined;
+      if (entry && selectedChapter !== null) setReadingHeader(entry.bookName, selectedChapter);
+    })
+    .catch(() => {});
 
   renderHome();
   void ensureBooks()

@@ -1,12 +1,17 @@
 node_modules/
 dist/
 build/
+.vite/
+.cache/
+node_modules/.cache/
 *.log
+*.map
 .env
 .DS_Store
 
 # Archivos crudos y temporales de utils/
 utils/.cache/
+utils/src/
 utils/*.zip
 utils/*.xz
 utils/*.gz
