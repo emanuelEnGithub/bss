@@ -4,18 +4,29 @@ import {
 } from "./core/rv1909Loader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
-import { openInterlinearSheet, openDictionarySheet } from "./ui/interlinearSheet.ts";
+import { openInterlinearSheet, openDictionarySheet, openStrongByCode } from "./ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
+import { idbClearKv } from "./core/cache/idb.ts";
+import { vaultView } from "./ui/vaultView.ts";
+import {
+  createVaultNote,
+  ensureVaultLoaded,
+  flushVault,
+  getVaultNote,
+  listVaultNotes,
+  scheduleVerseNoteSave,
+  verseNoteId,
+} from "./core/vault/store.ts";
+import { refFromSegmentId } from "./core/vault/refs.ts";
 
 type Segment = { id: string; ref: string; text: string; number: number };
 type BookEntry = { file: string; bookName: string; chapters: number[] };
-type ViewName = "home" | "lectura" | "buscador";
+type ViewName = "home" | "lectura" | "buscador" | "vault";
 
 const CORPUS_TITLE = "Reina Valera 1909";
 const LOAD_TIMEOUT_MS = 10000;
 
-const NOTES_KEY = "study-suite-notes";
 const LAST_KEY = "study-suite-last-read";
 const ACTIVITY_KEY = "study-suite-activity";
 const THEME_KEY = "study-suite-theme";
@@ -216,15 +227,6 @@ function recordActivity(): void {
   } catch {}
 }
 
-function loadNotes(): Record<string, string> {
-  try {
-    const data = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}");
-    return data && typeof data === "object" ? data : {};
-  } catch {
-    return {};
-  }
-}
-
 /* ---------- Tema y tamaño de letra ---------- */
 
 function initTheme(): void {
@@ -269,7 +271,9 @@ function changeFontSize(delta: number): void {
 /* ---------- Navegación entre vistas ---------- */
 
 function showView(name: ViewName): void {
+  const previous = currentView;
   currentView = name;
+  if (previous === "vault" && name !== "vault") vaultView.onHide();
   document.querySelectorAll<HTMLElement>(".view").forEach((v) => v.classList.remove("active"));
   byId(`view-${name}`)?.classList.add("active");
   if (name !== "lectura") {
@@ -280,6 +284,7 @@ function showView(name: ViewName): void {
   if (name === "buscador") {
     window.setTimeout(() => byId<HTMLInputElement>("search-input")?.focus(), 40);
   }
+  if (name === "vault") vaultView.onShow();
 }
 
 /* ---------- HOME ---------- */
@@ -397,7 +402,7 @@ function initHome(): void {
   byId("home-tools-btn")?.addEventListener("click", () => openToolsSheet("home"));
   byId("home-news-btn")?.addEventListener("click", openNewsSheet);
   byId("home-random-btn")?.addEventListener("click", () => void openRandomVerse());
-  byId("home-notes-btn")?.addEventListener("click", openNotesSheet);
+  byId("home-notes-btn")?.addEventListener("click", () => void openNotesSheet());
   byId("home-chat-btn")?.addEventListener("click", openChatSheet);
   byId("hero-chat-btn")?.addEventListener("click", openChatSheet);
   byId("hero-read-btn")?.addEventListener("click", () => {
@@ -628,6 +633,14 @@ function openSheetView(title: string, html: string, handlers?: SheetHandlers): v
 
 function closeSheet(): void {
   sheetToken += 1;
+  // Vuelca ya lo escrito en la nota del versículo (aunque no se haya cumplido el debounce).
+  byId("sheet-body")
+    ?.querySelectorAll<HTMLTextAreaElement>("textarea[data-segment-id]")
+    .forEach((ta) => {
+      const segId = ta.getAttribute("data-segment-id");
+      if (segId) scheduleVerseNoteSave(segId, ta.value);
+    });
+  void flushVault();
   const sheet = byId("bottom-sheet");
   if (!sheet) return;
   sheet.classList.remove("open");
@@ -649,6 +662,12 @@ function initSheetChrome(): void {
 }
 
 function onToolSheetClick(e: MouseEvent): void {
+  const vaultBtn = (e.target as Element).closest("[data-open-vault-note]");
+  if (vaultBtn) {
+    const segId = vaultBtn.getAttribute("data-open-vault-note");
+    if (segId) void openVerseNoteInVault(segId);
+    return;
+  }
   const btn = (e.target as Element).closest("[data-tool]");
   if (!btn) return;
   const toolId = btn.getAttribute("data-tool");
@@ -700,6 +719,21 @@ function openTool(toolId: string, segmentId: string): void {
     openSearchFrom(currentView);
     return;
   }
+  if (toolId === "notas") {
+    // La nota vive en el vault (IndexedDB); espera la carga antes de pintar el textarea.
+    const ref = refForSegment(segmentId);
+    const tokenBefore = sheetToken;
+    void ensureVaultLoaded().then(() => {
+      if (sheetToken !== tokenBefore) return;
+      const tool = toolById("notas");
+      if (!tool) return;
+      openSheetView(`Notas${ref ? ` — ${ref}` : ""}`, tool.render(segmentId), {
+        click: onToolSheetClick,
+        input: onNoteInput,
+      });
+    });
+    return;
+  }
 
   // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
   const key = `${selectedBookFile}_${selectedChapter}`;
@@ -739,6 +773,7 @@ const GENERAL_TOOLS: { key: string; label: string; short: string; ico: string }[
   { key: "interlineal", label: "Interlineal", short: "Versículo", ico: "Aa" },
   { key: "diccionario", label: "Diccionario Strong", short: "Versículo", ico: "G" },
   { key: "notas", label: "Notas", short: "Guardadas", ico: "✎" },
+  { key: "vault", label: "Vault Obsidian", short: "Notas MD", ico: "◈" },
   { key: "estadisticas", label: "Estadísticas", short: "Actividad", ico: "▥" },
 ];
 
@@ -777,7 +812,9 @@ function openToolsSheet(source: "home" | "reading"): void {
         if (key === "buscador") {
           openSearchFrom(currentView);
         } else if (key === "notas") {
-          openNotesSheet();
+          void openNotesSheet();
+        } else if (key === "vault") {
+          openVaultView();
         } else if (key === "estadisticas") {
           openStatsSheet();
         } else if (key === "comentarios" || key === "interlineal" || key === "diccionario") {
@@ -800,6 +837,7 @@ function openReadingMenuSheet(): void {
   const items = [
     { key: "buscador", label: "Buscador", ico: "⌕" },
     { key: "notas", label: "Notas", ico: "✎" },
+    { key: "vault", label: "Vault", ico: "◈" },
     { key: "ajustes", label: "Ajustes", ico: "⚙" },
     ...(isDebug() ? [{ key: "diagnostico", label: "Diagnóstico", ico: "◈" }] : []),
   ];
@@ -816,32 +854,75 @@ function openReadingMenuSheet(): void {
       if (!btn) return;
       const key = btn.getAttribute("data-sheet-nav");
       if (key === "buscador") openSearchFrom(currentView);
-      else if (key === "notas") openNotesSheet();
+      else if (key === "notas") void openNotesSheet();
+      else if (key === "vault") openVaultView();
       else if (key === "ajustes") openSettingsSheet();
       else if (key === "diagnostico") openDiagSheet();
     },
   });
 }
 
-function openNotesSheet(): void {
-  const notes = loadNotes();
-  const entries = Object.entries(notes).filter(([, text]) => typeof text === "string" && text.trim().length > 0);
-  const html = entries.length
-    ? `<div class="note-list">${entries
-        .map(([id, text]) => {
-          const ref = refForSegment(id);
-          return `<div class="note-item" data-segment-id="${escapeHtml(id)}">
-            <div class="note-item-ref">${escapeHtml(ref || id)}</div>
-            <div class="note-item-text">${escapeHtml(text)}</div>
-          </div>`;
-        })
-        .join("")}</div>`
-    : `<p class="sheet-placeholder">Aún no hay notas guardadas. Abre un versículo en Lectura, toca <strong>+</strong> y elige <strong>Notas</strong>.</p>`;
-  openSheetView("Notas", html);
+async function openNotesSheet(): Promise<void> {
+  await ensureVaultLoaded();
+  const notes = listVaultNotes();
+  const html = `<div class="note-sheet-actions">
+      <button type="button" class="m3-btn btn-filled" data-action="open-vault">Abrir Vault</button>
+    </div>${
+      notes.length
+        ? `<div class="note-list">${notes
+            .map(
+              (n) => `<button type="button" class="note-item" data-open-vault-id="${escapeHtml(n.id)}">
+            <div class="note-item-ref">${escapeHtml(n.ref || "Nota")}</div>
+            <div class="note-item-text">${escapeHtml(n.plainText || n.bodyMd || "Nota vacía")}</div>
+          </button>`
+            )
+            .join("")}</div>`
+        : `<p class="sheet-placeholder">Aún no hay notas guardadas. Abre un versículo en Lectura, toca <strong>+</strong> y elige <strong>Notas</strong>, o crea una en el Vault.</p>`
+    }`;
+  openSheetView("Notas", html, {
+    click: (e) => {
+      const target = e.target as Element;
+      if (target.closest("[data-action='open-vault']")) {
+        openVaultView();
+        return;
+      }
+      const item = target.closest("[data-open-vault-id]");
+      if (item) {
+        const id = item.getAttribute("data-open-vault-id");
+        if (id) {
+          closeSheet();
+          openVaultView(id);
+        }
+      }
+    },
+  });
+}
+
+function openVaultView(noteId?: string): void {
+  showView("vault");
+  if (noteId) vaultView.openNote(noteId);
+}
+
+function openStrongFromVault(code: string): void {
+  openStrongByCode(makeSheetHost(), code);
+}
+
+async function openVerseNoteInVault(segmentId: string): Promise<void> {
+  await ensureVaultLoaded();
+  const ta = byId("sheet-body")?.querySelector<HTMLTextAreaElement>("textarea[data-segment-id]");
+  if (ta) scheduleVerseNoteSave(segmentId, ta.value);
+  await flushVault();
+  let note = getVaultNote(verseNoteId(segmentId));
+  if (!note) {
+    const ref = refFromSegmentId(segmentId);
+    note = await createVaultNote({ title: ref || segmentId, ref: ref || undefined, bodyMd: ta?.value || "" });
+  }
+  closeSheet();
+  openVaultView(note.id);
 }
 
 function openStatsSheet(): void {
-  const notes = Object.entries(loadNotes()).filter(([, t]) => typeof t === "string" && t.trim().length > 0).length;
+  const notes = listVaultNotes().length;
   const html = `${statsHtml()}
     <div class="sheet-section-label">Resumen</div>
     <div class="diag-list">
@@ -888,7 +969,7 @@ function diagHtml(): string {
     ["Última lectura", lastReadLabel()],
     ["Tema", currentTheme()],
     ["Tamaño de letra", `${fontSize}px`],
-    ["Notas guardadas", String(Object.keys(loadNotes()).filter((k) => (loadNotes()[k] || "").trim()).length)],
+    ["Notas guardadas", String(listVaultNotes().length)],
     ["Modo debug", isDebug() ? "?debug=1 activo" : "no"],
     ["Service Worker", "serviceWorker" in navigator ? (navigator.serviceWorker.controller ? "activo" : "disponible") : "no soportado"],
     ["IndexedDB", "indexedDB" in window ? "disponible" : "no soportado"],
@@ -906,24 +987,9 @@ async function clearCaches(): Promise<string> {
   const memCount = chapterCache.size;
   chapterCache.clear();
   clearSearchCache();
-  let deleted = 0;
-  try {
-    if ("indexedDB" in window) {
-      const idb = indexedDB as IDBFactory & { databases?: () => Promise<{ name?: string }[]> };
-      const dbs = typeof idb.databases === "function" ? await idb.databases() : [];
-      for (const db of dbs) {
-        if (!db.name) continue;
-        await new Promise<void>((resolve) => {
-          const req = indexedDB.deleteDatabase(db.name as string);
-          req.onsuccess = () => resolve();
-          req.onerror = () => resolve();
-          req.onblocked = () => resolve();
-        });
-        deleted++;
-      }
-    }
-  } catch {}
-  return `Cachés limpiadas: ${deleted} base(s) IndexedDB y ${memCount} capítulo(s) en memoria.`;
+  // Solo se vacía la caché `kv`: las notas del vault (IndexedDB) no se borran.
+  const kvCleared = await idbClearKv();
+  return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
 }
 
 function openSettingsSheet(): void {
@@ -1274,10 +1340,27 @@ function initSearch(): void {
 function init(): void {
   initTheme();
   initFont();
+  vaultView.init({
+    onBack: () => showView("home"),
+    openVerse: (file, chapter, verse) => {
+      const segmentId =
+        verse !== undefined
+          ? `100${file.padStart(2, "0")}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`
+          : null;
+      void openInReading(file, chapter, segmentId);
+    },
+    openStrong: (code) => openStrongFromVault(code),
+  });
   initSheetChrome();
   initHome();
   initReading();
   initSearch();
+
+  window.addEventListener("pagehide", () => void flushVault());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") void flushVault();
+  });
+  void ensureVaultLoaded();
 
   renderHome();
   void ensureBooks()

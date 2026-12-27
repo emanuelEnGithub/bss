@@ -482,6 +482,11 @@ function showStrongDetail(host: SheetHost, strong: string, onBack: () => void) {
 }
 
 
+/** Abre la ficha Strong V2 directamente (p. ej. desde [[π:H0430G]] del vault). «Volver» cierra la hoja. */
+export function openStrongByCode(host: SheetHost, strong: string): void {
+  showStrongDetail(host, strong, () => host.close?.());
+}
+
 /* =========================================================
  * Diccionario Strong
  * ========================================================= */
