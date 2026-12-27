@@ -7,6 +7,7 @@ import {
   loadVersions,
   loadVersionChapter,
   DEFAULT_VERSION_ID,
+  VersionUnavailableError,
   type VersionInfo,
 } from "./core/versionLoader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
@@ -178,8 +179,8 @@ function storedVersionId(): string {
 }
 
 /** Clave de caché en memoria: una entrada por versión, libro y capítulo. */
-function chapterKey(bookFile: string, chapter: number): string {
-  return `${currentVersionId}_${bookFile}_${chapter}`;
+function chapterKey(bookFile: string, chapter: number, versionId: string = currentVersionId): string {
+  return `${versionId}_${bookFile}_${chapter}`;
 }
 
 function versionInfo(id: string = currentVersionId): VersionInfo | undefined {
@@ -212,11 +213,11 @@ async function ensureVersions(): Promise<VersionInfo[]> {
   return versionsPromise;
 }
 
-async function loadChapter(bookFile: string, chapter: number): Promise<Segment[]> {
-  const key = chapterKey(bookFile, chapter);
+async function loadChapter(bookFile: string, chapter: number, versionId: string = currentVersionId): Promise<Segment[]> {
+  const key = chapterKey(bookFile, chapter, versionId);
   const cached = chapterCache.get(key);
   if (cached) return cached;
-  const segments = await loadVersionChapter(currentVersionId, bookFile, chapter);
+  const segments = await loadVersionChapter(versionId, bookFile, chapter);
   chapterCache.set(key, segments);
   return segments;
 }
@@ -584,6 +585,8 @@ async function goToChapter(
 ): Promise<void> {
   const entry = bookEntry(file);
   if (!entry) return;
+  // Versión pedida al iniciar la carga: si cambia mientras se espera, descartar el render viejo.
+  const versionAtStart = currentVersionId;
   selectedBookFile = file;
   selectedChapter = chapter;
   // Resuelve el objetivo a un número de versículo cuando es posible (ids RV1909).
@@ -606,12 +609,12 @@ async function goToChapter(
   byId("reading-canvas")?.scrollTo({ top: 0 });
 
   try {
-    const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
-    // Si el usuario navegó a otro capítulo mientras cargaba, descartar.
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    const segments = await withTimeout(loadChapter(file, chapter, versionAtStart), LOAD_TIMEOUT_MS);
+    // Si el usuario navegó a otro capítulo o cambió de versión mientras cargaba, descartar.
+    if (selectedBookFile !== file || selectedChapter !== chapter || currentVersionId !== versionAtStart) return;
 
     const intro = chapter === 1 ? await getBookIntro(file).catch(() => null) : null;
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    if (selectedBookFile !== file || selectedChapter !== chapter || currentVersionId !== versionAtStart) return;
     // Resuelve el id de segmento en la versión actual por número de versículo.
     let resolvedSegmentId: string | null = null;
     if (targetIdHint) {
@@ -636,9 +639,9 @@ async function goToChapter(
 
     // Prefetch silencioso del capítulo siguiente.
     if (next) {
-      const key = chapterKey(next.file, next.chapter);
+      const key = chapterKey(next.file, next.chapter, versionAtStart);
       if (!chapterCache.has(key)) {
-        loadChapter(next.file, next.chapter).catch(() => {});
+        loadChapter(next.file, next.chapter, versionAtStart).catch(() => {});
       }
     }
 
@@ -652,7 +655,11 @@ async function goToChapter(
     }
   } catch (err) {
     console.error(err);
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    if (selectedBookFile !== file || selectedChapter !== chapter || currentVersionId !== versionAtStart) return;
+    if (err instanceof VersionUnavailableError) {
+      renderReadingError(err.message);
+      return;
+    }
     renderReadingError(`Error cargando capítulo: ${String((err as Error).message || err)}`);
   }
 }

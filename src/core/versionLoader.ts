@@ -22,6 +22,14 @@ export interface VersionInfo {
 
 export const DEFAULT_VERSION_ID = "rv1909";
 
+/** Error cuando una versión no tiene datos para el capítulo solicitado. */
+export class VersionUnavailableError extends Error {
+  constructor() {
+    super("Versión no disponible para este capítulo");
+    this.name = "VersionUnavailableError";
+  }
+}
+
 const BASE = "/data/versions";
 const MANIFEST_KEY = "versions:manifest";
 const CHAPTER_PREFIX = "version:ch:";
@@ -71,9 +79,16 @@ export async function loadVersionChapter(
   if (Array.isArray(stored) && stored.length > 0) return stored;
 
   const resp = await fetch(`${BASE}/${versionId}/${bookFile}/${chapter}.json`);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando ${versionId} ${bookFile}:${chapter}`);
-  const segments = (await resp.json()) as Segment[];
-  if (!Array.isArray(segments)) throw new Error("El capítulo no tiene el formato esperado");
+  if (!resp.ok) throw new VersionUnavailableError();
+  // El servidor puede devolver index.html (200) en rutas ausentes: validar el JSON.
+  let segments: Segment[];
+  try {
+    const text = await resp.text();
+    segments = JSON.parse(text) as Segment[];
+  } catch {
+    throw new VersionUnavailableError();
+  }
+  if (!Array.isArray(segments)) throw new VersionUnavailableError();
 
   void idbSet(key, segments);
   return segments;

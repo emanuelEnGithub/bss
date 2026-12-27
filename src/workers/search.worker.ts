@@ -53,6 +53,23 @@ function isAborted(jobId: number, signal: AbortSignal): boolean {
   return signal.aborted || jobId !== currentJob;
 }
 
+/**
+ * Descarga un JSON y devuelve undefined si el recurso no existe. Algunos servidores
+ * (preview de Vite, hosting SPA) responden 200 con index.html en rutas ausentes; en ese
+ * caso el parseo falla y se trata como shard inexistente en vez de romper la búsqueda.
+ */
+async function fetchJsonMaybe<T>(url: string, signal: AbortSignal): Promise<T | undefined> {
+  const res = await fetch(url, { signal });
+  if (res.status === 404) return undefined;
+  if (!res.ok) throw new Error(`HTTP ${res.status} cargando datos del buscador`);
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 async function loadInvShard(prefix: string, signal: AbortSignal): Promise<Record<string, number[]> | null> {
   if (invMemory.has(prefix)) return invMemory.get(prefix) ?? null;
   const idbKey = `search:inv:${prefix}`;
@@ -62,15 +79,13 @@ async function loadInvShard(prefix: string, signal: AbortSignal): Promise<Record
     invMemory.set(prefix, stored);
     return stored;
   }
-  const res = await fetch(`${BASE}/inv/${encodeURIComponent(prefix)}.json`, { signal });
-  if (res.status === 404) {
+  const data = await fetchJsonMaybe<Record<string, number[]>>(
+    `${BASE}/inv/${encodeURIComponent(prefix)}.json`,
+    signal
+  );
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
     invMemory.set(prefix, null);
     return null;
-  }
-  if (!res.ok) throw new Error(`HTTP ${res.status} cargando índice invertido`);
-  const data = (await res.json()) as Record<string, number[]>;
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    throw new Error("Formato de índice invertido no válido");
   }
   invMemory.set(prefix, data);
   void idbSet(idbKey, data);
@@ -84,11 +99,12 @@ async function loadVerses(bookFile: string, signal: AbortSignal): Promise<Map<nu
   let tuples = await idbGet<[number, string, number, number, string][]>(idbKey);
   if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   if (!Array.isArray(tuples)) {
-    const res = await fetch(`${BASE}/verses/${encodeURIComponent(bookFile)}.json`, { signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status} cargando versículos`);
-    tuples = (await res.json()) as [number, string, number, number, string][];
-    if (!Array.isArray(tuples)) throw new Error("Formato de versículos no válido");
-    void idbSet(idbKey, tuples);
+    const data = await fetchJsonMaybe<[number, string, number, number, string][]>(
+      `${BASE}/verses/${encodeURIComponent(bookFile)}.json`,
+      signal
+    );
+    tuples = Array.isArray(data) ? data : [];
+    if (Array.isArray(data)) void idbSet(idbKey, tuples);
   }
   const map = new Map<number, VerseRow>();
   for (const t of tuples) {
