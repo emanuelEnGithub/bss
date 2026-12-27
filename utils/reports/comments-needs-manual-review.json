@@ -1,0 +1,85 @@
+{
+  "generatedAt": "2026-12-27T16:16:54.311Z",
+  "count": 6,
+  "cases": [
+    {
+      "file": "public/data/commentaries/enlightenment/45/8.json",
+      "ref": "Romanos 8:33",
+      "author": "Adam Clarke",
+      "work": "Comentario y notas críticas de la Santa Biblia",
+      "lang": "en",
+      "reason": "MIXED_AUTHORS: >=2 marcadores fuertes pero sin cortes claros en encabezados de línea",
+      "markers": [
+        "Section 6",
+        "Section 7"
+      ],
+      "snippet": "This and the two following verses contain a string of questions, most appropriately introduced and most powerfully urged, tending to show the safety of the stat"
+    },
+    {
+      "file": "public/data/commentaries/modern/20/31.json",
+      "ref": "Proverbios 31:30-31",
+      "author": "Franz Delitzsch",
+      "work": "Biblical Commentary on the Proverbs of Solomon",
+      "lang": "en",
+      "reason": "MIXED_AUTHORS: >=2 marcadores fuertes pero sin cortes claros en encabezados de línea",
+      "markers": [
+        "Chapter 1",
+        "Chapter 1"
+      ],
+      "snippet": "Ver. 31 n Give to her of the fruit of her hands ; And let her works praise her in the gates ! The fruit of her hands is the good which, by her conduct, she has "
+    },
+    {
+      "file": "public/data/commentaries/modern/29/3.json",
+      "ref": "Joel 3:1",
+      "author": "C. F. Keil y Franz Delitzsch",
+      "work": "Comentario del Antiguo Testamento",
+      "lang": "en",
+      "reason": "MIXED_AUTHORS: >=2 marcadores fuertes pero sin cortes claros en encabezados de línea",
+      "markers": [
+        "Chapter 3",
+        "Chapter 4"
+      ],
+      "snippet": "Chapter 3 is Chapter 4 in the Hebrew Bible\n\nJoe 3:1\n\nJudgment upon the World of Nations, and Glorification of Zion- Joe 3:1, Joe 3:2. “For, behold, in those day"
+    },
+    {
+      "file": "public/data/commentaries/modern/46/12.json",
+      "ref": "1 Corintios 12:31",
+      "author": "Cyrus I. Scofield",
+      "work": "Notas de referencia de la Biblia Scofield (1917)",
+      "lang": "en",
+      "reason": "MIXED_AUTHORS: >=2 marcadores fuertes pero sin cortes claros en encabezados de línea",
+      "markers": [
+        "Chapter 13",
+        "Chapter 12"
+      ],
+      "snippet": "more excellent\n\nChapter 13. continues the pneumatika begun in Chapter 12. Gifts are good, but only if ministered in love. 1 Corinthians 13:1,2. Benevolence is g"
+    },
+    {
+      "file": "public/data/commentaries/modern/46/14.json",
+      "ref": "1 Corintios 14:1",
+      "author": "Cyrus I. Scofield",
+      "work": "Notas de referencia de la Biblia Scofield (1917)",
+      "lang": "en",
+      "reason": "MIXED_AUTHORS: >=2 marcadores fuertes pero sin cortes claros en encabezados de línea",
+      "markers": [
+        "Chapter 12",
+        "Chapter 13",
+        "Chapter 14"
+      ],
+      "snippet": "rather\n\nThe subject is still the pneumatika. Chapter 12, described the gifts and the Body; Chapter 13. the love which alone gives ministry of gift any value; Ch"
+    },
+    {
+      "file": "public/data/commentaries/modern/66/16.json",
+      "ref": "Apocalipsis 16:7",
+      "author": "Albert Barnes",
+      "work": "Notas sobre el Nuevo Testamento",
+      "lang": "en",
+      "reason": "MIXED_AUTHORS: >=2 marcadores fuertes pero sin cortes claros en encabezados de línea",
+      "markers": [
+        "Chapter 19",
+        "Chapter 20"
+      ],
+      "snippet": "Verse 7. And I heard another. Evidently another angel, though this is not specified.\n\nOut of the altar. Either the angel of the altar--that is, who presided ove"
+    }
+  ]
+}

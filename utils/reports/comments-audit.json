@@ -1,0 +1,140 @@
+{
+  "generatedAt": "2026-12-27T16:17:12.631Z",
+  "commentariesDir": "public/data/commentaries",
+  "counts": {
+    "files": 4040,
+    "entries": 137686,
+    "DUP_EXACT": 0,
+    "DUP_SAMETEXT_DIFF_AUTHOR": 0,
+    "MIXED_AUTHORS": 908,
+    "AUTHOR_IS_TITLE": 0,
+    "EMPTY_OR_TINY": 1868,
+    "SCHEMA_MISSING": 0
+  },
+  "duplicateExactGroups": 0,
+  "examples": {
+    "DUP_EXACT": [],
+    "DUP_SAMETEXT_DIFF_AUTHOR": [],
+    "MIXED_AUTHORS": [
+      {
+        "file": "public/data/commentaries/enlightenment/40/19.json",
+        "ref": "Mateo 19:12",
+        "author": "Felipe Scío de San Miguel",
+        "work": "Notas a los Santos Evangelios (1790)",
+        "era": "enlightenment",
+        "hash": "2e2aa3e3",
+        "snippet": "Estos últimos son, los que queriendo imitar la pureza de los ángeles se han castrado a sí mismos de …",
+        "reasons": [
+          "known-authors:Agustín,Orígenes"
+        ]
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/40/20.json",
+        "ref": "Mateo 20:16",
+        "author": "Felipe Scío de San Miguel",
+        "work": "Notas a los Santos Evangelios (1790)",
+        "era": "enlightenment",
+        "hash": "1e6d1e4c",
+        "snippet": "Daremos aquí una breve exposición de esta parábola, para que con facilidad se pueda entender. El Pad…",
+        "reasons": [
+          "known-authors:Agustín,Gregorio"
+        ]
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/40/24.json",
+        "ref": "Mateo 24:29",
+        "author": "Felipe Scío de San Miguel",
+        "work": "Notas a los Santos Evangelios (1790)",
+        "era": "enlightenment",
+        "hash": "2bd77f28",
+        "snippet": "Después de la aflicción de aquellos días, que serán pocos por amor de los escogidos, por un efecto d…",
+        "reasons": [
+          "known-authors:Crisóstomo,Agustín"
+        ]
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/40/27.json",
+        "ref": "Mateo 27:33",
+        "author": "Felipe Scío de San Miguel",
+        "work": "Notas a los Santos Evangelios (1790)",
+        "era": "enlightenment",
+        "hash": "dff4c671",
+        "snippet": "Gólgota: se llamaba así este monte vecino a Jerusalén, o por su figura redonda a manera de cabeza, p…",
+        "reasons": [
+          "known-authors:Orígenes,Basilio,Crisóstomo"
+        ]
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/40/27.json",
+        "ref": "Mateo 27:44",
+        "author": "Felipe Scío de San Miguel",
+        "work": "Notas a los Santos Evangelios (1790)",
+        "era": "enlightenment",
+        "hash": "368b7435",
+        "snippet": "San Mateo usa aquí de una expresión figurada, poniendo el plural por el singular. Pues San Lucas dic…",
+        "reasons": [
+          "known-authors:Crisóstomo,Agustín"
+        ]
+      }
+    ],
+    "AUTHOR_IS_TITLE": [],
+    "EMPTY_OR_TINY": [
+      {
+        "file": "public/data/commentaries/enlightenment/01/13.json",
+        "ref": "Génesis 13:3-5",
+        "author": "Adam Clarke",
+        "work": "Comentario y notas críticas de la Santa Biblia",
+        "era": "enlightenment",
+        "hash": "87a7ccfa",
+        "snippet": "Beth-el - See Genesis 8.",
+        "lenEs": 0,
+        "lenEn": 24
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/02/35.json",
+        "ref": "Éxodo 35:7",
+        "author": "Adam Clarke",
+        "work": "Comentario y notas críticas de la Santa Biblia",
+        "era": "enlightenment",
+        "hash": "0ece63bd",
+        "snippet": "Rams' skins, etc. - See Exo 25:5.",
+        "lenEs": 0,
+        "lenEn": 33
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/02/35.json",
+        "ref": "Éxodo 35:8",
+        "author": "Adam Clarke",
+        "work": "Comentario y notas críticas de la Santa Biblia",
+        "era": "enlightenment",
+        "hash": "a7ee2c66",
+        "snippet": "Oil for the light - See Exo 25:6.",
+        "lenEs": 0,
+        "lenEn": 33
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/02/35.json",
+        "ref": "Éxodo 35:9-10",
+        "author": "Adam Clarke",
+        "work": "Comentario y notas críticas de la Santa Biblia",
+        "era": "enlightenment",
+        "hash": "b72f0e3c",
+        "snippet": "Onyx stones - See Exo 25:7.",
+        "lenEs": 0,
+        "lenEn": 27
+      },
+      {
+        "file": "public/data/commentaries/enlightenment/02/35.json",
+        "ref": "Éxodo 35:11",
+        "author": "Adam Clarke",
+        "work": "Comentario y notas críticas de la Santa Biblia",
+        "era": "enlightenment",
+        "hash": "e56cf357",
+        "snippet": "The tabernacle - See Exo 25:8.",
+        "lenEs": 0,
+        "lenEn": 30
+      }
+    ],
+    "SCHEMA_MISSING": []
+  }
+}
