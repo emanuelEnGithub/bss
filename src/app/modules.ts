@@ -1,6 +1,16 @@
+import { register as registerSearch } from "../features/search/index.ts";
+import { register as registerTools } from "../features/tools/index.ts";
+import { register as registerVault } from "../features/vault/index.ts";
+import { register as registerHome } from "../features/home/index.ts";
+import { register as registerSettings } from "../features/settings/index.ts";
 import { register as registerReading } from "../features/reading/index.ts";
 
 /** Única lista de features de la app. Una línea por feature. */
 export function registerModules(): void {
+  registerSearch();
+  registerTools();
+  registerVault();
+  registerHome();
+  registerSettings();
   registerReading();
 }

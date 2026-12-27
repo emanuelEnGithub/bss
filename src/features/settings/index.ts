@@ -1,0 +1,110 @@
+import { clearSearchCache } from "../../core/search/lexical.ts";
+import { idbClearKv } from "../../core/cache/idb.ts";
+import { listVaultNotes } from "../../core/vault/store.ts";
+import { state } from "../../app/state.ts";
+import { escapeHtml, isDebug, byId } from "../../app/data.ts";
+import { currentTheme, setTheme, changeFontSize, lastReadLabel } from "../../app/prefs.ts";
+import { openSheetView } from "../../app/sheet.ts";
+import { registerAction } from "../../app/registry.ts";
+function diagHtml(): string {
+  const rows: [string, string][] = [
+    ["Vista actual", state.currentView],
+    ["Libros en índice", String(state.books.length)],
+    ["Capítulos en memoria", String(state.chapterCache.size)],
+    ["Buscador", state.searchResults.length ? `${state.searchResults.length} resultados` : state.searchQuery ? "sin resultados" : "inactivo"],
+    ["Última lectura", lastReadLabel()],
+    ["Tema", currentTheme()],
+    ["Tamaño de letra", `${state.fontSize}px`],
+    ["Notas guardadas", String(listVaultNotes().length)],
+    ["Modo debug", isDebug() ? "?debug=1 activo" : "no"],
+    ["Service Worker", "serviceWorker" in navigator ? (navigator.serviceWorker.controller ? "activo" : "disponible") : "no soportado"],
+    ["IndexedDB", "indexedDB" in window ? "disponible" : "no soportado"],
+  ];
+  return `<div class="diag-list">${rows
+    .map(([k, v]) => `<div class="diag-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(v)}</span></div>`)
+    .join("")}</div>`;
+}
+
+function openDiagSheet(): void {
+  openSheetView("Diagnóstico", diagHtml());
+}
+
+async function clearCaches(): Promise<string> {
+  const memCount = state.chapterCache.size;
+  state.chapterCache.clear();
+  clearSearchCache();
+  // Solo se vacía la caché `kv`: las notas del vault (IndexedDB) no se borran.
+  const kvCleared = await idbClearKv();
+  return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
+}
+
+function openSettingsSheet(): void {
+  const theme = currentTheme();
+  const html = `
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Tema</div>
+        <div class="setting-desc">Oscuro por defecto</div>
+      </div>
+      <div class="segmented" role="group" aria-label="Tema">
+        <button data-setting="theme" data-value="dark" class="${theme === "dark" ? "active" : ""}">Oscuro</button>
+        <button data-setting="theme" data-value="light" class="${theme === "light" ? "active" : ""}">Claro</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Tamaño de letra</div>
+        <div class="setting-desc">Texto de lectura</div>
+      </div>
+      <div class="stepper">
+        <button data-font="dec" aria-label="Reducir letra">−</button>
+        <span id="font-size-val">${state.fontSize} px</span>
+        <button data-font="inc" aria-label="Aumentar letra">+</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <div>
+        <div class="setting-label">Cachés</div>
+        <div class="setting-desc">Datos temporales del buscador y de los capítulos</div>
+      </div>
+      <button class="m3-btn btn-tonal" data-action="clear-cache">Limpiar</button>
+    </div>
+    <div class="cache-status" id="cache-status"></div>
+    <div class="sheet-section-label">Diagnóstico</div>
+    ${diagHtml()}`;
+
+  openSheetView("Configuración", html, {
+    click: (e) => {
+      const target = e.target as Element;
+      const themeBtn = target.closest("[data-setting='theme']");
+      if (themeBtn) {
+        const value = themeBtn.getAttribute("data-value");
+        if (value === "light" || value === "dark") {
+          setTheme(value);
+          openSettingsSheet();
+        }
+        return;
+      }
+      const fontBtn = target.closest("[data-font]");
+      if (fontBtn) {
+        changeFontSize(fontBtn.getAttribute("data-font") === "inc" ? 1 : -1);
+        const val = byId("font-size-val");
+        if (val) val.textContent = `${state.fontSize} px`;
+        return;
+      }
+      const clearBtn = target.closest("[data-action='clear-cache']");
+      if (clearBtn) {
+        const status = byId("cache-status");
+        if (status) status.textContent = "Limpiando…";
+        void clearCaches().then((msg) => {
+          const st = byId("cache-status");
+          if (st) st.textContent = msg;
+        });
+      }
+    },
+  });
+}
+export function register(): void {
+  registerAction("settings:open", () => openSettingsSheet());
+  registerAction("settings:diag", () => openDiagSheet());
+}

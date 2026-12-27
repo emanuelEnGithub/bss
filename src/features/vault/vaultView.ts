@@ -3,9 +3,9 @@
  * popover de triggers (@, @@, π), backlinks, tags usados, búsqueda global con filtros,
  * export/import .md y navegación a Lectura / Strong V2.
  */
-import { loadRV1909Chapter } from "../core/rv1909Loader.ts";
-import { loadVersionChapter } from "../core/versionLoader.ts";
-import { canonicalStrongCode, lookupStrong } from "../core/interlinear.ts";
+import { loadRV1909Chapter } from "../../core/rv1909Loader.ts";
+import { loadVersionChapter } from "../../core/versionLoader.ts";
+import { canonicalStrongCode, lookupStrong } from "../../core/interlinear.ts";
 import {
   createVaultNote,
   deleteVaultNote,
@@ -22,7 +22,7 @@ import {
   scheduleVaultNoteSave,
   searchVaultNotes,
   type VaultNote,
-} from "../core/vault/store.ts";
+} from "../../core/vault/store.ts";
 import {
   escapeMdHtml,
   linkDisplayText,
@@ -30,16 +30,16 @@ import {
   renderMarkdown,
   slugify,
   type ParsedLink,
-} from "../core/vault/markdown.ts";
-import { normalizeName, parseRefTarget, resolveVersion } from "../core/vault/refs.ts";
-import { skeletonHtml } from "./skeleton.ts";
+} from "../../core/vault/markdown.ts";
+import { normalizeName, parseRefTarget, resolveVersion } from "../../core/vault/refs.ts";
+import { skeletonHtml } from "../../ui/skeleton.ts";
 import {
   applyTrigger,
   detectTrigger,
   suggestForTrigger,
   type TriggerMatch,
   type TriggerSuggestion,
-} from "../core/vault/triggers.ts";
+} from "../../core/vault/triggers.ts";
 
 export interface VaultViewHost {
   onBack: () => void;
