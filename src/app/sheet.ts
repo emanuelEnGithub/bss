@@ -1,5 +1,7 @@
 import { scheduleVerseNoteSave, flushVault } from "../core/vault/store.ts";
-import { byId } from "./data.ts";
+import type { SheetHost } from "../ui/interlinearSheet.ts";
+import { byId, bookEntry, loadChapter } from "./data.ts";
+import { runAction } from "./registry.ts";
 import { bumpSheetToken, state } from "./state.ts";
 
 /** Host único de la hoja inferior (bottom sheet): abrir, cerrar y chrome común. */
@@ -46,6 +48,32 @@ export function closeSheet(): void {
   sheet.classList.remove("sheet-full");
   sheet.classList.remove("open");
   sheet.setAttribute("aria-hidden", "true");
+}
+
+async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
+  try {
+    const segments = await loadChapter(file, chapter);
+    const seg = segments.find((s) => s.number === verse);
+    closeSheet();
+    await runAction("reading:open", file, chapter, seg ? seg.id : null);
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+/** Host que reciben las hojas de herramientas para pintar su contenido y navegar. */
+export function makeSheetHost(): SheetHost {
+  return {
+    setSheet: (title, html, handler) => {
+      openSheetView(title, html, { click: (e) => handler(e) });
+      return getSheetToken();
+    },
+    token: () => getSheetToken(),
+    body: () => byId("sheet-body"),
+    openVerse: (file, chapter, verse) => void openVerseFromConcordance(file, chapter, verse),
+    verseLabel: (file, chapter, verse) => `${bookEntry(file)?.bookName || file} ${chapter}:${verse}`,
+    close: () => closeSheet(),
+  };
 }
 
 export function initSheetChrome(): void {
