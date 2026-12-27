@@ -18,6 +18,29 @@ import {
   canonicalStrongCode,
   concordanceShard,
 } from "../src/core/interlinear.ts";
+import {
+  parseRefTarget,
+  formatRefLabel,
+  resolveVersion,
+  refFromSegmentId,
+} from "../src/core/vault/refs.ts";
+import {
+  parseLinks,
+  extractTags,
+  renderMarkdown,
+  noteToMarkdown,
+  parseFrontmatter,
+  deriveTitle,
+  plainTextFromMarkdown,
+  slugify,
+} from "../src/core/vault/markdown.ts";
+import {
+  detectTrigger,
+  applyTrigger,
+  rankStrong,
+  suggestVersions,
+} from "../src/core/vault/triggers.ts";
+import { parseVaultSearch, displayTitle } from "../src/core/vault/store.ts";
 
 const root = process.cwd();
 const json = (rel) => JSON.parse(readFileSync(path.join(root, rel), "utf8"));
@@ -145,4 +168,113 @@ test("buscador: consulta «crio» devuelve 30 resultados (lógica del worker)", 
   assert.equal(ids.size, 30);
   const verses = json("public/data/rv1909/search/verses/01.json");
   assert.ok(verses.some((v) => ids.has(v[0])));
+});
+
+/* ---------- Vault Obsidian bíblico ---------- */
+
+test("vault: referencias bíblicas, abreviaturas y versiones", () => {
+  const gn = parseRefTarget("Gn 1:1");
+  assert.equal(gn.book.file, "01");
+  assert.equal(gn.chapter, 1);
+  assert.equal(gn.verse, 1);
+  assert.equal(formatRefLabel(gn), "Gn 1:1");
+  assert.equal(parseRefTarget("Génesis 1").chapter, 1);
+  assert.equal(parseRefTarget("Génesis 1").verse, undefined);
+  assert.equal(parseRefTarget("1 Co 13:4").book.file, "46");
+  assert.equal(parseRefTarget("Gn 1:1").book.name, "Génesis");
+  assert.equal(parseRefTarget("texto cualquiera"), null);
+  assert.equal(refFromSegmentId("10001001001"), "Génesis 1:1");
+  assert.equal(refFromSegmentId("10066022021"), "Apocalipsis 22:21");
+  assert.equal(resolveVersion("@RV1909").available, true);
+  assert.equal(resolveVersion("BES").available, false);
+});
+
+test("vault: wikilinks y embeds se clasifican (ref, versión, Strong, nota)", () => {
+  const links = parseLinks(
+    "[[Gn 1:1]] [[Gn 1]] [[@RV1909]] [[π:h430g]] [[Mi nota]] ![[Gn 1:1|BES]]"
+  );
+  assert.deepEqual(
+    links.map((l) => [l.type, l.key, Boolean(l.embed)]),
+    [
+      ["ref", "Gn 1:1", false],
+      ["ref", "Gn 1", false],
+      ["version", "RV1909", false],
+      ["strong", "H0430G", false],
+      ["note", "Mi nota", false],
+      ["ref", "Gn 1:1", true],
+    ]
+  );
+  assert.equal(links[5].alias, "BES");
+  assert.ok(!parseLinks("`[[Gn 1:1]]`").length);
+});
+
+test("vault: tags #estudio fuera de código y frontmatter YAML de ida y vuelta", () => {
+  const tags = extractTags("Hola #estudio y #Fe.\n`#no`\n```\n#tampoco\n```\n#123");
+  assert.deepEqual(tags, ["estudio", "fe"]);
+  const md = noteToMarkdown({ title: "Estudio de la creación", bodyMd: "Cuerpo #estudio", ref: "Gn 1:1", tags: ["estudio", "fe"] });
+  assert.ok(md.startsWith("---\ntitle: \"Estudio de la creación\"\nref: \"Gn 1:1\"\ntags: [estudio, fe]\n---\n"));
+  const parsed = parseFrontmatter(md);
+  assert.equal(parsed.frontmatter.title, "Estudio de la creación");
+  assert.equal(parsed.frontmatter.ref, "Gn 1:1");
+  assert.deepEqual(parsed.frontmatter.tags, ["estudio", "fe"]);
+  assert.equal(parsed.body.trim(), "Cuerpo #estudio");
+  const block = parseFrontmatter("---\ntitle: Otra\ntags:\n  - estudio\n  - fe\n---\nTexto");
+  assert.deepEqual(block.frontmatter.tags, ["estudio", "fe"]);
+});
+
+test("vault: render Markdown seguro con wikilinks y embeds", () => {
+  const html = renderMarkdown("# Título\n\nTexto **fuerte** con [[Gn 1:1|enlace]] y <script>alert(1)</script>.\n\n- uno\n- dos\n\n![[Gn 1:1|RV1909]]", {
+    linkHtml: (l) => `<a data-type="${l.type}" data-key="${l.key}">${l.alias || l.key}</a>`,
+    embedHtml: (l) => `<div class="embed" data-version="${l.alias}">${l.key}</div>`,
+  });
+  assert.match(html, /<h1 class="md-h md-h1">Título<\/h1>/);
+  assert.match(html, /<strong>fuerte<\/strong>/);
+  assert.match(html, /<a data-type="ref" data-key="Gn 1:1">enlace<\/a>/);
+  assert.match(html, /<div class="embed" data-version="RV1909">Gn 1:1<\/div>/);
+  assert.ok(!html.includes("<script>"));
+  assert.match(html, /&lt;script&gt;/);
+  assert.match(html, /<li>uno<\/li>/);
+});
+
+test("vault: título, texto plano y slug de exportación", () => {
+  assert.equal(deriveTitle("# Mi estudio\n\nTexto"), "Mi estudio");
+  assert.equal(displayTitle({ title: "", bodyMd: "", ref: "Gn 1:1" }), "Gn 1:1");
+  assert.equal(plainTextFromMarkdown("# Hola\n\n**Texto** con [[Gn 1:1|enlace]] y #fe"), "Hola Texto con enlace y #fe");
+  assert.equal(slugify("Estudio de la creación"), "estudio-de-la-creacion");
+});
+
+test("vault: triggers @, @@ y π (detección, inserción y sugerencias)", () => {
+  assert.deepEqual(detectTrigger("lee @Gn 1:1", 11), { kind: "ref", start: 4, end: 11, query: "Gn 1:1" });
+  assert.deepEqual(detectTrigger("@@BES", 5), { kind: "version", start: 0, end: 5, query: "BES" });
+  assert.deepEqual(detectTrigger("@@", 2), { kind: "version", start: 0, end: 2, query: "" });
+  assert.deepEqual(detectTrigger("πH0430", 6), { kind: "strong", start: 0, end: 6, query: "H0430" });
+  assert.equal(detectTrigger("email@dominio", 13), null);
+  assert.equal(detectTrigger("[[@RV", 6), null);
+  const m = detectTrigger("lee @Gn 1:1", 11);
+  assert.deepEqual(applyTrigger("lee @Gn 1:1", m, "[[Gn 1:1]]"), { value: "lee [[Gn 1:1]]", cursor: 14 });
+  assert.equal(suggestVersions("RV")[0].insertion, "[[@RV1909]]");
+  assert.equal(suggestVersions("BES")[0].insertion, "[[@BES]]");
+});
+
+test("vault: π busca Strong ES por código, lema y glosa", () => {
+  const { entries } = json("public/data/strongs/es/vault-search.json");
+  assert.ok(entries.length > 14000);
+  assert.equal(rankStrong(entries, "H0430G")[0].code, "H0430");
+  assert.equal(rankStrong(entries, "G2980")[0].code, "G2980");
+  assert.ok(rankStrong(entries, "hablar").some((r) => r.code === "G2980"));
+  assert.equal(rankStrong(entries, "agape")[0].code, "G0026");
+  assert.equal(rankStrong(entries, "αγαπη")[0].code, "G0026");
+  assert.equal(rankStrong(entries, "H0430G", 1)[0].gloss, "seres celestiales");
+});
+
+test("vault: búsqueda global con filtros tag, ref, strong y version", () => {
+  const q = parseVaultSearch("tag:#estudio ref:Gn 1:1 strong:h430g version:rv1909 creación");
+  assert.deepEqual(q.filters.tags, ["estudio"]);
+  assert.deepEqual(q.filters.refs, ["Gn 1:1"]);
+  assert.deepEqual(q.filters.strongs, ["H0430G"]);
+  assert.deepEqual(q.filters.versions, ["RV1909"]);
+  assert.deepEqual(q.filters.terms, ["creacion"]);
+  const bare = parseVaultSearch("#fe");
+  assert.deepEqual(bare.filters.tags, ["fe"]);
+  assert.deepEqual(bare.filters.terms, []);
 });
