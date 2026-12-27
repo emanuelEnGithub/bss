@@ -43,6 +43,7 @@ import {
 } from "../src/core/vault/triggers.ts";
 import { parseVaultSearch, displayTitle } from "../src/core/vault/store.ts";
 import { renderMarkdown as renderIntroMarkdown, renderIntroImages } from "../src/core/markdown.ts";
+import { diffWords } from "../src/core/diff.ts";
 
 const root = process.cwd();
 const json = (rel) => JSON.parse(readFileSync(path.join(root, rel), "utf8"));
@@ -334,7 +335,7 @@ test("vault: referencias bíblicas, abreviaturas y versiones", () => {
   assert.equal(refFromSegmentId("10001001001"), "Génesis 1:1");
   assert.equal(refFromSegmentId("10066022021"), "Apocalipsis 22:21");
   assert.equal(resolveVersion("@RV1909").available, true);
-  assert.equal(resolveVersion("BES").available, false);
+  assert.equal(resolveVersion("BES").available, true);
 });
 
 test("vault: wikilinks y embeds se clasifican (ref, versión, Strong, nota)", () => {
@@ -413,6 +414,30 @@ test("vault: π busca Strong ES por código, lema y glosa", () => {
   assert.equal(rankStrong(entries, "agape")[0].code, "G0026");
   assert.equal(rankStrong(entries, "αγαπη")[0].code, "G0026");
   assert.equal(rankStrong(entries, "H0430G", 1)[0].gloss, "seres celestiales");
+});
+
+test("diff: same, add, del y vacío", () => {
+  const same = diffWords("hola mundo", "hola mundo");
+  assert.deepEqual(same, [{ kind: "same", text: "hola mundo" }]);
+  const add = diffWords("hola", "hola mundo");
+  assert.ok(add.some((p) => p.kind === "add" && p.text === "mundo"));
+  const del = diffWords("hola mundo", "hola");
+  assert.ok(del.some((p) => p.kind === "del" && p.text === "mundo"));
+  assert.deepEqual(diffWords("", ""), []);
+});
+
+test("versiones: manifiesto con 5 versiones nuevas", () => {
+  const manifest = json("public/data/versions/manifest.json");
+  assert.equal(manifest.versions.length, 5);
+  const ids = manifest.versions.map((v) => v.id);
+  assert.deepEqual(ids, ["rv1865", "oso1569", "vbl", "blm", "bes"]);
+});
+
+test("versiones: muestra de capítulo RV1865 con segmentos y número", () => {
+  const segs = json("public/data/versions/rv1865/01/1.json");
+  assert.ok(Array.isArray(segs) && segs.length > 0);
+  assert.ok(segs[0].id && typeof segs[0].number === "number");
+  assert.equal(segs[0].number, 1);
 });
 
 test("vault: búsqueda global con filtros tag, ref, strong y version", () => {

@@ -99,10 +99,14 @@ export interface VersionDef {
   available: boolean;
 }
 
-/** Versiones conocidas por el vault. Solo RV1909 trae texto en este dispositivo. */
+/** Versiones conocidas por el vault. Las 6 están instaladas en este dispositivo. */
 export const VERSIONS: VersionDef[] = [
   { code: "RV1909", name: "Reina Valera 1909", available: true },
-  { code: "BES", name: "BES (sin texto instalado)", available: false },
+  { code: "RV1865", name: "Reina-Valera 1865", available: true },
+  { code: "Oso1569", name: "Biblia del Oso 1569", available: true },
+  { code: "VBL", name: "Versión Biblia Libre", available: true },
+  { code: "BLM", name: "Santa Biblia Libre para el Mundo", available: true },
+  { code: "BES", name: "La Biblia en Español Sencillo", available: true },
 ];
 
 const VERSION_ALIASES: Record<string, string> = {
@@ -110,6 +114,10 @@ const VERSION_ALIASES: Record<string, string> = {
   RV: "RV1909",
   RVR: "RV1909",
   RVR60: "RV1909",
+  RV1865: "RV1865",
+  OSO1569: "Oso1569",
+  VBL: "VBL",
+  BLM: "BLM",
   BES: "BES",
 };
 

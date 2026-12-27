@@ -1,6 +1,7 @@
 import {
   loadRV1909Index,
   loadRV1909Chapter,
+  parseIndexReference,
 } from "./core/rv1909Loader.ts";
 import {
   loadVersions,
@@ -468,7 +469,8 @@ function initHome(): void {
   byId("hero-chat-btn")?.addEventListener("click", openChatSheet);
   byId("hero-read-btn")?.addEventListener("click", () => {
     const v = heroVerse();
-    void openInReading(v.file, v.chapter, v.id);
+    const parsed = parseIndexReference(v.id);
+    void openInReading(v.file, v.chapter, parsed?.verse ?? v.id);
   });
 }
 
@@ -575,12 +577,26 @@ function renderReadingError(message: string): void {
   });
 }
 
-async function goToChapter(file: string, chapter: number, targetSegmentId: string | null = null): Promise<void> {
+async function goToChapter(
+  file: string,
+  chapter: number,
+  target: string | number | null = null
+): Promise<void> {
   const entry = bookEntry(file);
   if (!entry) return;
   selectedBookFile = file;
   selectedChapter = chapter;
-  selectedSegmentId = targetSegmentId;
+  // Resuelve el objetivo a un número de versículo cuando es posible (ids RV1909).
+  let targetVerse: number | null = null;
+  let targetIdHint: string | null = null;
+  if (typeof target === "number" && Number.isFinite(target)) {
+    targetVerse = target;
+  } else if (typeof target === "string" && target) {
+    targetIdHint = target;
+    const parsed = parseIndexReference(target);
+    if (parsed && typeof parsed.verse === "number") targetVerse = parsed.verse;
+  }
+  selectedSegmentId = targetIdHint;
 
   setReadingHeader(entry.bookName, chapter);
   setDockLoading();
@@ -596,6 +612,17 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
 
     const intro = chapter === 1 ? await getBookIntro(file).catch(() => null) : null;
     if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    // Resuelve el id de segmento en la versión actual por número de versículo.
+    let resolvedSegmentId: string | null = null;
+    if (targetIdHint) {
+      const byIdHint = segments.find((s) => s.id === targetIdHint);
+      if (byIdHint) resolvedSegmentId = byIdHint.id;
+    }
+    if (!resolvedSegmentId && targetVerse !== null) {
+      const byVerse = segments.find((s) => s.number === targetVerse);
+      if (byVerse) resolvedSegmentId = byVerse.id;
+    }
+    selectedSegmentId = resolvedSegmentId;
     const introHtml = intro
       ? `<div class="chapter-intro-row"><button type="button" class="chip chapter-intro-btn" data-action="chapter-intro" data-intro-file="${escapeHtml(file)}">Introducción a ${escapeHtml(entry.bookName)}</button></div>`
       : "";
@@ -617,9 +644,9 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
 
     const canvas = byId("reading-canvas");
     if (canvas) canvas.scrollTop = 0;
-    if (targetSegmentId && canvas) {
+    if (resolvedSegmentId && canvas) {
       requestAnimationFrame(() => {
-        const el = canvas.querySelector(`[data-segment-id="${targetSegmentId}"]`);
+        const el = canvas.querySelector(`[data-segment-id="${resolvedSegmentId}"]`);
         el?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
     }
@@ -630,7 +657,7 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
   }
 }
 
-async function openInReading(file: string, chapter: number, targetSegmentId: string | null = null): Promise<void> {
+async function openInReading(file: string, chapter: number, target: string | number | null = null): Promise<void> {
   showView("lectura");
   lecturaCargada = true;
   try {
@@ -639,7 +666,7 @@ async function openInReading(file: string, chapter: number, targetSegmentId: str
       renderReadingError(`No se encontró el libro ${file}.`);
       return;
     }
-    await goToChapter(file, chapter, targetSegmentId);
+    await goToChapter(file, chapter, target);
   } catch (err) {
     console.error(err);
     renderReadingError(`No se pudo abrir el capítulo: ${String((err as Error).message || err)}`);
@@ -664,7 +691,7 @@ async function applySelectedCrossrefs(): Promise<void> {
   if (!file || chapter === null || !segId) return;
   const container = byId("verses-container");
   if (!container) return;
-  const seg = chapterCache.get(`${file}_${chapter}`)?.find((s) => s.id === segId);
+  const seg = chapterCache.get(chapterKey(file, chapter))?.find((s) => s.id === segId);
   if (!seg) return;
   let refs: Crossref[] = [];
   try {
@@ -708,8 +735,7 @@ function onVersesClick(e: Event): void {
     const chapter = parseInt(xrefLink.getAttribute("data-chapter") || "", 10);
     const verse = parseInt(xrefLink.getAttribute("data-verse") || "", 10);
     if (file && Number.isFinite(chapter) && Number.isFinite(verse)) {
-      const segId = `100${file}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`;
-      void openInReading(file, chapter, segId);
+      void openInReading(file, chapter, verse);
     }
     return;
   }
@@ -1674,11 +1700,7 @@ function init(): void {
   vaultView.init({
     onBack: () => showView("home"),
     openVerse: (file, chapter, verse) => {
-      const segmentId =
-        verse !== undefined
-          ? `100${file.padStart(2, "0")}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`
-          : null;
-      void openInReading(file, chapter, segmentId);
+      void openInReading(file, chapter, verse !== undefined ? verse : null);
     },
     openStrong: (code) => openStrongFromVault(code),
   });
