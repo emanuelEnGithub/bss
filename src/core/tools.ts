@@ -1,6 +1,5 @@
 import type { Segment } from "./types";
-
-const NOTES_KEY = "study-suite-notes";
+import { getVerseNoteText, scheduleVerseNoteSave } from "./vault/store.ts";
 
 export interface ToolDef {
   id: string;
@@ -15,21 +14,14 @@ export function escapeHtml(str: string): string {
   return div.innerHTML;
 }
 
+/** Texto de la nota de un versículo (vault IndexedDB, id `verse-<segmentId>`). */
 export function getNote(segmentId: string): string {
-  try {
-    const notes = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}");
-    return typeof notes[segmentId] === "string" ? notes[segmentId] : "";
-  } catch {
-    return "";
-  }
+  return getVerseNoteText(segmentId);
 }
 
+/** Guarda la nota de un versículo en el vault (debounce ~400 ms + diario síncrono). */
 export function saveNote(segmentId: string, note: string): void {
-  try {
-    const notes = JSON.parse(localStorage.getItem(NOTES_KEY) || "{}");
-    notes[segmentId] = note;
-    localStorage.setItem(NOTES_KEY, JSON.stringify(notes));
-  } catch {}
+  scheduleVerseNoteSave(segmentId, note);
 }
 
 const MENU_TOOL_IDS = ["notas", "diccionario", "similares", "comparar", "strong"];
@@ -60,7 +52,10 @@ const TOOLS: ToolDef[] = [
     render: (segmentId) =>
       `<textarea class="note-input" data-segment-id="${segmentId}" placeholder="Escribe una nota...">${escapeHtml(
         getNote(segmentId)
-      )}</textarea>`,
+      )}</textarea>
+      <div class="note-tool-actions">
+        <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Vault</button>
+      </div>`,
   },
   {
     id: "diccionario",

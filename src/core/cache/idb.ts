@@ -1,14 +1,31 @@
 /**
- * Caché persistente mínima sobre IndexedDB (sin dependencias).
- * Guarda valores JSON por clave. Si IndexedDB no está disponible o falla,
- * las operaciones se resuelven sin error (la app sigue usando memoria/red).
+ * Caché persistente mínima sobre IndexedDB (sin dependencias) y almacenes del vault.
+ *
+ * Base de datos `bbs-cache`:
+ *   kv          caché clave → JSON (índice RV1909, capítulos, léxico, concordancia…)
+ *   notes       notas del vault { id, title, bodyMd, ref?, tags[], plainText, createdAt, updatedAt }
+ *   note_links  enlaces salientes { id, sourceId, targetType, targetKey }
+ *   note_tags   etiquetas usadas { tag, count }
+ *
+ * Si IndexedDB no está disponible o falla, la caché `kv` se resuelve sin error
+ * y los almacenes del vault usan un respaldo en memoria + localStorage.
  */
 
 const DB_NAME = "bbs-cache";
 const STORE = "kv";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
+
+export const STORE_NOTES = "notes";
+export const STORE_LINKS = "note_links";
+export const STORE_TAGS = "note_tags";
+const VAULT_STORES = [STORE_NOTES, STORE_LINKS, STORE_TAGS] as const;
+type VaultStore = (typeof VAULT_STORES)[number];
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+function isVaultStore(store: string): store is VaultStore {
+  return (VAULT_STORES as readonly string[]).includes(store);
+}
 
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -19,8 +36,28 @@ function openDb(): Promise<IDBDatabase | null> {
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+          if (!db.objectStoreNames.contains(STORE_NOTES)) {
+            db.createObjectStore(STORE_NOTES, { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains(STORE_LINKS)) {
+            const links = db.createObjectStore(STORE_LINKS, { keyPath: "id" });
+            links.createIndex("sourceId", "sourceId", { unique: false });
+          }
+          if (!db.objectStoreNames.contains(STORE_TAGS)) {
+            db.createObjectStore(STORE_TAGS, { keyPath: "tag" });
+          }
         };
-        req.onsuccess = () => resolve(req.result);
+        req.onsuccess = () => {
+          const db = req.result;
+          // Si otra pestaña necesita actualizar el esquema, ceder la conexión.
+          db.onversionchange = () => {
+            try {
+              db.close();
+            } catch {}
+            dbPromise = null;
+          };
+          resolve(db);
+        };
         req.onerror = () => resolve(null);
         req.onblocked = () => resolve(null);
       } catch {
@@ -80,4 +117,170 @@ export async function idbSet<T>(key: string, value: T): Promise<void> {
 /** Elimina una clave. No lanza error si IndexedDB falla. */
 export async function idbDelete(key: string): Promise<void> {
   await runRequest("readwrite", (store) => store.delete(key));
+}
+
+/** Vacía el almacén de caché `kv` sin tocar las notas del vault. Devuelve true si funcionó. */
+export async function idbClearKv(): Promise<boolean> {
+  const db = await openDb();
+  if (!db) return false;
+  return new Promise<boolean>((resolve) => {
+    try {
+      if (!db.objectStoreNames.contains(STORE)) {
+        resolve(false);
+        return;
+      }
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).clear();
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
+}
+
+/* ---------- Respaldo en memoria + localStorage si no hay IndexedDB ---------- */
+
+const FALLBACK_KEY = "bbs-vault-fallback";
+type FallbackData = Partial<Record<VaultStore, Record<string, any>>>;
+let fallbackCache: FallbackData | null = null;
+
+function fallbackData(): FallbackData {
+  if (fallbackCache) return fallbackCache;
+  fallbackCache = {};
+  try {
+    const raw = localStorage.getItem(FALLBACK_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") fallbackCache = parsed as FallbackData;
+    }
+  } catch {}
+  return fallbackCache;
+}
+
+function persistFallback(): void {
+  try {
+    localStorage.setItem(FALLBACK_KEY, JSON.stringify(fallbackCache || {}));
+  } catch {}
+}
+
+function fallbackBucket(store: VaultStore): Record<string, any> {
+  const data = fallbackData();
+  if (!data[store]) data[store] = {};
+  return data[store] as Record<string, any>;
+}
+
+function fallbackKey(store: VaultStore, value: any): string {
+  if (store === STORE_NOTES) return String(value?.id ?? "");
+  if (store === STORE_LINKS) return String(value?.id ?? "");
+  return String(value?.tag ?? "");
+}
+
+/* ---------- Almacenes del vault (IndexedDB con respaldo) ---------- */
+
+function runStoreRequest<T>(
+  store: VaultStore,
+  mode: IDBTransactionMode,
+  fn: (s: IDBObjectStore) => IDBRequest
+): Promise<T | undefined> {
+  return openDb().then(
+    (db) =>
+      new Promise<T | undefined>((resolve) => {
+        if (!db) {
+          resolve(undefined);
+          return;
+        }
+        try {
+          if (!db.objectStoreNames.contains(store)) {
+            resolve(undefined);
+            return;
+          }
+          const tx = db.transaction(store, mode);
+          const req = fn(tx.objectStore(store));
+          req.onsuccess = () => resolve(req.result as T);
+          req.onerror = () => resolve(undefined);
+          tx.onabort = () => resolve(undefined);
+        } catch {
+          resolve(undefined);
+        }
+      })
+  );
+}
+
+/** Devuelve todos los registros de un almacén del vault. */
+export async function storeGetAll<T>(store: string): Promise<T[]> {
+  const db = await openDb();
+  if (!db) {
+    if (!isVaultStore(store)) return [];
+    return Object.values(fallbackBucket(store)) as T[];
+  }
+  const result = await runStoreRequest<T[]>(store as VaultStore, "readonly", (s) => s.getAll());
+  if (Array.isArray(result)) return result;
+  if (!isVaultStore(store)) return [];
+  return Object.values(fallbackBucket(store)) as T[];
+}
+
+async function putMany(store: VaultStore, values: any[]): Promise<void> {
+  if (values.length === 0) return;
+  const db = await openDb();
+  if (!db) {
+    const bucket = fallbackBucket(store);
+    for (const v of values) bucket[fallbackKey(store, v)] = v;
+    persistFallback();
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    try {
+      if (!db.objectStoreNames.contains(store)) {
+        resolve();
+        return;
+      }
+      const tx = db.transaction(store, "readwrite");
+      const os = tx.objectStore(store);
+      for (const v of values) os.put(v);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+/** Guarda uno o varios registros en un almacén del vault. */
+export async function storePut<T>(store: string, value: T | T[]): Promise<void> {
+  if (!isVaultStore(store)) return;
+  const values = Array.isArray(value) ? value : [value];
+  await putMany(store, values);
+}
+
+/** Elimina claves de un almacén del vault. */
+export async function storeDelete(store: string, keys: string | string[]): Promise<void> {
+  if (!isVaultStore(store)) return;
+  const list = Array.isArray(keys) ? keys : [keys];
+  if (list.length === 0) return;
+  const db = await openDb();
+  if (!db) {
+    const bucket = fallbackBucket(store);
+    for (const k of list) delete bucket[k];
+    persistFallback();
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    try {
+      if (!db.objectStoreNames.contains(store)) {
+        resolve();
+        return;
+      }
+      const tx = db.transaction(store, "readwrite");
+      const os = tx.objectStore(store);
+      for (const k of list) os.delete(k);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
 }
