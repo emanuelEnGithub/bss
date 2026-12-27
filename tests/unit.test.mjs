@@ -42,6 +42,7 @@ import {
   suggestVersions,
 } from "../src/core/vault/triggers.ts";
 import { parseVaultSearch, displayTitle } from "../src/core/vault/store.ts";
+import { dedupeCommentaryEntries } from "../src/core/commentaries.ts";
 import { renderMarkdown as renderIntroMarkdown, renderIntroImages } from "../src/core/markdown.ts";
 
 const root = process.cwd();
@@ -224,6 +225,76 @@ test("comentarios: esquema por temporada, español en Génesis 1:2 y Juan 3:16, 
   }
 });
 
+test("comentarios: deduplicación de ediciones inglesas y textos casi idénticos", () => {
+  const entries = (era, book, chapter) => json(`public/data/commentaries/${era}/${book}/${chapter}.json`).entries;
+
+  const mateo = dedupeCommentaryEntries(entries("medieval", "40", 11), 1);
+  assert.equal(mateo.length, 1);
+  assert.equal(mateo[0].author, "Tomás de Aquino");
+  assert.equal(mateo[0].work, "Catena Aurea: los Evangelios según los Padres");
+  assert.equal(mateo[0].lang, "es");
+  assert.ok(mateo[0].text_es && mateo[0].text_es.length > 0);
+
+  const jfb = dedupeCommentaryEntries(entries("modern", "40", 11), 1);
+  assert.ok(jfb.some((e) => e.author === "Robert Jamieson, A. R. Fausset y David Brown" && e.lang === "es"));
+  assert.ok(!jfb.some((e) => /A Commentary, Critical and Explanatory/.test(e.work)));
+  assert.ok(!jfb.some((e) => e.author === "David Brown"));
+
+  const isaias = dedupeCommentaryEntries(entries("reformation", "23", 49), 1);
+  const calvin = isaias.filter((e) => e.author === "Juan Calvino");
+  assert.equal(calvin.length, 1);
+  assert.equal(calvin[0].from, 1);
+  assert.equal(calvin[0].to, 1);
+
+  const salmos = dedupeCommentaryEntries(entries("modern", "19", 25), 4);
+  assert.ok(salmos.some((e) => e.author === "C. F. Keil y Franz Delitzsch"));
+  assert.ok(!salmos.some((e) => e.author === "Franz Delitzsch"));
+  assert.ok(!salmos.some((e) => e.author === "A. R. Fausset"));
+
+  const genesis = dedupeCommentaryEntries(entries("enlightenment", "01", 1), 2);
+  assert.equal(genesis.length, 4);
+
+  const catenaOnly = dedupeCommentaryEntries(
+    [
+      {
+        era: "medieval",
+        author: "Tomás de Aquino",
+        work: "Catena Aurea: Commentary on the Four Gospels, Collected out of the Works of the Fathers. Vol. I: St. Matthew",
+        ref: "Mateo 1:1",
+        from: 1,
+        to: 1,
+        html: "<p>Catena English</p>",
+        text_en: "Catena English",
+        lang: "en",
+      },
+    ],
+    1
+  );
+  assert.equal(catenaOnly.length, 1);
+  assert.equal(catenaOnly[0].author, "Tomás de Aquino");
+  assert.equal(catenaOnly[0].work, "Catena Aurea: los Evangelios según los Padres");
+
+  const jfbOnly = dedupeCommentaryEntries(
+    [
+      {
+        era: "modern",
+        author: "A. R. Fausset",
+        work: "A Commentary, Critical and Explanatory, on the Old and New Testaments: Psalms",
+        ref: "Salmos 1:1",
+        from: 1,
+        to: 1,
+        html: "<p>JFB English</p>",
+        text_en: "JFB English",
+        lang: "en",
+      },
+    ],
+    1
+  );
+  assert.equal(jfbOnly.length, 1);
+  assert.equal(jfbOnly[0].author, "Robert Jamieson, A. R. Fausset y David Brown");
+  assert.equal(jfbOnly[0].work, "Comentario crítico y explicativo de toda la Biblia (JFB)");
+});
+
 test("referencias cruzadas: Génesis 1:1 y Juan 3:16 con etiquetas válidas y sin duplicados", () => {
   const books = json("public/data/rv1909/spa/index.json");
   const names = new Map(books.map((b) => [b.file, b.bookName]));
@@ -334,7 +405,12 @@ test("vault: referencias bíblicas, abreviaturas y versiones", () => {
   assert.equal(refFromSegmentId("10001001001"), "Génesis 1:1");
   assert.equal(refFromSegmentId("10066022021"), "Apocalipsis 22:21");
   assert.equal(resolveVersion("@RV1909").available, true);
-  assert.equal(resolveVersion("BES").available, false);
+  assert.equal(resolveVersion("BES").available, true);
+  assert.equal(resolveVersion("bes").code, "BES");
+  assert.equal(resolveVersion("RV1865").available, true);
+  assert.equal(resolveVersion("oso").code, "OSO1569");
+  assert.equal(resolveVersion("VBL").available, true);
+  assert.equal(resolveVersion("BLM").available, true);
 });
 
 test("vault: wikilinks y embeds se clasifican (ref, versión, Strong, nota)", () => {
@@ -398,6 +474,9 @@ test("vault: triggers @, @@ y π (detección, inserción y sugerencias)", () => 
   assert.deepEqual(detectTrigger("πH0430", 6), { kind: "strong", start: 0, end: 6, query: "H0430" });
   assert.equal(detectTrigger("email@dominio", 13), null);
   assert.equal(detectTrigger("[[@RV", 6), null);
+  assert.equal(detectTrigger("lee @Gn 1:1 hola", 16), null);
+  assert.deepEqual(detectTrigger("lee @Gn 1:1", 11), { kind: "ref", start: 4, end: 11, query: "Gn 1:1" });
+  assert.deepEqual(detectTrigger("lee @Gn 1:", 10), { kind: "ref", start: 4, end: 10, query: "Gn 1:" });
   const m = detectTrigger("lee @Gn 1:1", 11);
   assert.deepEqual(applyTrigger("lee @Gn 1:1", m, "[[Gn 1:1]]"), { value: "lee [[Gn 1:1]]", cursor: 14 });
   assert.equal(suggestVersions("RV")[0].insertion, "[[@RV1909]]");

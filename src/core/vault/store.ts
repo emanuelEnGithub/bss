@@ -341,6 +341,7 @@ function migrateLegacyNotes(): VaultNote[] {
         const ref = refFromSegmentId(segmentId);
         const note = buildNote({ id, title: ref || segmentId, ref: ref || undefined, bodyMd: text });
         notesCache.set(note.id, note);
+        applyDerivedCaches(note);
         created.push(note);
       }
     }
@@ -390,6 +391,7 @@ export function ensureVaultLoaded(): Promise<void> {
         const stored = notesCache.get(note.id);
         if (!stored || String(note.updatedAt || "") > String(stored.updatedAt || "")) {
           notesCache.set(note.id, note);
+          applyDerivedCaches(note);
           pendingWrites.push(note);
         }
       }
@@ -418,7 +420,10 @@ export function isVaultLoaded(): boolean {
 /* ---------- Lecturas ---------- */
 
 export function listVaultNotes(): VaultNote[] {
-  return [...notesCache.values()].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
+  return [...notesCache.values()]
+    // Las notas de versículo vacías (creadas por versiones anteriores al cerrar la hoja sin escribir) no se listan.
+    .filter((n) => !(n.id.startsWith("verse-") && !String(n.bodyMd || "").trim()))
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
 }
 
 export function getVaultNote(id: string): VaultNote | undefined {
@@ -559,7 +564,10 @@ function noteMatchesSearch(note: VaultNote, filters: VaultSearchFilters, links: 
 export function searchVaultNotes(query: string, limit = 20): VaultSearchResult {
   const { filters } = parseVaultSearch(query);
   const q = normalizeQuery(query);
-  if (!q) return { results: listVaultNotes().slice(0, limit), total: notesCache.size, filters };
+  if (!q) {
+    const all = listVaultNotes();
+    return { results: all.slice(0, limit), total: all.length, filters };
+  }
   const linksBySource = new Map<string, VaultLink[]>();
   for (const l of linksCache) {
     const list = linksBySource.get(l.sourceId);

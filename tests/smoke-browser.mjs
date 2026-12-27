@@ -69,6 +69,8 @@ await step("2-4. Lectura: Génesis 1 (31 versículos), navegación y toggle con 
   assert.equal(await page.isDisabled("#dock-prev"), true);
   assert.equal(await page.isDisabled("#dock-next"), false);
   assert.equal(await page.locator(".read-dock .dock-btn").count(), 5);
+  assert.equal(await page.locator("#read-version-btn").count(), 1);
+  assert.equal(await page.locator(".read-selectors .pill-select").count(), 3);
   await page.click("#dock-next");
   await page.waitForFunction(() => document.getElementById("read-chapter-btn")?.textContent?.startsWith("2"));
   assert.equal(await page.locator("#verses-container .verse").count(), 25);
@@ -295,6 +297,167 @@ await step("10. Apocalipsis 22: botón Siguiente deshabilitado", async () => {
   assert.equal(await page.locator("#verses-container .verse").count(), 21);
   assert.equal(await page.isDisabled("#dock-next"), true);
   assert.equal(await page.isDisabled("#dock-prev"), false);
+});
+
+await step("11. Referencias cruzadas: Génesis 1:1 muestra 16 y salta a Juan 1:1", async () => {
+  await page.click("#read-book-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-file='01']");
+  await page.click("#bottom-sheet [data-chooser-file='01']");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-chapter='1']");
+  await page.click("#bottom-sheet [data-chooser-chapter='1']");
+  await page.waitForFunction(
+    () => document.getElementById("read-book-btn")?.textContent?.includes("Génesis") && document.getElementById("read-chapter-btn")?.textContent?.startsWith("1")
+  );
+  await page.waitForSelector("#verses-container .verse");
+  await page.click("#verses-container .verse:nth-child(1)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001001'] .xref-toggle");
+  assert.equal(await page.textContent("#verses-container .verse.selected .xref-toggle"), "Referencias cruzadas (16) ▾");
+  await page.click("#verses-container .verse.selected .xref-toggle");
+  assert.equal(await page.locator("#verses-container .verse.selected .xref-list .xref-pill").count(), 16);
+  assert.equal(
+    await page.evaluate(() => !document.querySelector("#verses-container .verse.selected .xref-list")?.hasAttribute("hidden")),
+    true
+  );
+  await page.click("#verses-container .verse.selected .xref-pill[data-file='43'][data-chapter='1'][data-verse='1']");
+  await page.waitForFunction(() => document.getElementById("read-book-btn")?.textContent?.includes("Juan"));
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10043001001']");
+});
+
+await step("12. Comentarios Mateo 11:1 sin Catena Aurea ni JFB en inglés duplicados", async () => {
+  await page.click("#read-book-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-file='40']");
+  await page.click("#bottom-sheet [data-chooser-file='40']");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-chapter='11']");
+  await page.click("#bottom-sheet [data-chooser-chapter='11']");
+  await page.waitForFunction(
+    () => document.getElementById("read-book-btn")?.textContent?.includes("Mateo") && document.getElementById("read-chapter-btn")?.textContent?.startsWith("11")
+  );
+  await page.waitForSelector("#verses-container .verse");
+  await page.click("#verses-container .verse:nth-child(1)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10040011001']");
+  await page.click("#verses-container .verse.selected [data-tool='comentarios']");
+  await page.waitForSelector("#bottom-sheet.open .commentaries");
+  const info = await page.evaluate(() => {
+    const sheet = document.getElementById("bottom-sheet");
+    return {
+      authors: [...sheet.querySelectorAll(".comm-author-name")].map((e) => e.textContent.trim()),
+      text: sheet.textContent || "",
+    };
+  });
+  assert.equal(new Set(info.authors).size, info.authors.length);
+  assert.ok(info.authors.includes("Tomás de Aquino"));
+  assert.ok(info.authors.includes("Robert Jamieson, A. R. Fausset y David Brown"));
+  assert.ok(!info.authors.includes("David Brown"));
+  assert.ok(!info.authors.includes("A. R. Fausset"));
+  assert.ok(!/Catena Aurea: Commentary on the Four Gospels/.test(info.text));
+  assert.ok(!/A Commentary, Critical and Explanatory/.test(info.text));
+  await page.click("#bottom-sheet .sheet-close");
+});
+
+await step("13. Notas: abrir y cerrar sin escribir no crea nota vacía", async () => {
+  await page.click("#read-book-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-file='01']");
+  await page.click("#bottom-sheet [data-chooser-file='01']");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-chapter='1']");
+  await page.click("#bottom-sheet [data-chooser-chapter='1']");
+  await page.waitForFunction(
+    () => document.getElementById("read-book-btn")?.textContent?.includes("Génesis") && document.getElementById("read-chapter-btn")?.textContent?.startsWith("1")
+  );
+  await page.waitForSelector("#verses-container .verse");
+  await page.click("#verses-container .verse:nth-child(2)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001002']");
+  await page.click("#verses-container .verse.selected .chip-plus");
+  await page.waitForSelector("#bottom-sheet.open [data-tool='notas']");
+  await page.click("#bottom-sheet [data-tool='notas']");
+  await page.waitForSelector("#bottom-sheet.open textarea.note-input");
+  await page.click("#bottom-sheet .sheet-close");
+  await page.waitForTimeout(600);
+  await page.click("#read-home-btn");
+  await page.waitForSelector("#view-home.active");
+  await page.click("#home-notes-btn");
+  await page.waitForSelector("#bottom-sheet.open");
+  await page.waitForTimeout(300);
+  const items = await page.$$eval("#bottom-sheet .note-item-text", (els) => els.map((e) => e.textContent || ""));
+  assert.equal(items.length, 1);
+  assert.ok(!items.some((t) => /Nota vacía/.test(t)));
+  await page.click("#bottom-sheet .sheet-close");
+});
+
+await step("14. Limpiar cachés en Lectura conserva selección y herramientas", async () => {
+  await page.click("#home-last-btn");
+  await page.waitForSelector("#view-lectura.active #verses-container .verse");
+  await page.click("#verses-container .verse:nth-child(2)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001002']");
+  await page.click("#dock-settings");
+  await page.waitForSelector("#bottom-sheet.open [data-action='clear-cache']");
+  await page.click("#bottom-sheet [data-action='clear-cache']");
+  await page.waitForFunction(() => /Cachés limpiadas/.test(document.getElementById("cache-status")?.textContent || ""), null, {
+    timeout: 20000,
+  });
+  await page.click("#bottom-sheet .sheet-close");
+  await page.waitForTimeout(300);
+  assert.equal(await page.getAttribute("#verses-container .verse.selected", "data-segment-id"), "10001001002");
+  assert.equal(await page.locator("#verses-container .verse").count(), 31);
+  await page.click("#verses-container .verse:nth-child(3)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001003']");
+  await page.click("#verses-container .verse.selected [data-tool='comentarios']");
+  await page.waitForSelector("#bottom-sheet.open .commentaries");
+  assert.equal(await page.textContent("#sheet-title"), "Comentarios — Génesis 1:3");
+  await page.click("#bottom-sheet .sheet-close");
+});
+
+await step("15. Reintentar carga fallida abre el capítulo solicitado (Juan 3)", async () => {
+  const errorsBefore = consoleErrors.length;
+  await page.route("**/data/rv1909/spa/chapters/43_3.json", (route) => route.abort());
+  await page.click("#read-book-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-file='43']");
+  await page.click("#bottom-sheet [data-chooser-file='43']");
+  await page.waitForSelector("#bottom-sheet.open [data-chooser-chapter='3']");
+  await page.click("#bottom-sheet [data-chooser-chapter='3']");
+  await page.waitForSelector("#verses-container .reading-error [data-action='retry-reading']");
+  await page.unroute("**/data/rv1909/spa/chapters/43_3.json");
+  await page.click("#verses-container .reading-error [data-action='retry-reading']");
+  await page.waitForSelector("#verses-container .verse");
+  await page.waitForFunction(
+    () => document.getElementById("read-book-btn")?.textContent?.includes("Juan") && document.getElementById("read-chapter-btn")?.textContent?.startsWith("3")
+  );
+  assert.equal(await page.locator("#verses-container .verse").count(), 36);
+  for (let i = consoleErrors.length - 1; i >= errorsBefore; i--) {
+    if (/Failed to fetch|ERR_FAILED/.test(consoleErrors[i])) consoleErrors.splice(i, 1);
+  }
+});
+
+await step("16. Vault: embeds BES/RV1865 y trigger @ se cierra tras texto", async () => {
+  await page.click("#read-home-btn");
+  await page.waitForSelector("#view-home.active");
+  await page.click("#home-tools-btn");
+  await page.waitForSelector("#bottom-sheet.open [data-general='vault']");
+  await page.click("#bottom-sheet [data-general='vault']");
+  await page.waitForSelector("#view-vault.active");
+  await page.waitForSelector("#vault-new-btn");
+  await page.click("#vault-new-btn");
+  await page.waitForSelector("#vault-editor-input");
+  await page.fill("#vault-editor-title", "Prueba versiones");
+  await page.fill("#vault-editor-input", "![[Gn 1:1|BES]]\n\n![[Gn 1:1|RV1865]]");
+  await page.waitForTimeout(700);
+  await page.waitForSelector("#vault-preview .vault-embed-verse");
+  await page.waitForTimeout(1200);
+  const vault = await page.evaluate(() => {
+    const preview = document.getElementById("vault-preview");
+    return {
+      embeds: [...preview.querySelectorAll(".vault-embed")].map((e) => ({
+        version: e.getAttribute("data-embed-version"),
+        text: e.textContent.replace(/\s+/g, " ").trim(),
+      })),
+      unavailable: preview.querySelectorAll(".vault-embed-unavailable").length,
+    };
+  });
+  assert.equal(vault.unavailable, 0);
+  assert.ok(vault.embeds.some((e) => e.version === "BES" && /Al principio Dios hizo/.test(e.text)));
+  assert.ok(vault.embeds.some((e) => e.version === "RV1865" && /En el principio creó Dios/.test(e.text)));
+  await page.fill("#vault-editor-input", "@Gn 1:1 hola");
+  await page.waitForTimeout(400);
+  assert.equal(await page.evaluate(() => document.getElementById("trigger-popover")?.hidden), true);
 });
 
 await step("Consola sin errores durante todo el recorrido", async () => {

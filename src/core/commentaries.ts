@@ -37,6 +37,10 @@ export interface CommentaryEntry {
   text_en?: string;
   /** Traducción al español incluida en el build (fuente ES o caché del pipeline). */
   text_es?: string;
+  /** Idioma del texto mostrado: "es" si hay text_es; "en" en caso contrario. */
+  lang?: "es" | "en";
+  /** Alcance de la entrada: versículo o capítulo completo. */
+  scope?: "verse" | "chapter";
 }
 
 /** Metadatos de una temporada dentro de index.json. */
@@ -207,6 +211,157 @@ async function loadChapterEntries(
   return promise;
 }
 
+/* ---------- Normalización y deduplicación de obras ---------- */
+
+const CATENA_WORK = "Catena Aurea: los Evangelios según los Padres";
+const JFB_AUTHOR = "Robert Jamieson, A. R. Fausset y David Brown";
+const JFB_WORK = "Comentario crítico y explicativo de toda la Biblia (JFB)";
+
+function normalizeWorkKey(work: string): string {
+  return String(work ?? "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function commentaryLang(entry: CommentaryEntry): "es" | "en" {
+  return entry.lang || (entry.text_es ? "es" : "en");
+}
+
+function commentaryFamily(entry: CommentaryEntry): string | null {
+  const work = normalizeWorkKey(entry.work);
+  if (work.startsWith("catena aurea")) return "catena";
+  if (
+    work.startsWith("a commentary critical and explanatory on the old and new testaments") ||
+    work.includes("comentario critico y explicativo de toda la biblia")
+  ) {
+    return "jfb";
+  }
+  return null;
+}
+
+/** Normaliza autor/obra de ediciones inglesas que duplican una obra ya traducida al español. */
+function canonicalCommentaryEntry(entry: CommentaryEntry): CommentaryEntry {
+  const work = normalizeWorkKey(entry.work);
+  if (work.startsWith("catena aurea commentary on the four gospels")) {
+    return { ...entry, author: "Tomás de Aquino", work: CATENA_WORK };
+  }
+  if (work.startsWith("a commentary critical and explanatory on the old and new testaments")) {
+    return { ...entry, author: JFB_AUTHOR, work: JFB_WORK };
+  }
+  return entry;
+}
+
+function commentaryPlainText(entry: CommentaryEntry): string {
+  return String(entry.text_es || entry.text_en || entry.html || "")
+    .replace(/<[^>]*>/g, " ")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function textShingles(text: string): Set<string> {
+  const words = text.split(" ").filter(Boolean);
+  if (words.length < 5) return new Set([words.join(" ")]);
+  const out = new Set<string>();
+  for (let i = 0; i <= words.length - 5; i++) out.add(words.slice(i, i + 5).join(" "));
+  return out;
+}
+
+function jaccard(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const item of a) if (b.has(item)) inter += 1;
+  return inter / (a.size + b.size - inter);
+}
+
+/**
+ * Filtra las entradas de un capítulo que aplican al versículo, normaliza las
+ * ediciones inglesas duplicadas (Catena Aurea, JFB) y elimina duplicados:
+ * - Si una obra tiene edición española para el versículo, se descarta la inglesa.
+ * - Se descartan entradas con texto casi idéntico (Jaccard >= 0.75) y rango solapado,
+ *   conservando la de rango más específico.
+ */
+export function dedupeCommentaryEntries(entries: CommentaryEntry[], verse: number): CommentaryEntry[] {
+  const hits = entries
+    .filter((e) => e.from <= verse && verse <= e.to)
+    .map(canonicalCommentaryEntry);
+
+  const spanishFamilies = new Set<string>();
+  for (const entry of hits) {
+    const family = commentaryFamily(entry);
+    if (family && commentaryLang(entry) === "es") spanishFamilies.add(family);
+  }
+  const candidates = hits.filter((entry) => {
+    const family = commentaryFamily(entry);
+    return !(family && spanishFamilies.has(family) && commentaryLang(entry) !== "es");
+  });
+
+  const sorted = candidates
+    .slice()
+    .sort(
+      (a, b) =>
+        a.to - a.from - (b.to - b.from) ||
+        a.from - b.from ||
+        a.author.localeCompare(b.author, "es") ||
+        a.work.localeCompare(b.work, "es")
+    );
+
+  const kept: CommentaryEntry[] = [];
+  const texts = new Map<CommentaryEntry, string>();
+  const shingles = new Map<CommentaryEntry, Set<string>>();
+  const textOf = (entry: CommentaryEntry): string => {
+    let text = texts.get(entry);
+    if (text === undefined) {
+      text = commentaryPlainText(entry);
+      texts.set(entry, text);
+    }
+    return text;
+  };
+  const shinglesOf = (entry: CommentaryEntry, text: string): Set<string> => {
+    let set = shingles.get(entry);
+    if (!set) {
+      set = textShingles(text);
+      shingles.set(entry, set);
+    }
+    return set;
+  };
+
+  for (const entry of sorted) {
+    const text = textOf(entry);
+    if (!text) {
+      kept.push(entry);
+      continue;
+    }
+    let duplicate = false;
+    for (const prev of kept) {
+      if (entry.from > prev.to || prev.from > entry.to) continue;
+      const prevText = textOf(prev);
+      if (!prevText) continue;
+      const shorter = Math.min(text.length, prevText.length);
+      const longer = Math.max(text.length, prevText.length);
+      if (longer === 0 || shorter / longer < 0.5) continue;
+      if (text === prevText || jaccard(shinglesOf(entry, text), shinglesOf(prev, prevText)) >= 0.75) {
+        duplicate = true;
+        break;
+      }
+    }
+    if (!duplicate) kept.push(entry);
+  }
+
+  return kept.sort(
+    (a, b) =>
+      a.author.localeCompare(b.author, "es") ||
+      a.from - b.from ||
+      a.to - b.to ||
+      a.work.localeCompare(b.work, "es")
+  );
+}
+
 /**
  * Devuelve los comentarios del versículo agrupados por temporada (en el orden de index.json)
  * y por autor (en el orden en que aparecen en el capítulo).
@@ -240,7 +395,7 @@ export async function loadCommentaryForVerse(
   let totalEntries = 0;
   let seasonsWithData = 0;
   for (const { era, entries } of loaded) {
-    const hits = entries.filter((e) => e.from <= v && v <= e.to);
+    const hits = dedupeCommentaryEntries(entries, v);
     if (hits.length === 0) continue;
     const byAuthor = new Map<string, CommentaryAuthorGroup>();
     for (const entry of hits) {

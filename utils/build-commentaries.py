@@ -172,7 +172,7 @@ ES_MODULES = {
         "author": "Robert Jamieson, A. R. Fausset y David Brown",
         "era": "modern",
         "work": "Comentario crítico y explicativo de toda la Biblia (JFB)",
-        "en_authors": ["Robert Jamieson"],
+        "en_authors": ["Robert Jamieson", "A. R. Fausset", "David Brown"],
         "en_modules": ["jfb"],
     },
     "ginebra/geneva": {
@@ -188,7 +188,7 @@ ES_MODULES = {
         "author": "Tomás de Aquino",
         "era": "medieval",
         "work": "Catena Aurea: los Evangelios según los Padres",
-        "en_authors": [],
+        "en_authors": ["Tomás de Aquino"],
         "en_modules": ["catena-aurea"],
     },
     "wesley/wesley": {
@@ -229,6 +229,15 @@ AUTHOR_CANON = {
         "Robert Jamieson, A. R. Fausset y David Brown",
         "Comentario crítico y explicativo de toda la Biblia (JFB)",
     ),
+    "A. R. Fausset": (
+        "Robert Jamieson, A. R. Fausset y David Brown",
+        "Comentario crítico y explicativo de toda la Biblia (JFB)",
+    ),
+    "David Brown": (
+        "Robert Jamieson, A. R. Fausset y David Brown",
+        "Comentario crítico y explicativo de toda la Biblia (JFB)",
+    ),
+    "Tomás de Aquino": ("Tomás de Aquino", "Catena Aurea: los Evangelios según los Padres"),
     "Tomás de Aquino (Catena Aurea)": ("Tomás de Aquino", "Catena Aurea: los Evangelios según los Padres"),
     "Beza, Tomson, Junio y los traductores de Ginebra": (
         "Teodoro de Beza",
@@ -650,6 +659,12 @@ def main():
         )
         return True
 
+    def work_family(rec):
+        """Agrupa ediciones de una misma obra aunque cambie la etiqueta de autor."""
+        if rec["author"] in ("C. F. Keil y Franz Delitzsch", "Franz Delitzsch"):
+            return "keil-delitzsch"
+        return rec["work"]
+
     def finalize(records):
         """Deduplica (exactos y casi idénticos), agrupa por autor/obra/alcance y aplica la caché ES."""
         kept = []
@@ -662,19 +677,24 @@ def main():
             dup = None
             rec_shingles = shingles(rec["text"])
             for prev in kept:
-                if (prev["era"], prev["author"], prev["work"]) != (rec["era"], rec["author"], rec["work"]):
+                if prev["era"] != rec["era"] or work_family(prev) != work_family(rec):
+                    continue
+                if rec["to"] < prev["from"] or prev["to"] < rec["from"]:
                     continue
                 shorter = min(len(prev["text"]), len(rec["text"]))
                 longer = max(len(prev["text"]), len(rec["text"]))
-                if longer and (longer - shorter) / longer > 0.4:
+                if longer and shorter / longer < 0.5:
                     continue
-                if prev.setdefault("_shingles", shingles(prev["text"])) and jaccard(prev["_shingles"], rec_shingles) >= 0.9:
+                if "_shingles" not in prev:
+                    prev["_shingles"] = shingles(prev["text"])
+                if prev["_shingles"] and jaccard(prev["_shingles"], rec_shingles) >= 0.75:
                     dup = prev
                     break
             if dup is not None:
                 # Si el duplicado era inglés y llega la versión española, se prefiere el español.
                 if rec["lang"] == "es" and dup["lang"] != "es":
                     dup.update(html=rec["html"], text=rec["text"], lang="es")
+                    dup.pop("_shingles", None)
                 continue
             kept.append(dict(rec))
 

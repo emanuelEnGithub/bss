@@ -124,20 +124,6 @@ async function fetchRV1909Index(): Promise<RVBookIndexEntry[]> {
 }
 
 /**
- * Limpia el contenido de un versículo: quita etiquetas HTML, &nbsp;,
- * marcadores ^{...}, número de versículo inicial y normaliza espacios.
- */
-function cleanContent(raw: string): string {
-  let text = String(raw ?? "");
-  text = text.replace(/<[^>]*>/g, ""); // quitar etiquetas HTML
-  text = text.replace(/&nbsp;/g, " "); // quitar &nbsp;
-  text = text.replace(/\{[^}]*}\s*/g, ""); // quitar marcadores ^{...}
-  text = text.replace(/^\s*\d+\s+/, ""); // quitar número de versículo inicial
-  text = text.replace(/\s+/g, " ").trim(); // normalizar espacios
-  return text;
-}
-
-/**
  * Extrae capítulo y versículo de index_reference (formato BBCCCVVV).
  */
 export function parseIndexReference(ref: string): { chapter: number; verse: number } {
@@ -149,54 +135,21 @@ export function parseIndexReference(ref: string): { chapter: number; verse: numb
 }
 
 /**
- * Carga un libro específico y lo agrupa por capítulo.
+ * Carga un libro específico y lo agrupa por capítulo usando los capítulos ya
+ * procesados (`chapters/XX_Y.json`). Acepta "01" o "01.content.json".
  */
 export async function loadRV1909Book(file: string): Promise<RVBook> {
-  const resp = await fetch(`${RV1909_BASE}/json/${file}`);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando ${file}`);
-  const verses = await resp.json();
+  const index = await loadRV1909Index();
+  const wanted = String(file ?? "").replace(/\.content\.json$/, "");
+  const entry = index.find((b) => b.file === wanted || b.file === file);
+  if (!entry) throw new Error(`Libro no encontrado: ${file}`);
 
-  if (!Array.isArray(verses)) {
-    throw new Error(`El contenido de ${file} no es un array`);
+  const chapters: Chapter[] = [];
+  for (const chapter of entry.chapters) {
+    const segments = await loadRV1909Chapter(entry.file, chapter);
+    chapters.push({ number: chapter, segments });
   }
-
-  const chapterMap = new Map<number, Segment[]>();
-  let bookName = "";
-
-  for (const v of verses) {
-    const id = v.content_id || v.index_reference || `rv1909-${Math.random()}`;
-    const ref = v.title || "";
-    if (!bookName) bookName = bookNameFromScope(ref);
-
-    const { chapter, verse: verseNum } = parseIndexReference(v.index_reference);
-    const text = cleanContent(v.content);
-
-    const segment: Segment = {
-      id,
-      ref,
-      text,
-      order: verseNum,
-      number: verseNum,
-    };
-
-    const existing = chapterMap.get(chapter);
-    if (existing) {
-      existing.push(segment);
-    } else {
-      chapterMap.set(chapter, [segment]);
-    }
-  }
-
-  // Ordenar segmentos dentro de cada capítulo por número de versículo
-  for (const segs of chapterMap.values()) {
-    segs.sort((a, b) => a.number - b.number);
-  }
-
-  const chapters: Chapter[] = Array.from(chapterMap.entries())
-    .map(([number, segments]) => ({ number, segments }))
-    .sort((a, b) => a.number - b.number);
-
-  return { file, bookName, chapters };
+  return { file: entry.file, bookName: entry.bookName, chapters };
 }
 
 /**

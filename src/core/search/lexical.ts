@@ -45,6 +45,7 @@ interface PendingJob {
 export function clearSearchCache(): void {
   for (const job of pending.values()) {
     job.cleanup();
+    job.resolve([]);
   }
   pending.clear();
   if (worker) {

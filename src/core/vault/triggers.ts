@@ -40,6 +40,20 @@ const TRIGGER_QUERY_CHAR = /[\p{L}\p{N}@ :._/\-]/u;
 const TRIGGER_SCAN_LIMIT = 48;
 
 /**
+ * Forma válida de una consulta de referencia mientras se escribe:
+ * libro (con número opcional), o libro + capítulo(:versículo). Si el usuario
+ * escribe texto tras una referencia completa ("@Gn 1:1 hola"), el trigger se cierra.
+ */
+function isRefQuery(query: string): boolean {
+  const q = query.trim();
+  if (!q) return true;
+  return (
+    /^(?:[1-3]\s*)?\p{L}+\.?$/u.test(q) ||
+    /^(?:[1-3]\s*)?\p{L}+\.?\s+\d{1,3}(?::\d{0,3})?$/u.test(q)
+  );
+}
+
+/**
  * Detecta un trigger activo justo antes del cursor.
  * Devuelve null si no hay trigger o si el cursor está dentro de un wikilink [[…]].
  */
@@ -73,7 +87,9 @@ export function detectTrigger(value: string, cursor: number): TriggerMatch | nul
     return { kind: "version", start, end: pos, query: token.slice(2).replace(/^@+/, "") };
   }
   if (token.startsWith("@")) {
-    return { kind: "ref", start, end: pos, query: token.slice(1) };
+    const query = token.slice(1);
+    if (!isRefQuery(query)) return null;
+    return { kind: "ref", start, end: pos, query };
   }
   if (token.startsWith("π")) {
     return { kind: "strong", start, end: pos, query: token.slice(1).replace(/^:\s*/, "") };

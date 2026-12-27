@@ -21,6 +21,7 @@ import { idbClearKv } from "./core/cache/idb.ts";
 import { vaultView } from "./ui/vaultView.ts";
 import {
   createVaultNote,
+  deleteVaultNote,
   ensureVaultLoaded,
   flushVault,
   getVaultNote,
@@ -181,6 +182,11 @@ function chapterKey(bookFile: string, chapter: number): string {
   return `${currentVersionId}_${bookFile}_${chapter}`;
 }
 
+/** Id determinista de un versículo: 100 + libro(2) + capítulo(3) + versículo(3). */
+function segmentIdFor(bookFile: string, chapter: number, verse: number): string {
+  return `100${bookFile.padStart(2, "0")}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`;
+}
+
 function versionInfo(id: string = currentVersionId): VersionInfo | undefined {
   return versions.find((v) => v.id === id);
 }
@@ -201,6 +207,13 @@ async function ensureVersions(): Promise<VersionInfo[]> {
     versionsPromise = withTimeout(loadVersions(), LOAD_TIMEOUT_MS)
       .then((loaded) => {
         versions = loaded;
+        // Si la versión guardada ya no existe, volver a la versión por defecto.
+        if (!loaded.some((v) => v.id === currentVersionId)) {
+          currentVersionId = DEFAULT_VERSION_ID;
+          try {
+            localStorage.setItem(VERSION_KEY, currentVersionId);
+          } catch {}
+        }
         return loaded;
       })
       .catch((err) => {
@@ -225,7 +238,7 @@ function refForSegment(segmentId: string): string {
     const seg = segs.find((s) => s.id === segmentId);
     if (seg) return seg.ref;
   }
-  return "";
+  return refFromSegmentId(segmentId);
 }
 
 /* ---------- Persistencia local ---------- */
@@ -438,12 +451,14 @@ async function openLastRead(): Promise<void> {
 
 async function openRandomVerse(): Promise<void> {
   try {
+    await ensureVersions().catch(() => {});
     await ensureBooks();
     if (books.length === 0) return;
     const book = books[Math.floor(Math.random() * books.length)];
     const chapter = book.chapters[Math.floor(Math.random() * book.chapters.length)];
     const segments = await loadChapter(book.file, chapter);
     const seg = segments[Math.floor(Math.random() * segments.length)];
+    lecturaCargada = true;
     showView("lectura");
     await goToChapter(book.file, chapter, seg ? seg.id : null);
   } catch (err) {
@@ -551,6 +566,7 @@ async function cargarLectura(): Promise<void> {
   const container = byId("verses-container");
   if (container) container.innerHTML = `<p class="reading-placeholder">Cargando índice…</p>`;
   try {
+    await ensureVersions().catch(() => {});
     await ensureBooks();
     const genesis = books.find((b) => b.file === "01") || books[0];
     if (!genesis) throw new Error("No se encontraron libros en el índice");
@@ -561,7 +577,7 @@ async function cargarLectura(): Promise<void> {
   }
 }
 
-function renderReadingError(message: string): void {
+function renderReadingError(message: string, retry?: () => void): void {
   const container = byId("verses-container");
   if (!container) return;
   container.innerHTML = `<div class="reading-error">
@@ -569,6 +585,14 @@ function renderReadingError(message: string): void {
     <button class="m3-btn btn-tonal" data-action="retry-reading">Reintentar</button>
   </div>`;
   container.querySelector('[data-action="retry-reading"]')?.addEventListener("click", () => {
+    if (retry) {
+      retry();
+      return;
+    }
+    if (selectedBookFile && selectedChapter !== null) {
+      void goToChapter(selectedBookFile, selectedChapter, selectedSegmentId);
+      return;
+    }
     lecturaCargada = false;
     void cargarLectura();
     lecturaCargada = true;
@@ -578,6 +602,7 @@ function renderReadingError(message: string): void {
 async function goToChapter(file: string, chapter: number, targetSegmentId: string | null = null): Promise<void> {
   const entry = bookEntry(file);
   if (!entry) return;
+  const versionAtStart = currentVersionId;
   selectedBookFile = file;
   selectedChapter = chapter;
   selectedSegmentId = targetSegmentId;
@@ -591,11 +616,11 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
 
   try {
     const segments = await withTimeout(loadChapter(file, chapter), LOAD_TIMEOUT_MS);
-    // Si el usuario navegó a otro capítulo mientras cargaba, descartar.
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    // Si el usuario navegó a otro capítulo o versión mientras cargaba, descartar.
+    if (selectedBookFile !== file || selectedChapter !== chapter || currentVersionId !== versionAtStart) return;
 
     const intro = chapter === 1 ? await getBookIntro(file).catch(() => null) : null;
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    if (selectedBookFile !== file || selectedChapter !== chapter || currentVersionId !== versionAtStart) return;
     const introHtml = intro
       ? `<div class="chapter-intro-row"><button type="button" class="chip chapter-intro-btn" data-action="chapter-intro" data-intro-file="${escapeHtml(file)}">Introducción a ${escapeHtml(entry.bookName)}</button></div>`
       : "";
@@ -625,8 +650,10 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
     }
   } catch (err) {
     console.error(err);
-    if (selectedBookFile !== file || selectedChapter !== chapter) return;
-    renderReadingError(`Error cargando capítulo: ${String((err as Error).message || err)}`);
+    if (selectedBookFile !== file || selectedChapter !== chapter || currentVersionId !== versionAtStart) return;
+    renderReadingError(`Error cargando capítulo: ${String((err as Error).message || err)}`, () => {
+      void goToChapter(file, chapter, targetSegmentId);
+    });
   }
 }
 
@@ -634,15 +661,20 @@ async function openInReading(file: string, chapter: number, targetSegmentId: str
   showView("lectura");
   lecturaCargada = true;
   try {
+    await ensureVersions().catch(() => {});
     await ensureBooks();
     if (!bookEntry(file)) {
-      renderReadingError(`No se encontró el libro ${file}.`);
+      renderReadingError(`No se encontró el libro ${file}.`, () => {
+        void openInReading(file, chapter, targetSegmentId);
+      });
       return;
     }
     await goToChapter(file, chapter, targetSegmentId);
   } catch (err) {
     console.error(err);
-    renderReadingError(`No se pudo abrir el capítulo: ${String((err as Error).message || err)}`);
+    renderReadingError(`No se pudo abrir el capítulo: ${String((err as Error).message || err)}`, () => {
+      void openInReading(file, chapter, targetSegmentId);
+    });
   }
 }
 
@@ -664,7 +696,7 @@ async function applySelectedCrossrefs(): Promise<void> {
   if (!file || chapter === null || !segId) return;
   const container = byId("verses-container");
   if (!container) return;
-  const seg = chapterCache.get(`${file}_${chapter}`)?.find((s) => s.id === segId);
+  const seg = chapterCache.get(chapterKey(file, chapter))?.find((s) => s.id === segId);
   if (!seg) return;
   let refs: Crossref[] = [];
   try {
@@ -708,8 +740,7 @@ function onVersesClick(e: Event): void {
     const chapter = parseInt(xrefLink.getAttribute("data-chapter") || "", 10);
     const verse = parseInt(xrefLink.getAttribute("data-verse") || "", 10);
     if (file && Number.isFinite(chapter) && Number.isFinite(verse)) {
-      const segId = `100${file}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`;
-      void openInReading(file, chapter, segId);
+      void openInReading(file, chapter, segmentIdFor(file, chapter, verse));
     }
     return;
   }
@@ -742,7 +773,6 @@ function initReading(): void {
     else openChooser();
   });
   byId("read-version-btn")?.addEventListener("click", () => void openVersionSheet());
-  byId("read-menu-btn")?.addEventListener("click", openReadingMenuSheet);
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
   initVersionSwipe();
@@ -790,7 +820,17 @@ function closeSheet(): void {
     ?.querySelectorAll<HTMLTextAreaElement>("textarea[data-segment-id]")
     .forEach((ta) => {
       const segId = ta.getAttribute("data-segment-id");
-      if (segId) scheduleVerseNoteSave(segId, ta.value);
+      if (!segId) return;
+      const value = ta.value;
+      const id = verseNoteId(segId);
+      const existing = getVaultNote(id);
+      if (!value.trim()) {
+        // No dejar notas de versículo vacías si se abrió la hoja y no se escribió nada.
+        if (existing) void deleteVaultNote(id);
+        return;
+      }
+      if (existing && existing.bodyMd === value) return;
+      scheduleVerseNoteSave(segId, value);
     });
   void flushVault();
   const sheet = byId("bottom-sheet");
@@ -855,10 +895,12 @@ function wireIntroImageFallback(root: HTMLElement | null): void {
 }
 
 async function openBookIntroSheet(bookFile: string): Promise<void> {
+  const token = sheetToken;
   const book = bookEntry(bookFile);
   const bookName = book?.bookName || bookFile;
   const title = `Introducción a ${bookName}`;
   const intro = await getBookIntro(bookFile);
+  if (sheetToken !== token) return;
   if (!intro) {
     openSheetView(title, `<div class="sheet-state"><p class="sheet-placeholder">Introducción no disponible</p></div>`);
     return;
@@ -881,15 +923,9 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
   wireIntroImageFallback(byId("sheet-body"));
 }
 
-async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
-  try {
-    const segments = await loadChapter(file, chapter);
-    const seg = segments.find((s) => s.number === verse);
-    closeSheet();
-    await openInReading(file, chapter, seg ? seg.id : null);
-  } catch (err) {
-    console.error(err);
-  }
+function openVerseFromConcordance(file: string, chapter: number, verse: number): void {
+  closeSheet();
+  void openInReading(file, chapter, segmentIdFor(file, chapter, verse));
 }
 
 function makeSheetHost(): SheetHost {
@@ -1036,7 +1072,7 @@ function openToolsSheet(source: "home" | "reading"): void {
         } else if (key === "vault") {
           openVaultView();
         } else if (key === "estadisticas") {
-          openStatsSheet();
+          void openStatsSheet();
         } else if (key === "comparar") {
           openCompareFromSelection();
         } else if (key === "comentarios" || key === "interlineal" || key === "strong") {
@@ -1053,35 +1089,6 @@ function openToolsSheet(source: "home" | "reading"): void {
       },
     }
   );
-}
-
-function openReadingMenuSheet(): void {
-  const items = [
-    { key: "buscador", label: "Buscador", ico: "⌕" },
-    { key: "notas", label: "Notas", ico: "✎" },
-    { key: "vault", label: "Vault", ico: "◈" },
-    { key: "ajustes", label: "Ajustes", ico: "⚙" },
-    ...(isDebug() ? [{ key: "diagnostico", label: "Diagnóstico", ico: "◈" }] : []),
-  ];
-  const html = `<div class="sheet-tool-list">${items
-    .map(
-      (i) => `<button class="sheet-tool-btn" data-sheet-nav="${i.key}">
-        <span class="tool-ico" aria-hidden="true">${i.ico}</span><span>${escapeHtml(i.label)}</span>
-      </button>`
-    )
-    .join("")}</div>`;
-  openSheetView("Opciones", html, {
-    click: (e) => {
-      const btn = (e.target as Element).closest("[data-sheet-nav]");
-      if (!btn) return;
-      const key = btn.getAttribute("data-sheet-nav");
-      if (key === "buscador") openSearchFrom(currentView);
-      else if (key === "notas") void openNotesSheet();
-      else if (key === "vault") openVaultView();
-      else if (key === "ajustes") openSettingsSheet();
-      else if (key === "diagnostico") openDiagSheet();
-    },
-  });
 }
 
 /* ---------- Selector de versión y swipe ---------- */
@@ -1101,8 +1108,10 @@ function versionRowHtml(v: VersionInfo): string {
 
 async function openVersionSheet(): Promise<void> {
   openSheetView("Versión", `<div class="sheet-state">Cargando versiones…</div>`);
+  const token = sheetToken;
   try {
     await ensureVersions();
+    if (sheetToken !== token) return;
     openSheetView("Versión", `<div class="version-list">${versions.map(versionRowHtml).join("")}</div>`, {
       click: (e) => {
         const btn = (e.target as Element).closest("[data-version]");
@@ -1114,6 +1123,7 @@ async function openVersionSheet(): Promise<void> {
       },
     });
   } catch (err) {
+    if (sheetToken !== token) return;
     openSheetView(
       "Versión",
       `<p class="sheet-placeholder">No se pudo cargar la lista de versiones: ${escapeHtml(
@@ -1194,7 +1204,9 @@ function initVersionSwipe(): void {
 }
 
 async function openNotesSheet(): Promise<void> {
+  const token = sheetToken;
   await ensureVaultLoaded();
+  if (sheetToken !== token) return;
   const notes = listVaultNotes();
   const html = `<div class="note-sheet-actions">
       <button type="button" class="m3-btn btn-filled" data-action="open-vault">Abrir Vault</button>
@@ -1239,20 +1251,27 @@ function openStrongFromVault(code: string): void {
 }
 
 async function openVerseNoteInVault(segmentId: string): Promise<void> {
+  const token = sheetToken;
   await ensureVaultLoaded();
+  if (sheetToken !== token) return;
   const ta = byId("sheet-body")?.querySelector<HTMLTextAreaElement>("textarea[data-segment-id]");
   if (ta) scheduleVerseNoteSave(segmentId, ta.value);
   await flushVault();
+  if (sheetToken !== token) return;
   let note = getVaultNote(verseNoteId(segmentId));
   if (!note) {
     const ref = refFromSegmentId(segmentId);
     note = await createVaultNote({ title: ref || segmentId, ref: ref || undefined, bodyMd: ta?.value || "" });
+    if (sheetToken !== token) return;
   }
   closeSheet();
   openVaultView(note.id);
 }
 
-function openStatsSheet(): void {
+async function openStatsSheet(): Promise<void> {
+  const token = sheetToken;
+  await ensureVaultLoaded();
+  if (sheetToken !== token) return;
   const notes = listVaultNotes().length;
   const html = `${statsHtml()}
     <div class="sheet-section-label">Resumen</div>
@@ -1310,16 +1329,16 @@ function diagHtml(): string {
     .join("")}</div>`;
 }
 
-function openDiagSheet(): void {
-  openSheetView("Diagnóstico", diagHtml());
-}
-
 async function clearCaches(): Promise<string> {
   const memCount = chapterCache.size;
   chapterCache.clear();
   clearSearchCache();
   // Solo se vacía la caché `kv`: las notas del vault (IndexedDB) no se borran.
   const kvCleared = await idbClearKv();
+  // Si se está leyendo, recargar el capítulo actual para no dejar la selección y las herramientas sin datos.
+  if (currentView === "lectura" && selectedBookFile && selectedChapter !== null) {
+    await goToChapter(selectedBookFile, selectedChapter, selectedSegmentId);
+  }
   return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
 }
 
@@ -1465,8 +1484,10 @@ function chooserChaptersHtml(file: string, bookName: string, chapters: number[])
 let chooserBookName = "";
 
 function openChooser(startFile?: string): void {
+  const token = sheetToken;
   void ensureBooks()
     .then(() => {
+      if (sheetToken !== token) return;
       if (startFile) {
         const book = bookEntry(startFile);
         if (book) return showChaptersView(book.file);
@@ -1474,6 +1495,7 @@ function openChooser(startFile?: string): void {
       showBooksView();
     })
     .catch((err) => {
+      if (sheetToken !== token) return;
       openSheetView("Elegir libro", `<p class="sheet-placeholder">No se pudo cargar el índice: ${escapeHtml(String((err as Error).message || err))}</p>`);
     });
 }
@@ -1674,10 +1696,7 @@ function init(): void {
   vaultView.init({
     onBack: () => showView("home"),
     openVerse: (file, chapter, verse) => {
-      const segmentId =
-        verse !== undefined
-          ? `100${file.padStart(2, "0")}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`
-          : null;
+      const segmentId = verse !== undefined ? segmentIdFor(file, chapter, verse) : null;
       void openInReading(file, chapter, segmentId);
     },
     openStrong: (code) => openStrongFromVault(code),

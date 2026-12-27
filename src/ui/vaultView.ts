@@ -3,7 +3,7 @@
  * popover de triggers (@, @@, π), backlinks, tags usados, búsqueda global con filtros,
  * export/import .md y navegación a Lectura / Strong V2.
  */
-import { loadRV1909Chapter } from "../core/rv1909Loader.ts";
+import { loadVersionChapter } from "../core/versionLoader.ts";
 import { canonicalStrongCode, lookupStrong } from "../core/interlinear.ts";
 import {
   createVaultNote,
@@ -328,9 +328,9 @@ async function embedHtmlFor(link: ParsedLink, source: VaultNote): Promise<string
     if (!version.available) {
       return `<div class="vault-embed vault-embed-unavailable" data-embed-version="${escapeAttrQuote(
         version.code
-      )}">Versión ${escapeMdHtml(version.code)}: sin texto instalado en este dispositivo. Solo RV1909 está disponible.</div>`;
+      )}">Versión ${escapeMdHtml(version.code)}: sin texto instalado en este dispositivo.</div>`;
     }
-    const segments = await loadRV1909Chapter(ref.book.file, ref.chapter);
+    const segments = await loadVersionChapter(version.code.toLowerCase(), ref.book.file, ref.chapter);
     if (ref.verse !== undefined) {
       const seg = segments.find((s) => s.number === ref.verse);
       if (!seg) return embedUnavailable(`${link.key} no está en el texto ${version.code}.`);
