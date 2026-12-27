@@ -7,7 +7,7 @@
     "dev": "node scripts/vite.mjs",
     "build": "node scripts/vite.mjs build",
     "preview": "node scripts/vite.mjs preview",
-    "test": "node --test tests/unit.test.mjs tests/commentaries.test.mjs",
+    "test": "node --test tests/unit.test.mjs tests/commentaries.test.mjs tests/commentaries-view.test.mjs",
     "test:smoke": "node tests/smoke-http.mjs",
     "test:smoke:browser": "node tests/smoke-browser.mjs"
   },

@@ -101,6 +101,31 @@ await check("comentarios Génesis 1:2 en español", async () => {
   assert.ok(hits.length > 0 && hits.every((e) => e.text_es));
 });
 
+await check("comentarios Génesis 1:1: Hexaemeron agrupable, Clarke completo y Reforma vacía en 1:10", async () => {
+  const pat = await getJson("/data/commentaries/patristic/01/1.json");
+  const hexa = pat.entries.filter((e) => e.from <= 1 && 1 <= e.to && /^The Hexaemeron/.test(e.work));
+  assert.equal(hexa.length, 3);
+  assert.equal(new Set(hexa.map((e) => `${e.author}|${e.work}|${e.ref}`)).size, 1);
+  const enl = await getJson("/data/commentaries/enlightenment/01/1.json");
+  const clarke = enl.entries.find((e) => e.author === "Adam Clarke" && e.ref === "Génesis 1:1");
+  assert.ok(clarke && (clarke.text_en || "").length > 15000);
+  const ref = await getJson("/data/commentaries/reformation/01/1.json");
+  assert.ok(ref.entries.length > 0, "el capítulo tiene archivo de Reforma");
+  assert.equal(ref.entries.filter((e) => e.from <= 10 && 10 <= e.to).length, 0, "1:10 sin entradas de Reforma");
+});
+
+await check("comentarios UI: build con bloques agrupados, autor H2 y traducción por bloque", async () => {
+  const html = await getText("/");
+  const js = await getText(html.match(/\/assets\/index-[^"]+\.js/)[0]);
+  const css = await getText(html.match(/\/assets\/index-[^"]+\.css/)[0]);
+  assert.match(js, /comm-work-group/);
+  assert.match(js, /comm-author-name/);
+  assert.match(js, /Fragmento /);
+  assert.match(js, /Traducir todo el bloque/);
+  assert.match(css, /\.comm-work-group/);
+  assert.match(css, /\.comm-fragment-subtitle/);
+});
+
 await check("referencias cruzadas Génesis 1:1 y Juan 3:16", async () => {
   const gen = await getJson("/data/crossrefs/01_1.json");
   const jn = await getJson("/data/crossrefs/43_3.json");

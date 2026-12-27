@@ -66,6 +66,10 @@ await step("2-4. Lectura: Génesis 1 (31 versículos), navegación y toggle con 
   await page.click("#bottom-sheet.open [data-nav='genesis']");
   await page.waitForSelector("#view-lectura.active #verses-container .verse");
   await page.waitForFunction(() => document.querySelectorAll("#verses-container .verse").length === 31);
+  const verseNumbers = await page.$$eval("#verses-container .verse .verse-number", (els) => els.map((e) => e.textContent.trim()));
+  assert.equal(verseNumbers.length, 31);
+  assert.equal(verseNumbers[0], "1.");
+  assert.equal(verseNumbers[30], "31.");
   assert.equal(await page.isDisabled("#dock-prev"), true);
   assert.equal(await page.isDisabled("#dock-next"), false);
   assert.equal(await page.locator(".read-dock .dock-btn").count(), 5);
@@ -88,10 +92,11 @@ await step("5. Comentarios Génesis 1:2 en español y sin autores duplicados", a
     const authors = [...sheet.querySelectorAll(".comm-author-name")].map((e) => e.textContent.trim());
     const eras = [...sheet.querySelectorAll(".comm-era-title")].map((e) => e.textContent.trim());
     const entries = [...sheet.querySelectorAll(".comm-entry")];
-    const spanish = entries.filter((e) => !/en inglés/.test(e.textContent || "")).length;
-    const englishWithTranslate = entries
-      .filter((e) => /en inglés/.test(e.textContent || ""))
-      .every((e) => !!e.querySelector("[data-action='translate']"));
+    const spanish = entries.filter((e) => !/en inglés/.test(e.closest(".comm-work-group")?.textContent || "")).length;
+    const englishBlocks = [...sheet.querySelectorAll(".comm-work-group")].filter((g) =>
+      /en inglés/.test(g.querySelector(".comm-work-meta")?.textContent || "")
+    );
+    const englishWithTranslate = englishBlocks.every((g) => !!g.querySelector("[data-action='translate-block']"));
     return {
       authors,
       text: sheet.textContent || "",
@@ -106,7 +111,45 @@ await step("5. Comentarios Génesis 1:2 en español y sin autores duplicados", a
   assert.equal(new Set(info.authors).size, info.authors.length);
   assert.ok(info.eras.length >= 3, `temporadas mostradas: ${info.eras.join(", ")}`);
   assert.ok(info.spanish > 0, "debe haber comentarios en español");
-  assert.ok(info.englishWithTranslate, "los comentarios solo en inglés deben tener botón Traducir");
+  assert.ok(info.englishWithTranslate, "los bloques solo en inglés deben tener un botón para traducir todo");
+  await page.click("#bottom-sheet .sheet-close");
+});
+
+await step("5b. Comentarios Génesis 1:1: Hexaemeron agrupado y autores visibles; era vacía oculta en 1:10", async () => {
+  await page.click("#verses-container .verse:nth-child(1)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001001']");
+  await page.click("#verses-container .verse.selected [data-tool='comentarios']");
+  await page.waitForSelector("#bottom-sheet.open .commentaries");
+  const g1 = await page.evaluate(() => {
+    const sheet = document.getElementById("bottom-sheet");
+    const works = [...sheet.querySelectorAll(".comm-work-group")];
+    const hexa = works.find((w) => /^The Hexaemeron/.test(w.querySelector(".comm-work-title")?.textContent || ""));
+    const authors = [...sheet.querySelectorAll(".comm-author-name")].map((e) => e.textContent.trim());
+    return {
+      authors,
+      hexaCount: works.filter((w) => /^The Hexaemeron/.test(w.querySelector(".comm-work-title")?.textContent || "")).length,
+      fragments: hexa ? hexa.querySelectorAll(".comm-entry.comm-fragment").length : 0,
+      subtitles: hexa ? [...hexa.querySelectorAll(".comm-fragment-subtitle")].map((e) => e.textContent.trim()) : [],
+      translateButtons: hexa ? hexa.querySelectorAll("[data-action='translate-block']").length : 0,
+      metas: sheet.querySelectorAll(".comm-entry-meta").length,
+    };
+  });
+  assert.ok(g1.authors.includes("Basilio de Cesarea"));
+  assert.equal(g1.hexaCount, 1, "un solo bloque Hexaemeron");
+  assert.equal(g1.fragments, 3, "tres fragmentos dentro del bloque");
+  assert.ok(g1.subtitles[0].startsWith("Fragmento 1/3"));
+  assert.ok(g1.subtitles[2].startsWith("Fragmento 3/3"));
+  assert.equal(g1.translateButtons, 1, "un solo botón de traducción para todo el bloque");
+  assert.equal(g1.metas, 0, "sin cabecera repetida por fragmento");
+  await page.click("#bottom-sheet .sheet-close");
+
+  await page.click("#verses-container .verse:nth-child(10)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001010']");
+  await page.click("#verses-container .verse.selected [data-tool='comentarios']");
+  await page.waitForSelector("#bottom-sheet.open .commentaries");
+  const eras = await page.$$eval("#bottom-sheet .comm-era-title", (els) => els.map((e) => e.textContent.trim()));
+  assert.ok(eras.length > 0);
+  assert.ok(!eras.includes("Reforma"), "la era Reforma vacía para 1:10 no se muestra");
   await page.click("#bottom-sheet .sheet-close");
 });
 
