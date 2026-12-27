@@ -81,6 +81,21 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
 - División del mapa en shards deterministas `public/data/strongs/en/shards/` + `manifest.json`; el runtime carga solo el shard necesario.
 - Sin cambios en el texto de las definiciones.
 
+## Referencias cruzadas
+`public/data/crossrefs/` se genera con `utils/build-crossrefs.py` a partir de:
+
+- **Treasury of Scripture Knowledge (TSK)** — dominio público, empaquetada como JSON en
+  **j0sue-dev/Comentarios** (`es/tsk/tsk.json.xz`, <https://github.com/j0sue-dev/Comentarios>).
+- Cambios hechos para esta app: extracción de las referencias `[[ref:...]]` de cada versículo,
+  etiquetas con los nombres de libro en español de `index.json`, eliminación de autorreferencias y
+  duplicados, y límite de 16 enlaces por versículo. Salida: `public/data/crossrefs/{bookFile}_{chapter}.json`.
+
+## Introducciones a los libros
+`public/data/intros/books.json` se genera con `utils/build-book-intros.mjs` desde la **API oficial de
+Wikipedia en español** (<https://es.wikipedia.org/w/api.php>), un extracto por cada uno de los 66 libros.
+El texto de Wikipedia está bajo **Creative Commons Atribución-CompartirIgual 4.0 Internacional
+(CC BY-SA 4.0)**. La app muestra el enlace a la fuente y la atribución «Fuente: Wikipedia (CC BY-SA 4.0)».
+
 ## Comentarios históricos por temporadas
 `public/data/commentaries/` se genera con `utils/build-commentaries.py` a partir de:
 
@@ -94,6 +109,9 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   *Comentario crítico y explicativo de toda la Biblia (JFB)* (Robert Jamieson, A. R. Fausset y David Brown);
   *Notas de la Biblia de Ginebra (1599)* (Teodoro de Beza); *Catena Aurea* (Tomás de Aquino);
   *Notas explicativas sobre el Nuevo Testamento* (John Wesley).
+- **rust-sword-modules** (módulos ya en español): `calvin-es` (*Comentarios sobre la Biblia*, Juan Calvino)
+  y `scio-evangelios` (*Notas a los Santos Evangelios (1790)*, Felipe Scío de San Miguel).
+  Textos en dominio público; indexado CC0 1.0.
 
 ### Traducciones al español con LLM
 - Los comentarios que **solo existen en inglés** (Padres de la Iglesia, Calvino, Adam Clarke,
@@ -116,7 +134,8 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   y los nombres de autor mostrados en la app se presentan en español como etiqueta de UI.
 - **rust-sword-modules** — <https://github.com/garridolecca/rust-sword-modules>. Textos en dominio público;
   el indexado por versículo y los archivos JSON están bajo **CC0 1.0**. Módulos incluidos:
-  `jfb`, `barnes-notes`, `keil-delitzsch`, `catena-aurea` y `geneva-notes`.
+  `jfb`, `barnes-notes`, `keil-delitzsch`, `catena-aurea`, `geneva-notes` y `scofield`
+  (*Notas de referencia de la Biblia Scofield (1917)*, Cyrus I. Scofield, dominio público).
 - **bibliaco-dados** — <https://github.com/joathanmf/bibliaco-dados>, release `classicos-en-2026-10-19`.
   Obra incluida: `adam-clarke` (Adam Clarke, *Commentary and Critical Notes on the Holy Bible*),
   dominio público.
@@ -124,7 +143,8 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
   se genera vacía con `"pending": true` (aviso «En preparación» en la UI).
 
 Cambios hechos por el pipeline:
-- Normalización de cada comentario a `{ era, author, work, ref, from, to, html, text_en?, text_es?, key }`.
+- Normalización de cada comentario a `{ era, author, work, ref, scope, from, to, lang, html, text_en?, text_es?, key }`,
+  con `scope` = `verse` o `chapter` y `lang` = `es` o `en` según el texto principal disponible.
 - Autor y obra canónicos por obra (JFB, Keil-Delitzsch, Catena Aurea, Ginebra): un mismo comentario
   no se reparte entre varias etiquetas de autor.
 - Deduplicación por `(temporada, autor, obra, from-to, hash del texto normalizado)` y similitud de
@@ -137,3 +157,24 @@ Cambios hechos por el pipeline:
 - Temporadas: `patristic` (Padres de la Iglesia), `medieval` (Edad Media), `reformation` (Reforma),
   `enlightenment` (Ilustración / Post-Reforma), `modern` (Modernos) y `contemporary`
   (Contemporáneo / Acceso Abierto).
+
+<!-- INTRO-IMAGES:START -->
+## Imágenes de las introducciones
+
+Las imágenes de `public/data/intros/images/` se descargan en el build (`utils/build-book-intros.mjs`)
+desde la API de Wikipedia en español / **Wikimedia Commons** y se guardan en local para funcionar sin red.
+Si una descarga falla, la app muestra un placeholder local (`placeholder.svg`).
+
+- `public/data/intros/images/01-1.jpg` — «La caída del hombre, por Lucas Cranach el Viejo». Autor: Lucas Cranach el Viejo. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Adam-und-Eva-1513.jpg).
+- `public/data/intros/images/01-2.jpg` — «El sacrificio de Isaac, por Andrea del Sarto». Autor: Andrea del Sarto. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Andrea_del_Sarto_006.jpg).
+- `public/data/intros/images/02-1.jpg` — «Los israelitas saliendo de Egipto, por David Roberts». Autor: David Roberts. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:David_Roberts-IsraelitesLeavingEgypt_1828.jpg).
+- `public/data/intros/images/02-2.jpg` — «Decálogo de Jekuthiel Sofer (1768)». Autor: Jekuthiel Sofer. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Decalogue_parchment_by_Jekuthiel_Sofer_1768.jpg).
+- `public/data/intros/images/19-1.jpg` — «Salterio de San Floriano». Autor: Desconocido Unknown (Wawel Castle scriptorium). Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Psa%C5%82terz_florianski1.jpg).
+- `public/data/intros/images/19-2.jpg` — «Salterio de Utrecht». Autor: Unknown monks c. 800. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Utrecht_Psalter_(cropped).jpg).
+- `public/data/intros/images/40-1.jpg` — «Evangelio de Mateo, códice de la escuela de Ada». Autor: Meister der Ada-Gruppe. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Meister_der_Ada-Gruppe_002.jpg).
+- `public/data/intros/images/40-2.jpg` — «Monograma Chi-Rho del Libro de Kells». Autor: Wikimedia Commons. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:KellsFol034rChiRhoMonogram.jpg).
+- `public/data/intros/images/43-1.jpg` — «Evangelio de Juan, Codex Aureus de Echternach». Autor: Wikimedia Commons. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Codexaureus_25.jpg).
+- `public/data/intros/images/43-2.jpg` — «Papiro P52 (recto), fragmento del Evangelio de Juan». Autor: Papyrologist Bernard Grenfell (1920), as preserved at the John Rylands Library . Photo: courtesy of JRUL.. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:P52_recto.jpg).
+- `public/data/intros/images/66-1.jpg` — «El Apocalipsis, icono bizantino». Autor: Desconocido Unknown author. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Apokalipsis_XVI.jpg).
+- `public/data/intros/images/66-2.jpg` — «Los cuatro jinetes del Apocalipsis, por Alberto Durero». Autor: Alberto Durero. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Durer_Revelation_Four_Riders.jpg).
+<!-- INTRO-IMAGES:END -->

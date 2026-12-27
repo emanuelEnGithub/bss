@@ -10,9 +10,12 @@ import {
 } from "./core/versionLoader.ts";
 import { toolById, renderMenu, saveNote } from "./core/tools.ts";
 import { searchLexical, normalizeQuery, clearSearchCache } from "./core/search/lexical.ts";
-import { openInterlinearSheet, openDictionarySheet, openStrongByCode } from "./ui/interlinearSheet.ts";
+import { openInterlinearSheet, openStrongSheet, openStrongByCode } from "./ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "./ui/commentariesSheet.ts";
 import { openCompareSheet } from "./ui/compareSheet.ts";
+import { loadCrossrefs, type Crossref } from "./core/crossrefs.ts";
+import { getBookIntro } from "./core/bookIntros.ts";
+import { renderMarkdown, renderIntroImages } from "./core/markdown.ts";
 import type { SheetHost, VerseContext } from "./ui/interlinearSheet.ts";
 import { idbClearKv } from "./core/cache/idb.ts";
 import { vaultView } from "./ui/vaultView.ts";
@@ -485,7 +488,8 @@ function buildVersesHtml(segments: Segment[]): string {
         </div>
         ${
           selected
-            ? `<div class="verse-actions">
+            ? `<div class="verse-xrefs" data-xrefs-verse="${s.number}"></div>
+        <div class="verse-actions">
           ${READ_ACTION_ORDER.map(
             (id) => `<button class="chip" data-action="tool" data-tool="${id}" data-segment-id="${s.id}">${escapeHtml(toolById(id)?.label || id)}</button>`
           ).join("")}
@@ -520,11 +524,27 @@ function setDockLoading(): void {
   setDockNav(null, null);
 }
 
-function renderChapter(bookName: string, chapter: number, segments: Segment[]): void {
+function renderIntroSlot(html: string): void {
+  const canvas = byId("reading-canvas");
+  const container = byId("verses-container");
+  if (!canvas || !container) return;
+  let slot = byId("chapter-intro-slot");
+  if (!slot) {
+    slot = document.createElement("div");
+    slot.id = "chapter-intro-slot";
+    slot.addEventListener("click", onVersesClick);
+    canvas.insertBefore(slot, container);
+  }
+  slot.innerHTML = html;
+}
+
+function renderChapter(bookName: string, chapter: number, segments: Segment[], introHtml = ""): void {
   const container = byId("verses-container");
   if (!container) return;
   setReadingHeader(bookName, chapter);
+  renderIntroSlot(introHtml);
   container.innerHTML = buildVersesHtml(segments);
+  void applySelectedCrossrefs();
 }
 
 async function cargarLectura(): Promise<void> {
@@ -564,6 +584,7 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
 
   setReadingHeader(entry.bookName, chapter);
   setDockLoading();
+  renderIntroSlot("");
   const container = byId("verses-container");
   if (container) container.innerHTML = `<p class="reading-placeholder">Cargando capítulo…</p>`;
   byId("reading-canvas")?.scrollTo({ top: 0 });
@@ -573,7 +594,12 @@ async function goToChapter(file: string, chapter: number, targetSegmentId: strin
     // Si el usuario navegó a otro capítulo mientras cargaba, descartar.
     if (selectedBookFile !== file || selectedChapter !== chapter) return;
 
-    renderChapter(entry.bookName, chapter, segments);
+    const intro = chapter === 1 ? await getBookIntro(file).catch(() => null) : null;
+    if (selectedBookFile !== file || selectedChapter !== chapter) return;
+    const introHtml = intro
+      ? `<div class="chapter-intro-row"><button type="button" class="chip chapter-intro-btn" data-action="chapter-intro" data-intro-file="${escapeHtml(file)}">Introducción a ${escapeHtml(entry.bookName)}</button></div>`
+      : "";
+    renderChapter(entry.bookName, chapter, segments, introHtml);
     const prev = prevChapterRef(file, chapter);
     const next = nextChapterRef(file, chapter);
     setDockNav(prev, next);
@@ -628,9 +654,72 @@ function toggleSegment(id: string): void {
   const segments = chapterCache.get(chapterKey(selectedBookFile, selectedChapter));
   if (!segments) return;
   container.innerHTML = buildVersesHtml(segments);
+  void applySelectedCrossrefs();
+}
+
+async function applySelectedCrossrefs(): Promise<void> {
+  const file = selectedBookFile;
+  const chapter = selectedChapter;
+  const segId = selectedSegmentId;
+  if (!file || chapter === null || !segId) return;
+  const container = byId("verses-container");
+  if (!container) return;
+  const seg = chapterCache.get(`${file}_${chapter}`)?.find((s) => s.id === segId);
+  if (!seg) return;
+  let refs: Crossref[] = [];
+  try {
+    const map = await loadCrossrefs(file, chapter);
+    refs = map[String(seg.number)] || [];
+  } catch {
+    return;
+  }
+  if (selectedBookFile !== file || selectedChapter !== chapter || selectedSegmentId !== segId) return;
+  if (!refs.length) return;
+  const box = container.querySelector(".verse.selected .verse-xrefs") as HTMLElement | null;
+  if (!box) return;
+  box.innerHTML = `<button type="button" class="xref-toggle" data-action="xref-toggle" aria-expanded="false">Referencias cruzadas (${refs.length}) ▾</button>
+    <div class="xref-list" hidden>${refs
+      .map(
+        (r) =>
+          `<button type="button" class="xref-pill" data-action="xref-link" data-file="${escapeHtml(r.bookFile)}" data-chapter="${r.chapter}" data-verse="${r.verse}">${escapeHtml(r.label)}</button>`
+      )
+      .join("")}</div>`;
 }
 
 function onVersesClick(e: Event): void {
+  const xrefToggle = (e.target as Element).closest("[data-action='xref-toggle']");
+  if (xrefToggle) {
+    e.stopPropagation();
+    const list = xrefToggle.parentElement?.querySelector(".xref-list") as HTMLElement | null;
+    if (list) {
+      const opening = list.hasAttribute("hidden");
+      if (opening) list.removeAttribute("hidden");
+      else list.setAttribute("hidden", "");
+      xrefToggle.setAttribute("aria-expanded", opening ? "true" : "false");
+      xrefToggle.textContent = `Referencias cruzadas (${list.children.length}) ${opening ? "▴" : "▾"}`;
+    }
+    return;
+  }
+  const xrefLink = (e.target as Element).closest("[data-action='xref-link']");
+  if (xrefLink) {
+    e.stopPropagation();
+    e.preventDefault();
+    const file = xrefLink.getAttribute("data-file") || "";
+    const chapter = parseInt(xrefLink.getAttribute("data-chapter") || "", 10);
+    const verse = parseInt(xrefLink.getAttribute("data-verse") || "", 10);
+    if (file && Number.isFinite(chapter) && Number.isFinite(verse)) {
+      const segId = `100${file}${String(chapter).padStart(3, "0")}${String(verse).padStart(3, "0")}`;
+      void openInReading(file, chapter, segId);
+    }
+    return;
+  }
+  const introBtn = (e.target as Element).closest("[data-action='chapter-intro']");
+  if (introBtn) {
+    e.stopPropagation();
+    const file = introBtn.getAttribute("data-intro-file") || selectedBookFile || "";
+    if (file) void openBookIntroSheet(file);
+    return;
+  }
   const toolBtn = (e.target as Element).closest("[data-action='tool']");
   if (toolBtn) {
     e.stopPropagation();
@@ -689,6 +778,7 @@ function openSheetView(title: string, html: string, handlers?: SheetHandlers): v
   body.onclick = handlers?.click ?? null;
   body.oninput = handlers?.input ?? null;
   body.onkeydown = handlers?.keydown ?? null;
+  sheet.classList.remove("sheet-full");
   sheet.classList.add("open");
   sheet.setAttribute("aria-hidden", "false");
 }
@@ -705,6 +795,7 @@ function closeSheet(): void {
   void flushVault();
   const sheet = byId("bottom-sheet");
   if (!sheet) return;
+  sheet.classList.remove("sheet-full");
   sheet.classList.remove("open");
   sheet.setAttribute("aria-hidden", "true");
 }
@@ -744,6 +835,50 @@ function onNoteInput(e: Event): void {
   const segmentId = ta.getAttribute("data-segment-id");
   if (!segmentId) return;
   saveNote(segmentId, (ta as HTMLTextAreaElement).value);
+}
+
+function wireIntroImageFallback(root: HTMLElement | null): void {
+  root?.querySelectorAll<HTMLImageElement>("img.intro-img").forEach((img) => {
+    const degrade = () => {
+      if (img.dataset.fallback) return;
+      img.dataset.fallback = "1";
+      const placeholder = document.createElement("div");
+      placeholder.className = "intro-img-placeholder";
+      placeholder.setAttribute("role", "img");
+      placeholder.setAttribute("aria-label", img.alt || "Imagen no disponible");
+      placeholder.textContent = "Imagen no disponible";
+      img.replaceWith(placeholder);
+    };
+    img.addEventListener("error", degrade);
+    if (img.complete && img.naturalWidth === 0) degrade();
+  });
+}
+
+async function openBookIntroSheet(bookFile: string): Promise<void> {
+  const book = bookEntry(bookFile);
+  const bookName = book?.bookName || bookFile;
+  const title = `Introducción a ${bookName}`;
+  const intro = await getBookIntro(bookFile);
+  if (!intro) {
+    openSheetView(title, `<div class="sheet-state"><p class="sheet-placeholder">Introducción no disponible</p></div>`);
+    return;
+  }
+  const markdown = String(intro.markdown || intro.extract || "").trim();
+  const body = markdown ? renderMarkdown(markdown) : `<p class="sheet-placeholder">Introducción no disponible</p>`;
+  const images = renderIntroImages(intro.images);
+  const html = `<div class="intro-body">
+      ${images}
+      ${body}
+      <p class="intro-source">Fuente: <a href="${escapeHtml(intro.url)}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (${escapeHtml(intro.license || "CC BY-SA 4.0")})</p>
+      <button type="button" class="m3-btn btn-tonal intro-back" data-action="intro-close">Volver</button>
+    </div>`;
+  openSheetView(title, html, {
+    click: (e) => {
+      if ((e.target as Element).closest("[data-action='intro-close']")) closeSheet();
+    },
+  });
+  byId("bottom-sheet")?.classList.add("sheet-full");
+  wireIntroImageFallback(byId("sheet-body"));
 }
 
 async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
@@ -801,7 +936,7 @@ function openTool(toolId: string, segmentId: string): void {
     return;
   }
 
-  // Interlineal, Diccionario Strong y Comentarios: datos reales bajo demanda.
+  // Interlineal, Strong y Comentarios: datos reales bajo demanda.
   const key =
     selectedBookFile && selectedChapter !== null ? chapterKey(selectedBookFile, selectedChapter) : "";
   const seg = segmentId && key ? chapterCache.get(key)?.find((s) => s.id === segmentId) : undefined;
@@ -819,9 +954,9 @@ function openTool(toolId: string, segmentId: string): void {
     void openInterlinearSheet(host, verseCtx);
     return;
   }
-  if (toolId === "diccionario" || toolId === "strong") {
+  if (toolId === "strong") {
     const ctx: VerseContext = verseCtx || { bookFile: "", chapter: 0, verse: 0, ref: "" };
-    void openDictionarySheet(host, ctx);
+    void openStrongSheet(host, ctx);
     return;
   }
 
@@ -856,7 +991,7 @@ const GENERAL_TOOLS: { key: string; label: string; short: string; ico: string }[
   { key: "comparar", label: "Comparar versiones", short: "Capítulo", ico: "⇄" },
   { key: "comentarios", label: "Comentarios", short: "Versículo", ico: "❝" },
   { key: "interlineal", label: "Interlineal", short: "Versículo", ico: "Aa" },
-  { key: "diccionario", label: "Diccionario Strong", short: "Versículo", ico: "G" },
+  { key: "strong", label: "Strong", short: "Versículo", ico: "G" },
   { key: "notas", label: "Notas", short: "Guardadas", ico: "✎" },
   { key: "vault", label: "Vault Obsidian", short: "Notas MD", ico: "◈" },
   { key: "estadisticas", label: "Estadísticas", short: "Actividad", ico: "▥" },
@@ -904,8 +1039,8 @@ function openToolsSheet(source: "home" | "reading"): void {
           openStatsSheet();
         } else if (key === "comparar") {
           openCompareFromSelection();
-        } else if (key === "comentarios" || key === "interlineal" || key === "diccionario") {
-          if (selectedSegmentId || key === "diccionario") {
+        } else if (key === "comentarios" || key === "interlineal" || key === "strong") {
+          if (selectedSegmentId || key === "strong") {
             openTool(key, selectedSegmentId || "");
           } else {
             const label = GENERAL_TOOLS.find((t) => t.key === key)?.label || key;

@@ -34,12 +34,20 @@ await check("app carga (HTML con título y marca BSS)", async () => {
   assert.match(html, /\/assets\/index-.*\.js/);
 });
 
-await check("fuente y @font-face de marca", async () => {
-  const res = await fetch(BASE + "/fonts/AkiraExpanded-Bold.ttf");
-  assert.equal(res.status, 200);
+await check("fuentes y @font-face (Akira, DM Sans, Instrument Serif)", async () => {
+  for (const font of [
+    "/fonts/AkiraExpanded-Bold.ttf",
+    "/fonts/DMSans-Variable.woff2",
+    "/fonts/InstrumentSerif-Regular.woff2",
+  ]) {
+    const res = await fetch(BASE + font);
+    assert.equal(res.status, 200, `${font} → HTTP ${res.status}`);
+  }
   const css = await getText((await getText("/")).match(/\/assets\/index-[^"]+\.css/)[0]);
   assert.match(css, /@font-face/);
   assert.match(css, /Akira Expanded/);
+  assert.match(css, /DM Sans/);
+  assert.match(css, /Instrument Serif/);
   assert.match(css, /font-display:\s*swap/);
 });
 
@@ -91,6 +99,32 @@ await check("comentarios Génesis 1:2 en español", async () => {
   const file = await getJson("/data/commentaries/enlightenment/01/1.json");
   const hits = (file.entries || file).filter((e) => e.from <= 2 && 2 <= e.to);
   assert.ok(hits.length > 0 && hits.every((e) => e.text_es));
+});
+
+await check("referencias cruzadas Génesis 1:1 y Juan 3:16", async () => {
+  const gen = await getJson("/data/crossrefs/01_1.json");
+  const jn = await getJson("/data/crossrefs/43_3.json");
+  assert.ok(Array.isArray(gen["1"]) && gen["1"].length > 0);
+  assert.ok(Array.isArray(jn["16"]) && jn["16"].length > 0);
+  assert.ok(gen["1"].every((r) => r.label && r.bookFile && r.chapter && r.verse));
+});
+
+await check("introducciones de los 66 libros con imágenes locales", async () => {
+  const intros = await getJson("/data/intros/books.json");
+  assert.equal(Object.keys(intros).length, 66);
+  assert.ok(intros["01"].extract.length > 100 && intros["43"].extract.length > 100);
+  assert.equal(intros["01"].license, "CC BY-SA 4.0");
+  assert.ok(intros["01"].markdown.startsWith("# Introducción al Génesis\n"));
+  assert.match(intros["01"].markdown, /^## /m);
+  assert.ok(intros["01"].markdown.length > 20000);
+  for (const file of ["01", "02", "19", "40", "43", "66"]) {
+    assert.ok(intros[file].images.length >= 2, `${file} sin imágenes`);
+    for (const img of intros[file].images) {
+      const res = await fetch(BASE + img.src);
+      assert.equal(res.status, 200, `${img.src} → HTTP ${res.status}`);
+      assert.match(res.headers.get("content-type") || "", /^image\//);
+    }
+  }
 });
 
 await check("buscador: índice invertido «crio» = 30 resultados y worker", async () => {

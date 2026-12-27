@@ -24,7 +24,7 @@ export function saveNote(segmentId: string, note: string): void {
   scheduleVerseNoteSave(segmentId, note);
 }
 
-const MENU_TOOL_IDS = ["notas", "diccionario", "similares", "comparar", "strong"];
+const MENU_TOOL_IDS = ["notas", "similares", "comparar", "strong"];
 
 const TOOLS: ToolDef[] = [
   {
@@ -56,15 +56,6 @@ const TOOLS: ToolDef[] = [
       <div class="note-tool-actions">
         <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Vault</button>
       </div>`,
-  },
-  {
-    id: "diccionario",
-    label: "Diccionario",
-    type: "sheet",
-    render: (segmentId) =>
-      `<p class="sheet-placeholder">Diccionario pendiente de cargar para ${escapeHtml(
-        segmentId
-      )}.</p>`,
   },
   {
     id: "similares",

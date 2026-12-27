@@ -144,6 +144,11 @@ SWORD_MODULES = {
         "era": "reformation",
         "work": "Notas de la Biblia de Ginebra (1599)",
     },
+    "scofield": {
+        "author": "Cyrus I. Scofield",
+        "era": "modern",
+        "work": "Notas de referencia de la Biblia Scofield (1917)",
+    },
 }
 
 # ---------------------------------------------------------------------------
@@ -196,8 +201,26 @@ ES_MODULES = {
     },
 }
 
-ES_COVERED_AUTHORS = {a for cfg in ES_MODULES.values() for a in cfg.get("en_authors", [])}
-ES_COVERED_MODULES = {m for cfg in ES_MODULES.values() for m in cfg.get("en_modules", [])}
+# Módulos SWORD ya en español (rust-sword-modules, dominio público).
+ES_SWORD_MODULES = {
+    "calvin-es": {
+        "author": "Juan Calvino",
+        "era": "reformation",
+        "work": "Comentarios sobre la Biblia",
+        "en_authors": ["Juan Calvino"],
+        "en_modules": ["calvin-works"],
+    },
+    "scio-evangelios": {
+        "author": "Felipe Scío de San Miguel",
+        "era": "enlightenment",
+        "work": "Notas a los Santos Evangelios (1790)",
+        "en_authors": [],
+        "en_modules": [],
+    },
+}
+
+ES_COVERED_AUTHORS = {a for cfg in list(ES_MODULES.values()) + list(ES_SWORD_MODULES.values()) for a in cfg.get("en_authors", [])}
+ES_COVERED_MODULES = {m for cfg in list(ES_MODULES.values()) + list(ES_SWORD_MODULES.values()) for m in cfg.get("en_modules", [])}
 
 # Autor/obra canónicos: una misma obra no se reparte entre varias etiquetas de autor.
 AUTHOR_CANON = {
@@ -622,6 +645,7 @@ def main():
                 "html": html_text,
                 "text": text,
                 "lang": lang,
+                "scope": "chapter" if (c1 == 1 and c2 >= last) else "verse",
             }
         )
         return True
@@ -631,7 +655,7 @@ def main():
         kept = []
         seen = set()
         for rec in sorted(records, key=lambda r: (r["author"].lower(), r["from"], r["to"], r["work"].lower())):
-            sig = (rec["era"], rec["author"], rec["work"], rec["from"], rec["to"], text_hash(rec["text"]))
+            sig = (rec["era"], rec["author"], rec["work"], rec["ref"], text_hash(rec["text"]))
             if sig in seen:
                 continue
             seen.add(sig)
@@ -661,6 +685,7 @@ def main():
             if key not in grouped:
                 grouped[key] = {"era": rec["era"], "author": rec["author"], "work": rec["work"],
                                 "ref": rec["ref"], "from": rec["from"], "to": rec["to"],
+                                "scope": rec.get("scope", "verse"),
                                 "en": [], "es": []}
                 order.append(key)
             grouped[key][rec["lang"]].append(rec)
@@ -682,6 +707,7 @@ def main():
                 "author": g["author"],
                 "work": g["work"],
                 "ref": g["ref"],
+                "scope": g.get("scope", "verse"),
                 "from": g["from"],
                 "to": g["to"],
                 "key": text_hash(text_en or text_es),
@@ -694,6 +720,7 @@ def main():
                 entry["html"] = html_en
             if text_en:
                 entry["text_en"] = text_en
+            entry["lang"] = "es" if text_es else "en"
             out.append(entry)
         return out
 
@@ -726,6 +753,77 @@ def main():
             es_ready_authors.update(cfg.get("en_authors", []))
             es_ready_modules.update(cfg.get("en_modules", []))
     print(f"fuentes en español: {es_entries} secciones añadidas ({', '.join(ES_MODULES)})")
+
+    # ------------------------------------------------------------------
+    # 0b) Módulos SWORD en español (rust-sword-modules: calvin-es, scio-evangelios)
+    # ------------------------------------------------------------------
+    registry_path = download(SWORD_RAW + "registry.json", SRC / "sword-registry.json")
+    registry = json.loads(registry_path.read_text(encoding="utf-8"))
+    by_abbr = {m.get("abbr"): m for m in registry.get("modules", [])}
+    es_sword_jobs = []
+    for abbr in ES_SWORD_MODULES:
+        mod = by_abbr.get(abbr)
+        if not mod:
+            print(f"AVISO: módulo sword ES no encontrado en registry: {abbr}")
+            continue
+        for num in mod.get("books", []):
+            es_sword_jobs.append(
+                (SWORD_RAW + f"{mod.get('path', 'modules/' + abbr)}/{int(num):02d}.json.gz",
+                 SRC / "sword-es" / abbr / f"{int(num):02d}.json.gz")
+            )
+    download_many(es_sword_jobs, workers=8)
+    es_sword_entries = 0
+    for abbr, cfg in ES_SWORD_MODULES.items():
+        if abbr not in by_abbr:
+            continue
+        added = 0
+        for path in sorted((SRC / "sword-es" / abbr).glob("[0-9][0-9].json.gz")):
+            try:
+                with gzip.open(path, "rt", encoding="utf-8") as gz:
+                    payload = json.loads(gz.read())
+            except Exception as exc:  # noqa: BLE001
+                print(f"AVISO: no se pudo leer {path}: {exc}")
+                continue
+            chapters = payload.get("chapters") if isinstance(payload, dict) else None
+            if not isinstance(chapters, dict):
+                continue
+            for ckey, items in chapters.items():
+                try:
+                    cnum = int(ckey)
+                    bnum = cnum // 1000
+                    chapter = cnum % 1000
+                except Exception:  # noqa: BLE001
+                    continue
+                book_file = f"{bnum:02d}"
+                if book_file not in book_by_file or chapter < 1 or not isinstance(items, list):
+                    continue
+                for item in items:
+                    if not isinstance(item, list) or len(item) < 3:
+                        continue
+                    try:
+                        start = int(item[0])
+                        end = int(item[1])
+                    except Exception:  # noqa: BLE001
+                        continue
+                    html_raw = str(item[2] or "")
+                    if not html_raw.strip():
+                        continue
+                    start_ch = (start // 1000) % 1000
+                    end_ch = (end // 1000) % 1000
+                    v1 = start % 1000 or 1
+                    v2 = (end % 1000) if end_ch == chapter else 0
+                    if v2 == 0:
+                        v2 = last_verse.get((book_file, chapter), 0)
+                    html_text = sanitize_html(html_raw)
+                    plain = html_to_text(html_text)
+                    if plain and add_entry(cfg["era"], book_file, chapter, cfg["author"], cfg["work"], v1, v2,
+                                          md_to_html(plain), lang="es", plain_text=plain):
+                        added += 1
+        if added:
+            es_sword_entries += added
+            es_ready_authors.update(cfg.get("en_authors", []))
+            es_ready_modules.update(cfg.get("en_modules", []))
+    print(f"fuentes en español (SWORD): {es_sword_entries} secciones añadidas ({', '.join(ES_SWORD_MODULES)})")
 
     # ------------------------------------------------------------------
     # 1) Logia

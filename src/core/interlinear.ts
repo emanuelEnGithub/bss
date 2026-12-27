@@ -98,6 +98,47 @@ const concordanceShardInflight = new Map<string, Promise<Record<string, [string,
 
 /* ---------- Strong ---------- */
 
+/**
+ * Normaliza las enumeraciones del léxico Strong a una lista limpia:
+ *   "1) hablar ... 2) susurrar" → "1. hablar ...\n2. susurrar"
+ * También convierte "1)=", "1) =" y "(1)". No toca códigos Strong (H0430G), referencias
+ * (Gén 1:1) ni rangos (1-2).
+ */
+export function formatStrongEnumeration(raw: string): string {
+  let text = String(raw ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+  if (!text) return "";
+
+  // Marcadores "1)", "1) =", "1)=" y "(1)" precedidos por inicio, espacio o puntuación.
+  text = text.replace(
+    /(^|[\s;:,.])(?:\((\d{1,2})\)|(\d{1,2})\s*\))\s*=?\s*/g,
+    (_m, pre: string, paren: string | undefined, close: string | undefined) => {
+      const n = paren ?? close ?? "";
+      const keep = pre === "\n" || pre === " " ? "" : pre;
+      return `${keep}\n${n}. `;
+    }
+  );
+
+  text = text
+    .split("\n")
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return "";
+      // Línea ya enumerada: "1. ...", "2) ...", "(3) ...", "4)= ...".
+      const m = trimmed.match(/^\(?(\d{1,2})\)?\s*[.)=]\s*(.*)$/);
+      if (m) return `${m[1]}. ${m[2].replace(/^\s+/, "")}`;
+      return trimmed.replace(/[ \t]+/g, " ");
+    })
+    .filter((line, i, arr) => line !== "" || (i > 0 && arr[i - 1] !== ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  return text;
+}
+
 /** Códigos gramaticales de STEPBible (H9001+, G9000+): no tienen definición propia. */
 function isGrammaticalMarker(code: string): boolean {
   return /^[HG]9\d{3}/.test(code);

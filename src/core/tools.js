@@ -27,7 +27,7 @@ export function saveNote(segmentId, note) {
   } catch {}
 }
 
-const MENU_TOOL_IDS = ["notas", "diccionario", "similares", "comparar", "strong"];
+const MENU_TOOL_IDS = ["notas", "similares", "comparar", "strong"];
 
 const TOOLS = [
   {
@@ -56,15 +56,6 @@ const TOOLS = [
       `<textarea class="note-input" data-segment-id="${segmentId}" placeholder="Escribe una nota...">${escapeHtml(
         getNote(segmentId)
       )}</textarea>`,
-  },
-  {
-    id: "diccionario",
-    label: "Diccionario",
-    type: "sheet",
-    render: (segmentId) =>
-      `<p class="sheet-placeholder">Diccionario pendiente de cargar para ${escapeHtml(
-        segmentId
-      )}.</p>`,
   },
   {
     id: "similares",

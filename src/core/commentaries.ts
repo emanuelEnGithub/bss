@@ -51,10 +51,18 @@ export interface CommentarySource {
   message?: string;
 }
 
+export interface CommentarySourceInfo {
+  id: string;
+  name: string;
+  url: string;
+  license: string;
+}
+
 export interface CommentaryIndex {
   version: number;
   eras: CommentarySource[];
   books: Record<string, { name: string; chapters: number }>;
+  sources?: CommentarySourceInfo[];
 }
 
 export interface CommentaryAuthorGroup {
@@ -141,6 +149,16 @@ export async function loadCommentariesIndex(signal?: AbortSignal): Promise<Comme
   });
 
   return indexInflight;
+}
+
+/** Fuentes y licencias declaradas en index.json. */
+export async function loadCommentarySources(): Promise<CommentarySourceInfo[]> {
+  try {
+    const index = await loadCommentariesIndex();
+    return Array.isArray(index.sources) ? index.sources : [];
+  } catch {
+    return [];
+  }
 }
 
 /* ---------- Capítulos de comentarios ---------- */
