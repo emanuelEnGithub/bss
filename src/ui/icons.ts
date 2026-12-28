@@ -1,49 +1,54 @@
 /**
- * Iconos Material Symbols Rounded (Apache 2.0) desde el sprite local
- * `/icons/material-symbols.svg`. El sprite se inyecta una sola vez.
+ * Iconos Material Symbols Rounded (Apache 2.0).
+ * El sprite se importa con Vite (`?raw`) y se inyecta inline de forma síncrona:
+ * no hay fetch, no hay 404 y funciona offline y en WebView.
  */
+import sprite from "../../public/icons/material-symbols.svg?raw";
 
-const SPRITE_URL = "/icons/material-symbols.svg";
-let spritePromise: Promise<void> | null = null;
 let spriteInjected = false;
 
 function escapeAttr(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** Inyecta el sprite (idempotente). No bloquea el render: si falla, no hay icono. */
+function injectSprite(): void {
+  if (spriteInjected || typeof document === "undefined") return;
+  if (!document.body) {
+    document.addEventListener("DOMContentLoaded", injectSprite, { once: true });
+    return;
+  }
+  if (document.getElementById("ms-sprite")) {
+    spriteInjected = true;
+    return;
+  }
+  spriteInjected = true;
+  // El sprite ya trae width/height 0 y position:absolute; nunca display:none
+  // (display:none rompe <use> en varios motores WebView).
+  document.body.insertAdjacentHTML("afterbegin", `<div id="ms-sprite" aria-hidden="true">${sprite}</div>`);
+}
+
+// Inyección al evaluar el módulo: los <use> estáticos del HTML ya resuelven.
+injectSprite();
+
+/** Compatibilidad con boot: el sprite ya está inline, no hay nada que esperar. */
 export function ensureIconSprite(): Promise<void> {
-  if (spritePromise) return spritePromise;
-  spritePromise = fetch(SPRITE_URL)
-    .then((res) => (res.ok ? res.text() : ""))
-    .then((text) => {
-      if (!text || spriteInjected) return;
-      spriteInjected = true;
-      document.body.insertAdjacentHTML(
-        "afterbegin",
-        `<div id="ms-sprite" aria-hidden="true" style="display:none">${text}</div>`
-      );
-    })
-    .catch(() => {});
-  return spritePromise;
+  injectSprite();
+  return Promise.resolve();
 }
 
 export interface IconOptions {
   size?: number;
-  fill?: number;
-  weight?: number;
-  opticalSize?: number;
-  /** Si se pasa, el icono lleva aria-label y title (icono solo). */
   label?: string;
   className?: string;
 }
 
-/** SVG inline con `<use>` al sprite. `aria-hidden` si hay texto visible cerca. */
+/** SVG inline con `<use>` al sprite local. */
 export function icon(name: string, opts: IconOptions = {}): string {
-  const { size = 24, fill = 0, weight = 400, opticalSize = 24, label, className } = opts;
+  const { size = 24, label, className } = opts;
+  const safe = escapeAttr(name);
   const a11y = label ? `role="img" aria-label="${escapeAttr(label)}"` : `aria-hidden="true"`;
   const title = label ? `<title>${escapeAttr(label)}</title>` : "";
-  return `<svg class="ms${className ? ` ${className}` : ""}" viewBox="0 -960 960 960" width="${size}" height="${size}" fill="currentColor" style="font-variation-settings:'FILL' ${fill},'wght' ${weight},'GRAD' 0,'opsz' ${opticalSize}" ${a11y} focusable="false"><use href="#ms-${escapeAttr(
-    name
-  )}"/>${title}</svg>`;
+  // y="-960": el <symbol> tiene viewBox "0 -960 960 960"; sin el desplazamiento
+  // el <use> pinta el glifo en y 0..960, fuera del viewBox, y el icono queda vacío.
+  return `<svg class="ms${className ? ` ${className}` : ""}" xmlns="http://www.w3.org/2000/svg" viewBox="0 -960 960 960" width="${size}" height="${size}" fill="currentColor" ${a11y} focusable="false"><use href="#ms-${safe}" xlink:href="#ms-${safe}" y="-960"/>${title}</svg>`;
 }
