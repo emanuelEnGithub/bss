@@ -1,4 +1,5 @@
 import { normalizeQuery, tokenizeNormalized } from "./text.ts";
+import SearchWorker from "../../workers/search.worker.ts?worker";
 
 export { normalizeQuery };
 
@@ -72,8 +73,11 @@ function ensureWorker(): Worker | null {
   if (workerFailed) return null;
   if (worker) return worker;
   try {
-    worker = new Worker(new URL("../../workers/search.worker.ts", import.meta.url), { type: "module" });
-  } catch {
+    // `?worker` deja que Vite empaquete el worker en un formato compatible con
+    // WebView/Chrome antiguos, sin depender de module workers en tiempo de ejecución.
+    worker = new SearchWorker();
+  } catch (err) {
+    console.error("No se pudo crear el worker de búsqueda:", err);
     workerFailed = true;
     return null;
   }
@@ -102,10 +106,14 @@ function ensureWorker(): Worker | null {
       job.reject(new Error(msg.message || "error del buscador"));
     }
   };
-  worker.onerror = () => {
+  worker.onerror = (ev) => {
+    console.error("Error en el worker de búsqueda:", ev?.message || ev);
     workerFailed = true;
     worker = null;
     failAllPending("No se pudo iniciar el buscador en segundo plano");
+  };
+  worker.onmessageerror = () => {
+    console.error("Mensaje ilegible del worker de búsqueda");
   };
   return worker;
 }

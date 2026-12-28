@@ -53,6 +53,15 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
   assert.ok(!html.includes("read-menu-btn"), "el menú de tres puntos debe estar eliminado del DOM");
 });
 
+test("buscador: worker compatible con Vite 6, base URL y error real en consola", () => {
+  const lexical = read("src/core/search/lexical.ts");
+  const worker = read("src/workers/search.worker.ts");
+  const feature = read("src/features/search/index.ts");
+  assert.match(lexical, /search\.worker\.ts\?worker/);
+  assert.match(worker, /import\.meta\.env\.BASE_URL/);
+  assert.match(feature, /catch \(err\)[\s\S]*console\.error\(/);
+});
+
 test("src/core no importa app ni features", () => {
   const bad = [];
   for (const f of srcFiles.filter((f) => rel(f).startsWith("src/core/"))) {

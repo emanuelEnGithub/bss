@@ -16,7 +16,8 @@
 import { idbGet, idbSet } from "../core/cache/idb.ts";
 import { invPrefix, normalizeQuery, tokenizeNormalized } from "../core/search/text.ts";
 
-const BASE = "/data/rv1909/search";
+// Respeta la base de la app (raíz o subruta) en lugar de asumir "/".
+const BASE = new URL(`${import.meta.env.BASE_URL || "/"}data/rv1909/search`, self.location.origin).href.replace(/\/+$/, "");
 const TOTAL_BOOKS = 66;
 const MAX_BATCH = 60;
 const BOOK_CONCURRENCY = 8;

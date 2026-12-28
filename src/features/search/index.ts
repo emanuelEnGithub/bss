@@ -127,8 +127,9 @@ async function runSearch(): Promise<void> {
       if (state.searchResults.length === 0) statusEl.textContent = `Sin resultados para «${state.searchQuery}».`;
       else statusEl.textContent = `${state.searchResults.length} resultado(s)`;
     }
-  } catch {
+  } catch (err) {
     if (!signal.aborted) {
+      console.error("Búsqueda fallida:", err);
       if (resultsEl) resultsEl.innerHTML = "";
       if (statusEl) statusEl.textContent = "No se pudo completar la búsqueda.";
     }
