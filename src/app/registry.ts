@@ -1,4 +1,5 @@
 import { escapeHtml } from "./data.ts";
+import { m3Menu } from "../ui/menu.ts";
 
 /** Registro central de vistas, herramientas, acciones e inicializadores. */
 
@@ -19,6 +20,7 @@ export interface GlobalToolDef {
 export interface VerseToolDef {
   id: string;
   label: string;
+  ico?: string;
 }
 
 export type ActionFn = (...args: any[]) => any;
@@ -74,15 +76,18 @@ export function getVerseTools(): VerseToolDef[] {
 
 /** Menú `+` del versículo seleccionado, en el mismo orden en que se registraron las herramientas. */
 export function renderVerseMenu(segmentId: string): string {
-  const items = verseTools
-    .map(
-      (t) =>
-        `<button class="sheet-tool-btn" data-tool="${escapeHtml(t.id)}" data-segment-id="${escapeHtml(
-          segmentId
-        )}">${escapeHtml(t.label)}</button>`
-    )
-    .join("");
-  return `<div class="sheet-tool-list">${items}</div>`;
+  const actions = verseActions.map((t) => ({
+    label: t.label,
+    iconName: t.ico || "chat_bubble",
+    attrs: { "data-tool": t.id, "data-segment-id": segmentId },
+  }));
+  const tools = verseTools.map((t, index) => ({
+    label: t.label,
+    iconName: t.ico || "tune",
+    attrs: { "data-tool": t.id, "data-segment-id": segmentId },
+    separatorBefore: index === 0 && actions.length > 0,
+  }));
+  return m3Menu([...actions, ...tools], { label: "Opciones del versículo" });
 }
 
 export function registerAction(name: string, fn: ActionFn): void {

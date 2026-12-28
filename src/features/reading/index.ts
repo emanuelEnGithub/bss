@@ -5,6 +5,7 @@ import { renderMarkdown, renderIntroImages } from "../../core/markdown.ts";
 import { loadCrossrefs, type Crossref } from "../../core/crossrefs.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
+import { m3Menu } from "../../ui/menu.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
 import {
   escapeHtml,
@@ -333,6 +334,9 @@ function onVersesClick(e: Event): void {
   }
   const verseEl = (e.target as Element).closest("[data-segment-id]");
   if (!verseEl) return;
+  // No re-renderizar si el usuario está seleccionando texto: destruiría la selección.
+  const sel = window.getSelection();
+  if (sel && !sel.isCollapsed && sel.toString().trim()) return;
   const id = verseEl.getAttribute("data-segment-id");
   if (id) toggleSegment(id);
 }
@@ -516,27 +520,33 @@ function initVersionSwipe(): void {
 /* ---------- Selector de libros y capítulos ---------- */
 
 function chooserBooksHtml(): string {
-  const list = state.books
-    .map(
-      (b) => `<button class="chooser-book-btn" data-chooser-file="${escapeHtml(b.file)}">
-        <span>${escapeHtml(b.bookName)}</span>
-        <span class="chooser-book-chapters">${b.chapters.length} cap.</span>
-      </button>`
-    )
-    .join("");
-  return `<div class="chooser-view" id="chooser-state.books"><div class="chooser-list">${list}</div></div>`;
+  const list = state.books.map((b) => ({
+    label: b.bookName,
+    iconName: "menu_book",
+    trailingText: `${b.chapters.length} cap.`,
+    selected: b.file === state.selectedBookFile,
+    attrs: { "data-chooser-file": b.file },
+    role: "menuitemradio" as const,
+  }));
+  return `<div class="chooser-view" id="chooser-state.books">${m3Menu(list, { label: "Elegir libro" })}</div>`;
 }
 
 function chooserChaptersHtml(file: string, bookName: string, chapters: number[]): string {
-  const grid = chapters
-    .map(
-      (n) =>
-        `<button class="chooser-chapter-btn ${state.selectedBookFile === file && state.selectedChapter === n ? "current" : ""}" data-chooser-file="${escapeHtml(file)}" data-chooser-chapter="${n}">${n}</button>`
-    )
-    .join("");
+  const rows = chapters.map((n) => ({
+    label: `Capítulo ${n}`,
+    iconName: "menu_book",
+    selected: state.selectedBookFile === file && state.selectedChapter === n,
+    attrs: { "data-chooser-file": file, "data-chooser-chapter": String(n) },
+    role: "menuitemradio" as const,
+  }));
   return `<div class="chooser-view" id="chooser-chapters">
-    <button class="chooser-book-btn" data-chooser-back="1"><span>${icon("arrow_back")} Todos los libros</span><span class="chooser-book-chapters">${escapeHtml(bookName)}</span></button>
-    <div class="chooser-grid">${grid}</div>
+    ${m3Menu(
+      [
+        { label: "Todos los libros", iconName: "arrow_back", attrs: { "data-chooser-back": "1" } },
+        ...rows,
+      ],
+      { label: `Capítulos de ${bookName}` }
+    )}
   </div>`;
 }
 

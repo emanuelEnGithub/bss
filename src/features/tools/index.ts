@@ -233,11 +233,19 @@ function openVerseTool(key: string): void {
 }
 
 export function register(): void {
+  const icons: Record<string, string> = {
+    comentarios: "chat_bubble",
+    interlineal: "translate",
+    "nota-verso": "edit",
+    similares: "link",
+    comparar: "swap_horiz",
+    strong: "format_quote",
+  };
   for (const id of ["comentarios", "interlineal"]) {
-    registerVerseAction({ id, label: toolById(id)?.label || id });
+    registerVerseAction({ id, label: toolById(id)?.label || id, ico: icons[id] });
   }
   for (const id of ["nota-verso", "similares", "comparar", "strong"]) {
-    registerVerseTool({ id, label: toolById(id)?.label || id });
+    registerVerseTool({ id, label: toolById(id)?.label || id, ico: icons[id] });
   }
   registerGlobalTool({
     key: "comparar",
