@@ -161,7 +161,7 @@ svg {
 }
 
 :focus-visible {
-  outline: 3px solid var(--md-primary);
+  outline: 2px solid var(--md-primary);
   outline-offset: 2px;
 }
 
@@ -1090,7 +1090,6 @@ mark.phrase-mark[data-color="purple"] {
 }
 
 .search-input:focus {
-  outline: none;
   border-color: var(--md-primary);
 }
 
@@ -1319,7 +1318,6 @@ mark.phrase-mark[data-color="purple"] {
 }
 
 .note-input:focus {
-  outline: none;
   border-color: var(--md-primary);
 }
 
@@ -1647,7 +1645,6 @@ mark.phrase-mark[data-color="purple"] {
 }
 
 .chat-form input:focus {
-  outline: none;
   border-color: var(--md-primary);
 }
 
@@ -2091,7 +2088,6 @@ mark.phrase-mark[data-color="purple"] {
   border: 1px solid var(--md-outline-variant);
   border-radius: var(--shape-pill);
   background: var(--md-surface-container);
-  outline: none;
 }
 
 .lex-search-input::placeholder {
@@ -2548,7 +2544,6 @@ mark.phrase-mark[data-color="purple"] {
 }
 
 .vault-search-input:focus {
-  outline: none;
   border-color: var(--md-primary);
 }
 
@@ -2757,7 +2752,6 @@ span.vault-tag-chip {
 
 .vault-input:focus,
 .vault-textarea:focus {
-  outline: none;
   border-color: var(--md-primary);
 }
 
@@ -3810,5 +3804,47 @@ button.note-item {
 
   .split-pill-arrow {
     width: 40px;
+  }
+}
+
+/* 320px: los tres selectores de Lectura caben en una fila sin recorte. */
+@media (max-width: 360px) {
+  .read-header {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .read-selectors {
+    gap: 4px;
+  }
+
+  .split-pill {
+    gap: 2px;
+  }
+
+  .split-pill-main {
+    padding: 0 10px;
+    max-width: 96px;
+    font-size: 0.84rem;
+  }
+
+  .split-pill-compact .split-pill-main {
+    padding: 0 8px;
+    max-width: 56px;
+    font-size: 0.8rem;
+  }
+
+  #read-chapter-btn {
+    min-width: 26px;
+    padding: 0 8px;
+  }
+
+  .split-pill-arrow {
+    width: 36px;
+  }
+
+  .split-pill-search {
+    width: 40px;
+    height: 40px;
   }
 }
