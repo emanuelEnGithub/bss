@@ -340,6 +340,22 @@ svg {
   font-weight: 700;
 }
 
+.soon-badge {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--shape-pill);
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  line-height: 1.5;
+}
+
 .hero-verse {
   margin: 0 0 4px 0;
   font-size: 1.02rem;
@@ -1563,7 +1579,19 @@ mark.phrase-mark[data-color="purple"] {
   color: var(--md-on-surface-variant);
 }
 
-/* Chat IA placeholder */
+/* Chat IA: próximamente (sin API conectada) */
+.chat-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 2px;
+}
+
+.chat-soon .soon-badge {
+  background: var(--md-surface-container-highest);
+}
+
 .chat-thread {
   display: flex;
   flex-direction: column;
@@ -2227,6 +2255,18 @@ mark.phrase-mark[data-color="purple"] {
 
 .comm-lang {
   color: var(--md-on-surface-variant);
+}
+
+.comm-auto-badge {
+  display: inline-block;
+  margin: 0 0 6px;
+  padding: 1px 8px;
+  border-radius: var(--shape-pill);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.5;
 }
 
 .comm-translate-note {

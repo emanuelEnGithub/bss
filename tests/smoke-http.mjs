@@ -134,6 +134,16 @@ await check("comentarios UI: build con bloques agrupados, autor H2 y traducción
   assert.match(css, /\.comm-fragment-subtitle/);
 });
 
+await check("Chat IA se anuncia como «Próximamente» sin simular conversación", async () => {
+  const html = await getText("/");
+  const js = await getText(html.match(/\/assets\/index-[^"]+\.js/)[0]);
+  assert.match(html, /soon-badge[^>]*>Próximamente</);
+  assert.match(html, /Chat IA \(Próximamente\)/);
+  assert.match(js, /El Chat IA estará disponible cuando se conecte la API\./);
+  assert.match(js, /Traducción automática no revisada/);
+  assert.ok(!js.includes("chat-input"), "sin formulario de chat simulado");
+});
+
 await check("referencias cruzadas Génesis 1:1 y Juan 3:16", async () => {
   const gen = await getJson("/data/crossrefs/01_1.json");
   const jn = await getJson("/data/crossrefs/43_3.json");

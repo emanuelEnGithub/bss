@@ -61,7 +61,7 @@ Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlinea
 - `currentView` (`home` | `lectura` | `buscador` | `vault`), `searchReturnView`.
 - `fontSize`, `sheetToken`.
 - `searchQuery`, `searchResults`, `searchVisibleCount`, `searchAbortController`.
-- `chatMessages`, `chooserBookName`.
+- `chooserBookName`.
 
 Helpers: `subscribe(listener)` / `notifyState(key)`, `setCurrentView`, `setCurrentVersionId`, `setSelectedSegmentId`, `bumpSheetToken`, `storedVersionId`.
 

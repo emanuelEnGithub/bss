@@ -12,6 +12,7 @@ import {
   groupCommentaryViews,
   plainTextToHtml,
   renderCommentariesHtml,
+  isAutoTranslated,
   renderWorkGroupHtml,
   resolveAuthor,
   workFragments,
@@ -139,4 +140,28 @@ test("comentarios UI: español por defecto y sin botón de traducción si no hac
   const rendered = renderCommentariesHtml(groups, []);
   assert.ok(rendered.includes("Comentarios sobre la Biblia"), "obra española visible");
   assert.ok(rendered.includes("Juan Calvino"), "autor español visible");
+  assert.ok(!wesleyHtml.includes("Traducción automática no revisada"), "una fuente ya en español no lleva insignia");
+});
+
+test("comentarios UI: bloques con original inglés y text_es llevan insignia de traducción automática no revisada", () => {
+  const groups = loadGroups("01", 1, 1);
+  const blocks = [...collectWorkViews(groups).values()];
+  const work = blocks.find((w) => w.entries.some((e) => e.text_en && e.text_es));
+  assert.ok(work, "debe haber un bloque traducido automáticamente");
+  const expected = work.entries.filter((e) => e.text_en && e.text_es).length;
+  assert.ok(expected > 0);
+  assert.equal(isAutoTranslated(work.entries.find((e) => e.text_en && e.text_es)), true);
+  assert.equal(isAutoTranslated({ text_es: "solo español" }), false);
+  assert.equal(isAutoTranslated({ text_en: "only english" }), false);
+
+  const html = renderWorkGroupHtml(work, { open: true });
+  const badges = (html.match(/class="comm-auto-badge">Traducción automática no revisada</g) || []).length;
+  assert.equal(badges, expected, "una insignia por fragmento traducido automáticamente");
+  assert.ok(html.includes("<span class=\"comm-auto-badge\">Traducción automática no revisada</span>"));
+
+  const original = renderWorkGroupHtml(work, { open: true, showOriginal: true });
+  assert.ok(!original.includes("comm-auto-badge"), "al ver el original no se marca traducción automática");
+
+  const rendered = renderCommentariesHtml(groups, []);
+  assert.ok(rendered.includes("Traducción automática no revisada"));
 });

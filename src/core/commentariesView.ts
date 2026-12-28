@@ -230,6 +230,15 @@ export function originalEntryHtml(entry: CommentaryEntry): string {
   return entry.html || "";
 }
 
+/**
+ * Regla de traducción automática: hay original (`text_en`) y hay `text_es`.
+ * Los JSON no traen un flag de traducción, así que esta combinación se marca
+ * en la UI como traducción automática no revisada.
+ */
+export function isAutoTranslated(entry: CommentaryEntry): boolean {
+  return Boolean(entry.text_en && entry.text_es);
+}
+
 /** HTML visible: español si existe; si no, el original. */
 export function displayEntryHtml(entry: CommentaryEntry): string {
   if (entry.text_es) return plainTextToHtml(entry.text_es);
@@ -343,6 +352,11 @@ export function renderWorkGroupHtml(work: CommentaryWorkView, options: RenderWor
                 ${
                   f.subtitle
                     ? `<h3 class="comm-fragment-subtitle">${escapeCommentHtml(f.subtitle)}</h3>`
+                    : ""
+                }
+                ${
+                  !showOriginal && isAutoTranslated(f.entry)
+                    ? `<span class="comm-auto-badge">Traducción automática no revisada</span>`
                     : ""
                 }
                 <div class="comm-html">${f.html}</div>

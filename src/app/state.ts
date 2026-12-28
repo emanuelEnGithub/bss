@@ -11,7 +11,6 @@ export type SearchResult = {
   text: string;
   bookFile: string;
 };
-export type ChatMessage = { role: "user" | "assistant"; text: string };
 
 export const CORPUS_TITLE = "Reina Valera 1909";
 export const LOAD_TIMEOUT_MS = 10000;
@@ -56,12 +55,6 @@ export const state = {
   searchResults: [] as SearchResult[],
   searchVisibleCount: 50,
   searchAbortController: null as AbortController | null,
-  chatMessages: [
-    {
-      role: "assistant",
-      text: "Hola. Soy el asistente de estudio en modo local. El Chat IA estará disponible cuando se conecte la API.",
-    },
-  ] as ChatMessage[],
   chooserBookName: "",
 };
 

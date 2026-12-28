@@ -131,6 +131,10 @@ El texto de Wikipedia está bajo **Creative Commons Atribución-CompartirIgual 4
   corpus al cargar.
 - **Aviso:** estas traducciones son automáticas y pueden contener errores; no son traducciones
   oficiales ni revisadas por las iglesias o editoriales citadas.
+- **Marca en la UI:** los JSON no guardan un flag de traducción. La app aplica la regla
+  «hay texto original (`text_en`) y hay `text_es` → traducción automática» y muestra en ese
+  bloque la insignia discreta «Traducción automática no revisada». Las fuentes que ya venían
+  en español (sin `text_en`) no llevan insignia.
 
 ### Fuentes en inglés (texto original, se conserva como `text_en`)
 

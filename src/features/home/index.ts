@@ -188,47 +188,14 @@ function openAccountSheet(): void {
   );
 }
 
-function chatThreadHtml(): string {
-  return state.chatMessages
-    .map((m) => `<div class="chat-msg ${m.role}">${escapeHtml(m.text)}</div>`)
-    .join("");
-}
-
-function sendChat(): void {
-  const input = byId<HTMLInputElement>("chat-input");
-  if (!input) return;
-  const text = input.value.trim();
-  if (!text) return;
-  state.chatMessages.push({ role: "user", text });
-  state.chatMessages.push({
-    role: "assistant",
-    text: "El Chat IA aún no está conectado.",
-  });
-  input.value = "";
-  const thread = byId("chat-thread");
-  if (thread) thread.innerHTML = chatThreadHtml();
-  const body = byId("sheet-body");
-  if (body) body.scrollTop = body.scrollHeight;
-}
-
 function openChatSheet(): void {
+  // Sin API conectada: no se simula conversación, solo se indica que está próximamente.
   const html = `
-    <div class="chat-thread" id="chat-thread">${chatThreadHtml()}</div>
-    <div class="chat-form">
-      <input id="chat-input" type="text" placeholder="Escribe tu pregunta…" autocomplete="off" />
-      <button class="m3-btn btn-filled" data-chat-send>Enviar</button>
+    <div class="chat-soon" role="status">
+      <span class="soon-badge">Próximamente</span>
+      <p class="sheet-placeholder">El Chat IA estará disponible cuando se conecte la API.</p>
     </div>`;
-  openSheetView("Chat IA", html, {
-    click: (e) => {
-      if ((e.target as Element).closest("[data-chat-send]")) sendChat();
-    },
-    keydown: (e) => {
-      if (e.key === "Enter" && (e.target as Element).id === "chat-input") {
-        e.preventDefault();
-        sendChat();
-      }
-    },
-  });
+  openSheetView("Chat IA", html);
 }
 export function register(): void {
   registerView({ id: "home", onShow: renderHome });
