@@ -64,9 +64,29 @@
 
   --reading-font: 17px;
 
-  --shape-card: 24px;
-  --shape-hero: 28px;
-  --shape-pill: 999px;
+  /* Escala de forma M3 Expressive */
+  --shape-none: 0;
+  --shape-xs: 4px;
+  --shape-sm: 8px;
+  --shape-md: 12px;
+  --shape-lg: 16px;
+  --shape-xl: 20px;
+  --shape-2xl: 28px;
+  --shape-3xl: 32px;
+  --shape-4xl: 48px;
+  --shape-full: 999px;
+  --shape-circle: 50%;
+
+  --shape-card: var(--shape-xl);
+  --shape-hero: var(--shape-2xl);
+  --shape-pill: var(--shape-full);
+
+  /* Movimiento */
+  --motion-fast: 150ms;
+  --motion-medium: 220ms;
+  --motion-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spatial: cubic-bezier(0.34, 1.3, 0.64, 1);
 
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
@@ -129,6 +149,22 @@ svg {
   stroke-linejoin: round;
 }
 
+/* Iconos Material Symbols (rellenos, sin trazo). */
+.ms {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  stroke: none;
+  display: inline-block;
+  vertical-align: middle;
+  flex: 0 0 auto;
+}
+
+:focus-visible {
+  outline: 3px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
 .shell {
   display: flex;
   flex-direction: column;
@@ -155,8 +191,8 @@ svg {
   appearance: none;
   border: none;
   background: transparent;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--shape-pill);
   display: inline-flex;
   align-items: center;
@@ -176,7 +212,7 @@ svg {
   appearance: none;
   border: none;
   border-radius: var(--shape-pill);
-  min-height: 40px;
+  min-height: 48px;
   padding: 8px 20px;
   font-size: 0.9rem;
   font-weight: 600;
@@ -534,8 +570,8 @@ svg {
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
   border-radius: var(--shape-pill);
-  height: 40px;
-  padding: 0 12px;
+  height: 48px;
+  padding: 0 14px;
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -671,7 +707,7 @@ svg {
 
 .skeleton-search .skeleton-line {
   height: 76px;
-  border-radius: 24px;
+  border-radius: var(--shape-xl);
 }
 
 .skeleton-sheet {
@@ -702,7 +738,7 @@ svg {
 
 .verse {
   padding: 10px 6px 10px 10px;
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   position: relative;
   margin-bottom: 2px;
 }
@@ -762,7 +798,7 @@ svg {
   appearance: none;
   border: none;
   flex: 0 0 auto;
-  min-height: 40px;
+  min-height: 48px;
   padding: 0 14px;
   border-radius: var(--shape-pill);
   font-size: 0.8rem;
@@ -817,7 +853,7 @@ svg {
   gap: 3px;
   padding: 6px 2px;
   min-height: 56px;
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   cursor: pointer;
   font-size: 0.66rem;
   font-weight: 600;
@@ -992,7 +1028,7 @@ svg {
   height: 62vh;
   max-height: 88vh;
   min-height: 240px;
-  border-radius: 28px 28px 0 0;
+  border-radius: var(--shape-2xl) var(--shape-2xl) 0 0;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
   display: flex;
@@ -1004,7 +1040,7 @@ svg {
 .sheet-handle {
   width: 36px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: var(--shape-xs);
   background: var(--md-outline);
   margin: 10px auto 2px auto;
   flex: 0 0 auto;
@@ -1033,8 +1069,8 @@ svg {
   border: none;
   background: var(--md-surface-container-highest);
   color: var(--md-on-surface-variant);
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: var(--shape-pill);
   font-size: 1rem;
   line-height: 1;
@@ -1066,7 +1102,6 @@ svg {
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--md-on-surface-variant);
   margin: 14px 4px 6px 4px;
 }
@@ -1080,7 +1115,7 @@ svg {
   text-align: left;
   appearance: none;
   border: none;
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   min-height: 48px;
   padding: 12px 16px;
   font-size: 0.95rem;
@@ -1113,12 +1148,6 @@ svg {
   height: 17px;
 }
 
-.sheet-tool-btn small {
-  margin-left: auto;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--md-on-surface-variant);
-}
 
 .sheet-placeholder {
   color: var(--md-on-surface-variant);
@@ -1131,7 +1160,7 @@ svg {
   width: 100%;
   min-height: 150px;
   border: 1px solid var(--md-outline-variant);
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   padding: 12px 14px;
   font: inherit;
   font-size: 0.95rem;
@@ -1153,7 +1182,7 @@ svg {
 
 .note-item {
   background: var(--md-surface-container-highest);
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   padding: 12px 14px;
 }
 
@@ -1319,7 +1348,7 @@ svg {
 .chat-msg {
   max-width: 88%;
   padding: 10px 14px;
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   font-size: 0.92rem;
   line-height: 1.45;
   white-space: pre-wrap;
@@ -1406,7 +1435,7 @@ svg {
   border: none;
   background: transparent;
   border-radius: var(--shape-pill);
-  min-height: 34px;
+  min-height: 48px;
   padding: 0 14px;
   font-size: 0.82rem;
   font-weight: 600;
@@ -1448,7 +1477,7 @@ svg {
 
 .news-item {
   background: var(--md-surface-container-highest);
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   padding: 14px 16px;
   margin-bottom: 8px;
 }
@@ -1537,7 +1566,6 @@ svg {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--md-on-surface-variant);
 }
 
@@ -1604,7 +1632,7 @@ svg {
   text-align: left;
   color: var(--md-on-surface);
   border: 1px solid var(--md-outline-variant);
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   background: var(--md-surface-container-high);
   cursor: pointer;
 }
@@ -1852,7 +1880,6 @@ svg {
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--md-primary);
   border-bottom: 1px solid var(--md-outline-variant);
 }
@@ -1890,7 +1917,7 @@ svg {
 
 .comm-work-group {
   border: 1px solid var(--md-outline-variant);
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   background: var(--md-surface-container-high);
   contain: layout style;
   overflow: hidden;
@@ -1963,7 +1990,6 @@ svg {
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
   line-height: 1.4;
   color: var(--md-on-surface-variant);
 }
@@ -2017,7 +2043,7 @@ svg {
 .comm-html blockquote {
   margin: 0 0 8px;
   padding: 8px 12px;
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   background: var(--md-surface-container);
   color: var(--md-on-surface-variant);
 }
@@ -2037,7 +2063,7 @@ svg {
 .comm-html code,
 .comm-html pre {
   padding: 1px 4px;
-  border-radius: 6px;
+  border-radius: var(--shape-sm);
   background: var(--md-surface-container);
 }
 
@@ -2076,7 +2102,6 @@ svg {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--md-on-surface-variant);
 }
 
@@ -2245,7 +2270,7 @@ svg {
 .vault-search-input {
   flex: 1;
   min-width: 0;
-  min-height: 42px;
+  min-height: 48px;
   border-radius: var(--shape-pill);
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface-container);
@@ -2270,7 +2295,7 @@ svg {
   font-size: 0.74rem;
   background: var(--md-surface-container-high);
   padding: 1px 5px;
-  border-radius: 6px;
+  border-radius: var(--shape-sm);
 }
 
 .vault-actions {
@@ -2305,7 +2330,7 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 48px;
   border-radius: var(--shape-pill);
   padding: 6px 12px;
   font-size: 0.82rem;
@@ -2338,7 +2363,7 @@ span.vault-tag-chip {
 .vault-empty {
   margin: 0;
   padding: 12px 14px;
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   background: var(--md-surface-container-low);
   color: var(--md-on-surface-variant);
   font-size: 0.88rem;
@@ -2453,8 +2478,8 @@ span.vault-tag-chip {
 
 .vault-input {
   width: 100%;
-  min-height: 42px;
-  border-radius: 14px;
+  min-height: 48px;
+  border-radius: var(--shape-md);
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface-container);
   color: var(--md-on-surface);
@@ -2477,7 +2502,7 @@ span.vault-tag-chip {
 .vault-textarea {
   width: 100%;
   min-height: 190px;
-  border-radius: 18px;
+  border-radius: var(--shape-xl);
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface-container);
   color: var(--md-on-surface);
@@ -2550,7 +2575,7 @@ span.vault-tag-chip {
   margin: 0 0 8px;
   padding: 8px 12px;
   background: var(--md-surface-container);
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   color: var(--md-on-surface-variant);
 }
 
@@ -2565,7 +2590,7 @@ span.vault-tag-chip {
 
 .vault-md .md-inline-code {
   background: var(--md-surface-container-high);
-  border-radius: 6px;
+  border-radius: var(--shape-sm);
   padding: 1px 5px;
   font-size: 0.85em;
 }
@@ -2598,7 +2623,7 @@ span.vault-tag-chip {
   display: block;
   margin: 6px 0;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   background: var(--md-surface-container-high);
   font-size: 0.9rem;
   line-height: 1.5;
@@ -2646,7 +2671,7 @@ span.vault-tag-chip {
   text-align: left;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   padding: 9px 12px;
   display: flex;
   flex-direction: column;
@@ -2681,7 +2706,8 @@ span.vault-tag-chip {
   border-radius: 20px;
   background: var(--md-surface-container-highest);
   color: var(--md-on-surface);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  outline: 1px solid var(--md-outline-variant);
+  outline-offset: -1px;
   overflow: hidden;
 }
 
@@ -2702,7 +2728,6 @@ span.vault-tag-chip {
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.05em;
-  text-transform: uppercase;
   color: var(--md-on-surface-variant);
 }
 
@@ -2735,7 +2760,7 @@ span.vault-tag-chip {
   text-align: left;
   background: transparent;
   color: var(--md-on-surface);
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   padding: 8px 10px;
   display: flex;
   flex-direction: column;
@@ -2788,7 +2813,8 @@ span.vault-tag-chip {
   font-size: 0.84rem;
   font-weight: 600;
   text-align: center;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  outline: 1px solid var(--md-outline-variant);
+  outline-offset: -1px;
 }
 
 .vault-toast[hidden] {
@@ -2929,7 +2955,7 @@ button.note-item {
 .intro-body blockquote {
   margin: 0 0 12px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--shape-md);
   background: var(--md-surface-container);
   color: var(--md-on-surface-variant);
 }
@@ -3017,4 +3043,175 @@ button.note-item {
 .comm-sources ul {
   margin: 6px 0;
   padding-left: 18px;
+}
+
+/* ---------- M3 Expressive: movimiento, estados y notas por versículo ---------- */
+
+/* Apertura del sheet y selección de versículo: solo transform/opacity. */
+.bottom-sheet.open .sheet-overlay {
+  animation: sheet-fade var(--motion-fast) var(--ease-standard);
+}
+
+.bottom-sheet.open .sheet-panel {
+  animation: sheet-in var(--motion-medium) var(--ease-spatial);
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(10%);
+    opacity: 0.6;
+  }
+}
+
+.verse {
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.verse.selected {
+  animation: verse-pick var(--motion-slow) var(--ease-spatial);
+}
+
+@keyframes verse-pick {
+  from {
+    transform: scale(0.99);
+  }
+}
+
+/* Estado hover (8 %) solo donde hay puntero fino. */
+@media (hover: hover) {
+  .m3-btn:hover,
+  .sheet-tool-btn:hover,
+  .dock-btn:hover,
+  .vault-note-item:hover,
+  .vault-backlink:hover,
+  .chip:hover,
+  .pill-select:hover,
+  .chooser-book-btn:hover,
+  .chooser-chapter-btn:hover {
+    filter: brightness(1.08);
+  }
+}
+
+/* Énfasis tipográfico: mismo tamaño, más peso. */
+.sheet-header h3 {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.vault-note-title,
+.segmented button.active,
+.vault-tab.active {
+  font-weight: 700;
+}
+
+/* Tabs y filtros de la vista Notas. */
+.vault-tabs {
+  display: flex;
+  width: 100%;
+  margin: 10px 0 4px;
+}
+
+.vault-tabs .vault-tab {
+  flex: 1;
+  min-height: 48px;
+  font-size: 0.86rem;
+  letter-spacing: 0.01em;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.vault-version-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 10px 2px;
+  scrollbar-width: none;
+}
+
+.vault-version-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip.active {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.note-scope-row,
+.vault-editor-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 10px;
+}
+
+.note-scope {
+  min-height: 32px;
+  margin-left: auto;
+}
+
+.vault-scope-hint {
+  font-size: 0.76rem;
+  color: var(--md-on-surface-variant);
+}
+
+.verse-note {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vault-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.vault-group-title {
+  margin: 10px 2px 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.vault-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 10px;
+  border-left: 2px solid var(--md-outline-variant);
+}
+
+.vault-chapter-title {
+  margin: 6px 0 2px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+
+.vault-verse {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vault-verse-title {
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+/* Reduce motion: sin animaciones ni transiciones. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
