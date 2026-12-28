@@ -14,7 +14,7 @@ Generadas con `utils/build-versions.mjs` desde las fuentes descargadas en `utils
 | Versión | Fuente | Licencia |
 | --- | --- | --- |
 | **RV1865** — Reina-Valera 1865 | `scrollmapper/bible_databases` → `formats/json/SpaRV1865.json`, a partir del módulo `SpaRV1865` de CrossWire (Ministerios Valera 1865) | Dominio público; edición digital 2018 bajo CC0 |
-| **Oso1569** — Biblia del Oso 1569 | `psdann/biblias-espanol-json` → `Spanish1569Bible.json` (texto de Casiodoro de Reina, 1569) | Dominio público por antigüedad. El repositorio no tiene archivo LICENSE propio: la digitalización se toma tal cual y se cita la fuente |
+| **Oso1569** — Biblia del Oso 1569 | `psdann/biblias-espanol-json` → `Spanish1569Bible.json` (texto de Casiodoro de Reina, 1569) | Dominio público por antigüedad. El repositorio de la digitalización no trae archivo `LICENSE` explícito: la licencia de la digitalización queda **pendiente de verificar**; mientras tanto se toma tal cual y se cita la fuente |
 | **VBL** — Versión Biblia Libre | <https://ebible.org/spavbl/> (USFM) | © 2018–2020 Jonathan Gallagher y Shelly Barrios de Avila; **CC BY-SA 4.0** |
 | **BLM** — Santa Biblia Libre para el Mundo | <https://ebible.org/spablm/> (USFM) | Dominio público (David Williams y Michael Paul Johnson). Borrador de traducción |
 | **BES** — La Biblia en Español Sencillo | <https://ebible.org/spabes/> (USFM) | Dominio público (AudioBiblia.org, Irma Flores) |
