@@ -901,7 +901,8 @@ mark.phrase-mark[data-color="purple"] {
   justify-content: center;
   gap: 2px;
   width: max-content;
-  max-width: calc(100vw - 16px);
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
   padding: 4px;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);

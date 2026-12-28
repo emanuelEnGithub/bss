@@ -101,6 +101,17 @@ export function normalizeHighlights(items: readonly Highlight[] | unknown, lengt
   return [...verse, ...outPhrases];
 }
 
+/** Copiar: texto plano + referencia (p. ej. `texto — Génesis 1:1 (RV1909)`). */
+export function formatCopyText(text: string, reference: string): string {
+  return `${text.trim()} — ${reference}`;
+}
+
+/** Citar: cita en Markdown (`> texto\n> — ref (versión)`). */
+export function formatCiteMarkdown(text: string, reference: string): string {
+  const body = text.trim().replace(/\r?\n/g, "\n> ");
+  return `> ${body}\n> — ${reference}`;
+}
+
 /** Convierte las marcas antiguas `{start,end,color}` en resaltados de frase con id. */
 export function migrateLegacyMarks(raw: unknown, length = Number.POSITIVE_INFINITY): Highlight[] {
   if (!Array.isArray(raw)) return [];

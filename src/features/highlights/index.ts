@@ -6,6 +6,8 @@
 import {
   HL_COLORS,
   HL_COLOR_LABELS,
+  formatCiteMarkdown,
+  formatCopyText,
   hasPhraseInRange,
   normalizeHighlights,
   phraseMarks,
@@ -154,8 +156,8 @@ function ensureBar(): HTMLElement {
   ).join("");
   bar.innerHTML = `${colors}
     <span class="mas-divider" aria-hidden="true"></span>
-    <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar selección">${icon("content_copy")}</button>
-    <button type="button" class="mas-btn" data-hl="cite" aria-label="Citar selección">${icon("format_quote")}</button>
+    <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar texto y referencia" title="Copiar texto y referencia">${icon("content_copy")}</button>
+    <button type="button" class="mas-btn" data-hl="cite" aria-label="Citar en Markdown" title="Citar en Markdown">${icon("format_quote")}</button>
     <button type="button" class="mas-btn" data-hl="remove" aria-label="Quitar resaltado" hidden>${icon("delete")}</button>
     <button type="button" class="mas-btn mas-close" data-hl="close" aria-label="Cerrar">${icon("close")}</button>
     <span class="mas-status" role="status" aria-live="polite"></span>`;
@@ -190,10 +192,10 @@ function flashStatus(message: string): void {
   }, 1400);
 }
 
-async function copyText(text: string): Promise<void> {
+async function copyText(text: string, okMessage: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
-    flashStatus("Copiado");
+    flashStatus(okMessage);
   } catch {
     const ta = document.createElement("textarea");
     ta.value = text;
@@ -204,7 +206,7 @@ async function copyText(text: string): Promise<void> {
     ta.select();
     try {
       document.execCommand("copy");
-      flashStatus("Copiado");
+      flashStatus(okMessage);
     } catch {
       flashStatus("No se pudo copiar");
     }
@@ -212,10 +214,17 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
-function citeText(info: SelectionInfo): string {
+function referenceLabel(info: SelectionInfo): string {
   const ref = refForSegment(info.segmentId);
-  const label = `${ref || info.segmentId} (${versionLabel()})`;
-  return `"${info.text.trim()}" — ${label}`;
+  return `${ref || info.segmentId} (${versionLabel()})`;
+}
+
+function plainCopyText(info: SelectionInfo): string {
+  return formatCopyText(info.text, referenceLabel(info));
+}
+
+function citeText(info: SelectionInfo): string {
+  return formatCiteMarkdown(info.text, referenceLabel(info));
 }
 
 function hideBar(clearSelection = false): void {
@@ -250,12 +259,12 @@ function runBarAction(action: string): void {
   }
   const text = info.el.textContent || "";
   if (action === "copy") {
-    void copyText(info.text);
+    void copyText(plainCopyText(info), "Copiado");
     hideBar(true);
     return;
   }
   if (action === "cite") {
-    void copyText(citeText(info));
+    void copyText(citeText(info), "Cita copiada");
     hideBar(true);
     return;
   }
@@ -307,6 +316,18 @@ export function initHighlights(): void {
 
   const verses = document.getElementById("verses-container");
   verses?.addEventListener("click", onVerseHlClick);
+
+  // Mitigación del menú nativo (Android/escritorio): solo bloquea el contextmenu
+  // cuando hay una selección activa dentro del texto; no afecta la selección normal.
+  // En WebView antiguos el menú nativo puede seguir apareciendo; por eso el MAS es
+  // fijo abajo y centrado (ver .mas-bar) para no solaparse con él.
+  document.addEventListener("contextmenu", (e) => {
+    const target = e.target as Element | null;
+    if (!target || typeof target.closest !== "function") return;
+    if (!target.closest("#verses-container .verse-text")) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim()) e.preventDefault();
+  });
 
   const canvas = document.getElementById("reading-canvas");
   canvas?.addEventListener("scroll", () => hideBar(), { passive: true });

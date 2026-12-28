@@ -16,6 +16,8 @@ import {
   removePhraseInRange,
   removeVerseHighlight,
   verseHighlightOf,
+  formatCopyText,
+  formatCiteMarkdown,
 } from "../src/core/highlights.ts";
 import {
   bookNameFromScope,
@@ -599,6 +601,15 @@ test("resaltados múltiples: frases + versículo, toggle y quitar específico", 
   const overlap = toggleHighlight(list, { scope: "phrase", start: 1, end: 8, color: "purple" }, len, "p3");
   assert.equal(overlap.filter((h) => h.scope === "phrase").length, 1);
   assert.equal(overlap.filter((h) => h.scope === "verse").length, 1);
+});
+
+test("MAS: Copiar (texto + referencia) y Citar (Markdown) son distintos", () => {
+  const ref = "Génesis 1:1 (RV1909)";
+  const plain = formatCopyText("  En el principio creó Dios  ", ref);
+  const md = formatCiteMarkdown("En el principio creó Dios", ref);
+  assert.equal(plain, "En el principio creó Dios — Génesis 1:1 (RV1909)");
+  assert.equal(md, "> En el principio creó Dios\n> — Génesis 1:1 (RV1909)");
+  assert.notEqual(plain, md);
 });
 
 test("resaltados: migración de marcas antiguas sin perder datos", () => {

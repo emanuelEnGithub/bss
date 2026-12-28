@@ -103,6 +103,7 @@ Usados por CSS, tests o smoke; NO renombrar:
 
 - `src/features/reading/`: capítulo/versículos, selección, crossrefs, Introducción, swipe entre versiones, selector de versión, selector de libro/capítulo, navegación y prefetch.
 - `src/features/search/`: input, paginación, highlight y salto a Lectura (worker en `src/workers/`).
+- `src/features/highlights/`: selección nativa, MAS (6 colores, Copiar texto + referencia, Citar en Markdown, Quitar específico) y resaltados múltiples por versículo (uno de versículo y varios de frase) en `core/highlights.ts` + `core/highlightStore.ts`. En Android WebView el menú nativo de selección puede seguir apareciendo: no se fuerza su bloqueo; el MAS es fijo abajo centrado (`max-width: calc(100vw - 24px)`) para no solaparse.
 - `src/features/vault/`: UI de notas (`vaultView.ts`), hoja de notas y apertura de Strong desde el vault.
 - `src/features/home/`: dashboard, hero, última lectura, aleatorio, estadísticas, noticias, cuenta, chat offline.
 - `src/features/tools/`: hoja de Herramientas, menú `+`, hojas Comentarios/Interlineal/Strong/Comparador, selector de versículo y Opciones.
