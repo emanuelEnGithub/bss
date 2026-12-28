@@ -38,7 +38,7 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
     "view-buscador",
     "view-vault",
     "read-version-btn",
-    "read-menu-btn",
+    "read-search-btn",
     "verses-container",
     "reading-canvas",
     "bottom-sheet",
@@ -50,6 +50,7 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
   }
+  assert.ok(!html.includes("read-menu-btn"), "el menú de tres puntos debe estar eliminado del DOM");
 });
 
 test("src/core no importa app ni features", () => {

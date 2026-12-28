@@ -139,7 +139,7 @@ function initHome(): void {
   byId("home-tools-btn")?.addEventListener("click", () => runAction("tools:openTools", "home"));
   byId("home-news-btn")?.addEventListener("click", openNewsSheet);
   byId("home-random-btn")?.addEventListener("click", () => void openRandomVerse());
-  byId("home-notes-btn")?.addEventListener("click", () => void runAction("vault:notesSheet"));
+  byId("home-notes-btn")?.addEventListener("click", () => void runAction("vault:open"));
   byId("home-chat-btn")?.addEventListener("click", openChatSheet);
   byId("hero-chat-btn")?.addEventListener("click", openChatSheet);
   byId("hero-read-btn")?.addEventListener("click", () => {
@@ -238,7 +238,7 @@ export function register(): void {
     key: "estadisticas",
     label: "Estadísticas",
     short: "Actividad",
-    ico: "▥",
+    ico: "bar_chart",
     open: () => openStatsSheet(),
   });
   registerInit(initHome);

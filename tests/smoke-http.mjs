@@ -51,6 +51,14 @@ await check("fuentes y @font-face (Akira, DM Sans, Instrument Serif)", async () 
   assert.match(css, /font-display:\s*swap/);
 });
 
+await check("iconos: sprite de Material Symbols y licencia servidos", async () => {
+  const sprite = await getText("/icons/material-symbols.svg");
+  assert.match(sprite, /<symbol id="ms-search"/);
+  assert.match(sprite, /<symbol id="ms-notes"/);
+  const license = await getText("/icons/LICENSE-APACHE-2.0.txt");
+  assert.match(license, /Apache License/);
+});
+
 await check("Lectura: Génesis 1 con 31 versículos", async () => {
   const segs = await getJson("/data/rv1909/spa/chapters/01_1.json");
   assert.equal(segs.length, 31);

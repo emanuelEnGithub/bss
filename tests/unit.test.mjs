@@ -41,7 +41,18 @@ import {
   rankStrong,
   suggestVersions,
 } from "../src/core/vault/triggers.ts";
-import { parseVaultSearch, displayTitle } from "../src/core/vault/store.ts";
+import {
+  parseVaultSearch,
+  displayTitle,
+  canonicalNoteId,
+  noteIdentityKey,
+  normalizeLegacyNotes,
+  notesForVersion,
+  sharedVerseNoteId,
+  versionIdFromSegmentId,
+  versionVerseNoteId,
+  verseKeyFromRefText,
+} from "../src/core/vault/store.ts";
 import { renderMarkdown as renderIntroMarkdown, renderIntroImages } from "../src/core/markdown.ts";
 import { diffWords } from "../src/core/diff.ts";
 
@@ -438,6 +449,77 @@ test("versiones: muestra de capítulo RV1865 con segmentos y número", () => {
   assert.ok(Array.isArray(segs) && segs.length > 0);
   assert.ok(segs[0].id && typeof segs[0].number === "number");
   assert.equal(segs[0].number, 1);
+});
+
+test("notas: clave de versículo e ids canónicos (compartida, versión, general)", () => {
+  assert.equal(verseKeyFromRefText("Génesis 1:1"), "01:1:1");
+  assert.equal(verseKeyFromRefText("Génesis 1"), null);
+  assert.equal(sharedVerseNoteId("01:1:1"), "verse:01:1:1");
+  assert.equal(versionVerseNoteId("01:1:1", "RV1909"), "verse:01:1:1@RV1909");
+  assert.equal(canonicalNoteId("01:1:1"), "verse:01:1:1");
+  assert.equal(canonicalNoteId("01:1:1", "RV1865"), "verse:01:1:1@RV1865");
+  assert.equal(noteIdentityKey("01:1:1", null), "01:1:1@");
+  assert.equal(noteIdentityKey("01:1:1", "RV1909"), "01:1:1@RV1909");
+  assert.equal(versionIdFromSegmentId("rv1865-01-1-1"), "RV1865");
+  assert.equal(versionIdFromSegmentId("10001001001"), null);
+});
+
+const legacyNote = (id, extra = {}) => ({
+  id,
+  title: "",
+  bodyMd: "cuerpo",
+  ref: "Génesis 1:1",
+  tags: [],
+  plainText: "cuerpo",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-02T00:00:00.000Z",
+  ...extra,
+});
+
+test("notas: migración de ids (compartida, versión, general y fusión sin pérdida)", () => {
+  const { notes, report } = normalizeLegacyNotes([
+    legacyNote("verse-10001001001"),
+    legacyNote("verse-rv1865-01-1-1", { bodyMd: "en 1865", updatedAt: "2026-02-01T00:00:00.000Z" }),
+    legacyNote("verse-sinref", { ref: "texto suelto" }),
+    legacyNote("verse-legacy2", { bodyMd: "segunda", tags: ["fe"], updatedAt: "2026-03-01T00:00:00.000Z" }),
+  ]);
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const shared = byId.get("verse:01:1:1");
+  assert.ok(shared, "nota compartida migrada");
+  assert.equal(shared.versionId, null);
+  assert.equal(shared.bodyMd, "cuerpo\n\n---\n\nsegunda");
+  assert.deepEqual(shared.tags, ["fe"]);
+  assert.equal(shared.updatedAt, "2026-03-01T00:00:00.000Z");
+  assert.deepEqual(shared.legacyIds, ["verse-10001001001", "verse-legacy2"]);
+  assert.ok(shared.migratedAt);
+  const specific = byId.get("verse:01:1:1@RV1865");
+  assert.equal(specific.versionId, "RV1865");
+  assert.equal(specific.bodyMd, "en 1865");
+  const general = notes.find((n) => n.id.startsWith("note:"));
+  assert.ok(general, "ref inválida → nota general");
+  assert.equal(general.legacyId, "verse-sinref");
+  assert.equal(general.versionId, null);
+  assert.equal(report.migrated, 2);
+  assert.equal(report.merged, 1);
+  assert.equal(report.general, 1);
+  assert.equal(report.withVersion, 1);
+  assert.deepEqual(report.mergedNotes.map((m) => m.id), ["verse:01:1:1"]);
+  // Idempotente: la segunda pasada no cambia nada.
+  const again = normalizeLegacyNotes(notes);
+  assert.equal(again.removed.length, 0);
+  assert.equal(again.notes.length, notes.length);
+});
+
+test("notas: filtro por versión incluye las compartidas", () => {
+  const notes = [
+    { verseKey: "01:1:1", versionId: null },
+    { verseKey: "01:1:1", versionId: "RV1909" },
+    { verseKey: "01:1:1", versionId: "RV1865" },
+    { versionId: null },
+  ];
+  assert.equal(notesForVersion(notes, "RV1909").length, 2);
+  assert.equal(notesForVersion(notes, "RV1865").length, 2);
+  assert.equal(notesForVersion(notes, null).length, 3);
 });
 
 test("vault: búsqueda global con filtros tag, ref, strong y version", () => {

@@ -4,9 +4,17 @@ import type { SheetHost, VerseContext } from "../../ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "../../ui/commentariesSheet.ts";
 import { openCompareSheet } from "../../ui/compareSheet.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
-import { ensureVaultLoaded } from "../../core/vault/store.ts";
+import { icon } from "../../ui/icons.ts";
+import {
+  ensureVaultLoaded,
+  getVerseNotes,
+  getVaultNote,
+  saveVaultNoteNow,
+  sharedVerseNoteId,
+  versionVerseNoteId,
+} from "../../core/vault/store.ts";
 import { state } from "../../app/state.ts";
-import { escapeHtml, isDebug, byId, bookEntry, chapterKey, refForSegment } from "../../app/data.ts";
+import { escapeHtml, byId, bookEntry, chapterKey, refForSegment, verseNoteContext } from "../../app/data.ts";
 import { openSheetView, closeSheet, getSheetToken, makeSheetHost } from "../../app/sheet.ts";
 import {
   getGlobalTools,
@@ -18,6 +26,12 @@ import {
   runAction,
 } from "../../app/registry.ts";
 function onToolSheetClick(e: MouseEvent): void {
+  const modeBtn = (e.target as Element).closest("[data-note-mode]");
+  if (modeBtn) {
+    const mode = modeBtn.getAttribute("data-note-mode");
+    if (mode === "shared" || mode === "specific") switchNoteMode(mode);
+    return;
+  }
   const vaultBtn = (e.target as Element).closest("[data-open-vault-note]");
   if (vaultBtn) {
     const segId = vaultBtn.getAttribute("data-open-vault-note");
@@ -37,7 +51,63 @@ function onNoteInput(e: Event): void {
   if (!ta) return;
   const segmentId = ta.getAttribute("data-segment-id");
   if (!segmentId) return;
-  saveNote(segmentId, (ta as HTMLTextAreaElement).value);
+  saveNote(segmentId, (ta as HTMLTextAreaElement).value, verseNoteContext(segmentId));
+}
+
+/** Hoja Nota del versículo con chip Compartida / Solo <versión>. */
+function openVerseNoteSheet(segmentId: string, prefer: "shared" | "specific" | null = null): void {
+  const ref = refForSegment(segmentId);
+  const tokenBefore = getSheetToken();
+  void ensureVaultLoaded().then(() => {
+    if (getSheetToken() !== tokenBefore) return;
+    const ctx = verseNoteContext(segmentId);
+    const { shared, specific } = getVerseNotes(segmentId, ctx);
+    const versionId = ctx.versionId || "RV1909";
+    const active: "shared" | "specific" =
+      prefer === "shared" ? "shared" : prefer === "specific" ? (specific ? "specific" : "shared") : specific ? "specific" : "shared";
+    const note = active === "specific" ? specific : shared;
+    const chip = (mode: "shared" | "specific", label: string) =>
+      `<button type="button" class="chip note-scope${active === mode ? " active" : ""}" data-note-mode="${mode}" aria-pressed="${
+        active === mode ? "true" : "false"
+      }">${escapeHtml(label)}</button>`;
+    const html = `<div class="verse-note">
+      <div class="note-scope-row" role="group" aria-label="Alcance de la nota">${chip("shared", "Compartida")}${chip(
+        "specific",
+        `Solo ${versionId}`
+      )}</div>
+      <textarea class="note-input" data-segment-id="${escapeHtml(segmentId)}" placeholder="Escribe una nota...">${escapeHtml(
+        note?.bodyMd || ""
+      )}</textarea>
+      <div class="note-tool-actions">
+        <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notas</button>
+      </div>
+    </div>`;
+    openSheetView(`Nota${ref ? ` — ${ref}` : ""}`, html, { click: onToolSheetClick, input: onNoteInput });
+  });
+}
+
+/** Cambia entre nota compartida y específica: crea la contraparte, nunca borra la otra. */
+function switchNoteMode(next: "shared" | "specific"): void {
+  const ta = byId("sheet-body")?.querySelector<HTMLTextAreaElement>("textarea[data-segment-id]");
+  if (!ta) return;
+  const segmentId = ta.getAttribute("data-segment-id") || "";
+  const ctx = verseNoteContext(segmentId);
+  if (!ctx.verseKey) return;
+  const versionId = ctx.versionId || "RV1909";
+  const targetId = next === "specific" ? versionVerseNoteId(ctx.verseKey, versionId) : sharedVerseNoteId(ctx.verseKey);
+  if (getVaultNote(targetId)) {
+    openVerseNoteSheet(segmentId, next);
+    return;
+  }
+  const ref = refForSegment(segmentId);
+  void saveVaultNoteNow({
+    id: targetId,
+    verseKey: ctx.verseKey,
+    versionId: next === "specific" ? versionId : null,
+    title: ref || segmentId,
+    ref: ref || undefined,
+    bodyMd: ta.value,
+  }).then(() => openVerseNoteSheet(segmentId, next));
 }
 
 function openTool(toolId: string, segmentId: string): void {
@@ -50,19 +120,9 @@ function openTool(toolId: string, segmentId: string): void {
     runAction("search:open", state.currentView);
     return;
   }
-  if (toolId === "notas") {
-    // La nota vive en el vault (IndexedDB); espera la carga antes de pintar el textarea.
-    const ref = refForSegment(segmentId);
-    const tokenBefore = getSheetToken();
-    void ensureVaultLoaded().then(() => {
-      if (getSheetToken() !== tokenBefore) return;
-      const tool = toolById("notas");
-      if (!tool) return;
-      openSheetView(`Notas${ref ? ` — ${ref}` : ""}`, tool.render(segmentId), {
-        click: onToolSheetClick,
-        input: onNoteInput,
-      });
-    });
+  if (toolId === "nota-verso") {
+    // La nota vive en IndexedDB; espera la carga antes de pintar el textarea.
+    openVerseNoteSheet(segmentId);
     return;
   }
   if (toolId === "comparar") {
@@ -120,34 +180,6 @@ function openCompareFromSelection(): void {
   );
 }
 
-function openReadingMenuSheet(): void {
-  const items = [
-    { key: "buscador", label: "Buscador", ico: "⌕" },
-    { key: "notas", label: "Notas", ico: "✎" },
-    { key: "vault", label: "Vault", ico: "◈" },
-    { key: "ajustes", label: "Ajustes", ico: "⚙" },
-    ...(isDebug() ? [{ key: "diagnostico", label: "Diagnóstico", ico: "◈" }] : []),
-  ];
-  const html = `<div class="sheet-tool-list">${items
-    .map(
-      (i) => `<button class="sheet-tool-btn" data-sheet-nav="${i.key}">
-        <span class="tool-ico" aria-hidden="true">${i.ico}</span><span>${escapeHtml(i.label)}</span>
-      </button>`
-    )
-    .join("")}</div>`;
-  openSheetView("Opciones", html, {
-    click: (e) => {
-      const btn = (e.target as Element).closest("[data-sheet-nav]");
-      if (!btn) return;
-      const key = btn.getAttribute("data-sheet-nav");
-      if (key === "buscador") runAction("search:open", state.currentView);
-      else if (key === "notas") void runAction("vault:notesSheet");
-      else if (key === "vault") runAction("vault:open");
-      else if (key === "ajustes") runAction("settings:open");
-      else if (key === "diagnostico") runAction("settings:diag");
-    },
-  });
-}
 function openToolsSheet(source: "home" | "reading"): void {
   const seg = source === "reading" ? state.selectedSegmentId : null;
   const verseSection = seg
@@ -158,9 +190,8 @@ function openToolsSheet(source: "home" | "reading"): void {
   const general = getGlobalTools()
     .map(
       (t) => `<button class="sheet-tool-btn" data-general="${t.key}">
-      <span class="tool-ico" aria-hidden="true">${t.ico}</span>
+      <span class="tool-ico" aria-hidden="true">${icon(t.ico)}</span>
       <span>${escapeHtml(t.label)}</span>
-      <small>${escapeHtml(t.short)}</small>
     </button>`
     )
     .join("");
@@ -205,39 +236,38 @@ export function register(): void {
   for (const id of ["comentarios", "interlineal"]) {
     registerVerseAction({ id, label: toolById(id)?.label || id });
   }
-  for (const id of ["notas", "similares", "comparar", "strong"]) {
+  for (const id of ["nota-verso", "similares", "comparar", "strong"]) {
     registerVerseTool({ id, label: toolById(id)?.label || id });
   }
   registerGlobalTool({
     key: "comparar",
     label: "Comparar versiones",
     short: "Capítulo",
-    ico: "⇄",
+    ico: "swap_horiz",
     open: () => openCompareFromSelection(),
   });
   registerGlobalTool({
     key: "comentarios",
     label: "Comentarios",
     short: "Versículo",
-    ico: "❝",
+    ico: "chat_bubble",
     open: () => openVerseTool("comentarios"),
   });
   registerGlobalTool({
     key: "interlineal",
     label: "Interlineal",
     short: "Versículo",
-    ico: "Aa",
+    ico: "translate",
     open: () => openVerseTool("interlineal"),
   });
   registerGlobalTool({
     key: "strong",
     label: "Strong",
     short: "Versículo",
-    ico: "G",
+    ico: "format_quote",
     open: () => openVerseTool("strong"),
   });
   registerAction("tools:open", (toolId: string, segmentId: string) => openTool(toolId, segmentId));
   registerAction("tools:openTools", (source: "home" | "reading") => openToolsSheet(source));
-  registerAction("tools:readingMenu", () => openReadingMenuSheet());
   registerAction("tools:strongByCode", (code: string) => openStrongByCode(makeSheetHost(), code));
 }

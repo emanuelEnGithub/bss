@@ -1,6 +1,6 @@
 import { scheduleVerseNoteSave, flushVault } from "../core/vault/store.ts";
 import type { SheetHost } from "../ui/interlinearSheet.ts";
-import { byId, bookEntry, loadChapter } from "./data.ts";
+import { byId, bookEntry, loadChapter, verseNoteContext } from "./data.ts";
 import { runAction } from "./registry.ts";
 import { bumpSheetToken, state } from "./state.ts";
 
@@ -40,7 +40,7 @@ export function closeSheet(): void {
     ?.querySelectorAll<HTMLTextAreaElement>("textarea[data-segment-id]")
     .forEach((ta) => {
       const segId = ta.getAttribute("data-segment-id");
-      if (segId) scheduleVerseNoteSave(segId, ta.value);
+      if (segId) scheduleVerseNoteSave(segId, ta.value, verseNoteContext(segId));
     });
   void flushVault();
   const sheet = byId("bottom-sheet");

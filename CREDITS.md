@@ -1,5 +1,10 @@
 # Créditos y licencias — Study Suite / BBS
 
+## Iconos
+- **Material Symbols Rounded** — <https://fonts.google.com/icons> (Google LLC).
+  Licencia **Apache 2.0**. Sprite local en `public/icons/material-symbols.svg`;
+  texto de licencia en `public/icons/LICENSE-APACHE-2.0.txt`.
+
 ## Texto bíblico
 - **Reina-Valera 1909** (dominio público), dividida por capítulos en `public/data/rv1909/`.
 

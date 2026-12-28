@@ -3,82 +3,66 @@ import {
   createVaultNote,
   ensureVaultLoaded,
   flushVault,
-  getVaultNote,
+  getVerseNotes,
   listVaultNotes,
+  saveVaultNoteNow,
   scheduleVerseNoteSave,
-  verseNoteId,
+  sharedVerseNoteId,
 } from "../../core/vault/store.ts";
 import { refFromSegmentId } from "../../core/vault/refs.ts";
-import { escapeHtml, byId } from "../../app/data.ts";
-import { closeSheet, openSheetView, makeSheetHost } from "../../app/sheet.ts";
+import { byId } from "../../app/data.ts";
+import { verseNoteContext } from "../../app/data.ts";
+import { makeSheetHost } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import { registerAction, registerGlobalTool, registerInit, registerView, runAction } from "../../app/registry.ts";
 import { vaultView } from "./vaultView.ts";
-async function openNotesSheet(): Promise<void> {
-  await ensureVaultLoaded();
-  const notes = listVaultNotes();
-  const html = `<div class="note-sheet-actions">
-      <button type="button" class="m3-btn btn-filled" data-action="open-vault">Abrir Vault</button>
-    </div>${
-      notes.length
-        ? `<div class="note-list">${notes
-            .map(
-              (n) => `<button type="button" class="note-item" data-open-vault-id="${escapeHtml(n.id)}">
-            <div class="note-item-ref">${escapeHtml(n.ref || "Nota")}</div>
-            <div class="note-item-text">${escapeHtml(n.plainText || n.bodyMd || "Nota vacía")}</div>
-          </button>`
-            )
-            .join("")}</div>`
-        : `<p class="sheet-placeholder">Aún no hay notas guardadas.</p>`
-    }`;
-  openSheetView("Notas", html, {
-    click: (e) => {
-      const target = e.target as Element;
-      if (target.closest("[data-action='open-vault']")) {
-        openVaultView();
-        return;
-      }
-      const item = target.closest("[data-open-vault-id]");
-      if (item) {
-        const id = item.getAttribute("data-open-vault-id");
-        if (id) {
-          closeSheet();
-          openVaultView(id);
-        }
-      }
-    },
-  });
-}
 
-function openVaultView(noteId?: string): void {
+function openNotesView(noteId?: string): void {
   showView("vault");
   if (noteId) vaultView.openNote(noteId);
+}
+
+function openNewNote(): void {
+  showView("vault");
+  vaultView.openNewNote();
 }
 
 function openStrongFromVault(code: string): void {
   openStrongByCode(makeSheetHost(), code);
 }
 
+/** Abre la nota del versículo: específica de la versión, compartida o nueva compartida. */
 async function openVerseNoteInVault(segmentId: string): Promise<void> {
   await ensureVaultLoaded();
   const ta = byId("sheet-body")?.querySelector<HTMLTextAreaElement>("textarea[data-segment-id]");
-  if (ta) scheduleVerseNoteSave(segmentId, ta.value);
+  const ctx = verseNoteContext(segmentId);
+  if (ta) scheduleVerseNoteSave(segmentId, ta.value, ctx);
   await flushVault();
-  let note = getVaultNote(verseNoteId(segmentId));
+  const { shared, specific, verseKey } = getVerseNotes(segmentId, ctx);
+  let note = specific || shared;
   if (!note) {
     const ref = refFromSegmentId(segmentId);
-    note = await createVaultNote({ title: ref || segmentId, ref: ref || undefined, bodyMd: ta?.value || "" });
+    note = verseKey
+      ? await saveVaultNoteNow({
+          id: sharedVerseNoteId(verseKey),
+          verseKey,
+          versionId: null,
+          title: ref || segmentId,
+          ref: ref || undefined,
+          bodyMd: ta?.value || "",
+        })
+      : await createVaultNote({ title: ref || segmentId, ref: ref || undefined, bodyMd: ta?.value || "" });
   }
-  closeSheet();
-  openVaultView(note.id);
+  openNotesView(note.id);
 }
+
 export function register(): void {
   registerView({ id: "vault", onShow: () => vaultView.onShow(), onHide: () => vaultView.onHide() });
-  registerAction("vault:notesSheet", () => openNotesSheet());
-  registerAction("vault:open", (noteId?: string) => openVaultView(noteId));
+  registerAction("vault:open", (noteId?: string) => openNotesView(noteId));
+  registerAction("vault:newNote", () => openNewNote());
   registerAction("vault:openVerseNote", (segmentId: string) => openVerseNoteInVault(segmentId));
-  registerGlobalTool({ key: "notas", label: "Notas", short: "Guardadas", ico: "✎", open: () => void openNotesSheet() });
-  registerGlobalTool({ key: "vault", label: "Vault Obsidian", short: "Notas MD", ico: "◈", open: () => openVaultView() });
+  registerGlobalTool({ key: "notas", label: "Notas", short: "Generales y por versículo", ico: "notes", open: () => openNotesView() });
+  registerGlobalTool({ key: "nota", label: "Nueva nota", short: "General", ico: "sticky_note_2", open: () => openNewNote() });
   registerInit(() => {
     vaultView.init({
       onBack: () => showView("home"),
@@ -89,3 +73,5 @@ export function register(): void {
     });
   });
 }
+
+export { listVaultNotes };

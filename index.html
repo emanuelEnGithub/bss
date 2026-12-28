@@ -92,7 +92,9 @@
             <button class="pill-select" id="read-version-btn">RV1909 ▾</button>
             <button class="pill-select" id="read-book-btn">Génesis ▾</button>
             <button class="pill-select" id="read-chapter-btn">1 ▾</button>
-            <button class="pill-select" id="read-menu-btn" aria-label="Opciones">☰</button>
+            <button class="pill-select" id="read-search-btn" aria-label="Buscar" title="Buscar">
+              <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-search"/></svg>
+            </button>
           </div>
         </header>
 
@@ -117,7 +119,7 @@
             <span>Chat IA</span>
           </button>
           <button class="dock-btn" id="dock-prev" disabled>
-            <span class="dock-glyph" aria-hidden="true">◀</span>
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-arrow_back"/></svg>
             <span>Anterior</span>
           </button>
           <button class="dock-btn dock-tools" id="dock-tools">
@@ -125,7 +127,7 @@
             <span>Herramientas</span>
           </button>
           <button class="dock-btn" id="dock-next" disabled>
-            <span class="dock-glyph" aria-hidden="true">▶</span>
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-arrow_forward"/></svg>
             <span>Siguiente</span>
           </button>
           <button class="dock-btn" id="dock-settings">
@@ -153,13 +155,13 @@
         </div>
       </section>
 
-      <!-- VAULT OBSIDIAN BÍBLICO -->
+      <!-- NOTAS -->
       <section id="view-vault" class="view view-vault">
         <header class="sub-header vault-header">
           <button class="icon-btn" id="vault-back-btn" aria-label="Volver">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
           </button>
-          <h2 id="vault-title">Vault</h2>
+          <h2 id="vault-title">Notas</h2>
           <button class="m3-btn btn-tonal vault-new-btn" id="vault-new-btn">+ Nota</button>
         </header>
         <div class="vault-scroll" id="vault-scroll"></div>
@@ -175,7 +177,9 @@
         <div class="sheet-handle" aria-hidden="true"></div>
         <div class="sheet-header">
           <h3 id="sheet-title">Título</h3>
-          <button class="sheet-close" data-action="close" aria-label="Cerrar">✕</button>
+          <button class="sheet-close" data-action="close" aria-label="Cerrar">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-close"/></svg>
+          </button>
         </div>
         <div class="sheet-body" id="sheet-body"></div>
       </div>

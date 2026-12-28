@@ -24,7 +24,7 @@ Reglas (sin ciclos):
 - PROHIBIDO editar `src/main.ts` o `index.html` para añadir una feature. Evita tocar `src/styles/app.css`; usa CSS propio importado desde tu módulo (`import "./styles.css"`), salvo que sea imprescindible.
 
 Orden de registro en `src/app/modules.ts`: define el orden del menú de Herramientas (`getGlobalTools()`).
-Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlineal, Strong) → `vault` (Notas, Vault) → `home` (Estadísticas) → `settings` → `reading`.
+Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlineal, Strong) → `vault` (Notas) → `home` (Estadísticas) → `settings` → `reading`.
 
 ## Añadir una feature
 
@@ -82,7 +82,7 @@ Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handl
 - Lectura: `reading:open`, `reading:goToChapter`, `reading:navigate`, `reading:load`.
 - Herramientas: `tools:open`, `tools:openTools`, `tools:readingMenu`, `tools:strongByCode`.
 - Buscador: `search:open`.
-- Vault: `vault:notesSheet`, `vault:open`, `vault:openVerseNote`.
+- Notas: `vault:open`, `vault:newNote`, `vault:openVerseNote`.
 - Home: `home:render`, `home:chat`.
 - Ajustes: `settings:open`, `settings:diag`.
 
@@ -92,9 +92,9 @@ Usados por CSS, tests o smoke; NO renombrar:
 
 - Vistas: `view-home`, `view-lectura`, `view-buscador`, `view-vault`, `.view.active`.
 - Home: `home-account-btn`, `home-settings-btn`, `home-last-btn`, `home-last-sub`, `home-tools-btn`, `home-news-btn`, `home-random-btn`, `home-notes-btn`, `home-chat-btn`, `hero-chat-btn`, `hero-read-btn`, `hero-verse-text`, `hero-verse-ref`, `home-stats-chart`, `home-stats-note`.
-- Lectura: `read-home-btn`, `read-version-btn`, `read-book-btn`, `read-chapter-btn`, `read-menu-btn`, `reading-canvas`, `verses-container`, `.verse`, `.verse.selected`, `.verse-actions`, `.chip`, `.chip-plus`, `data-segment-id`, `data-tool`, `data-action` (`tool`, `xref-toggle`, `xref-link`, `chapter-intro`, `intro-close`, `retry-reading`), `chapter-intro-slot`, `dock-chat`, `dock-prev`, `dock-tools`, `dock-next`, `dock-settings`.
+- Lectura: `read-home-btn`, `read-version-btn`, `read-book-btn`, `read-chapter-btn`, `read-search-btn`, `reading-canvas`, `verses-container`, `.verse`, `.verse.selected`, `.verse-actions`, `.chip`, `.chip-plus`, `data-segment-id`, `data-tool`, `data-action` (`tool`, `xref-toggle`, `xref-link`, `chapter-intro`, `intro-close`, `retry-reading`), `chapter-intro-slot`, `dock-chat`, `dock-prev`, `dock-tools`, `dock-next`, `dock-settings`.
 - Buscador: `search-input`, `search-btn`, `search-status`, `search-results`, `search-back-btn`, `.search-result`, `#search-more`.
-- Vault: `vault-back-btn`, `vault-title`, `vault-new-btn`, `vault-scroll`, `trigger-popover`, `vault-toast`.
+- Notas: `vault-back-btn`, `vault-title`, `vault-new-btn`, `vault-scroll`, `trigger-popover`, `vault-toast`.
 - Hoja inferior: `bottom-sheet` (`.open`, `.sheet-full`), `sheet-overlay`, `sheet-title`, `sheet-body`, `.sheet-close`, `[data-action="close"]`, `.sheet-tool-btn`, `[data-general]`, `[data-sheet-nav]`, `[data-version]`, `[data-chooser-file]`, `[data-chooser-chapter]`, `[data-chooser-back]`, `[data-tool]`.
 - Ajustes/diagnóstico: `[data-setting="theme"]`, `[data-font]`, `font-size-val`, `[data-action="clear-cache"]`, `cache-status`, `.diag-row`.
 - Datos: `public/data/**` no se toca; `core` sigue siendo el dueño de las rutas y loaders.

@@ -5,7 +5,8 @@ import { state } from "../../app/state.ts";
 import { escapeHtml, isDebug, byId } from "../../app/data.ts";
 import { currentTheme, setTheme, changeFontSize, lastReadLabel } from "../../app/prefs.ts";
 import { openSheetView } from "../../app/sheet.ts";
-import { registerAction } from "../../app/registry.ts";
+import { icon } from "../../ui/icons.ts";
+import { registerAction, registerGlobalTool, runAction } from "../../app/registry.ts";
 function diagHtml(): string {
   const rows: [string, string][] = [
     ["Vista actual", state.currentView],
@@ -57,9 +58,9 @@ function openSettingsSheet(): void {
         <div class="setting-desc">Texto de lectura</div>
       </div>
       <div class="stepper">
-        <button data-font="dec" aria-label="Reducir letra">−</button>
+        <button data-font="dec" aria-label="Reducir letra">${icon("remove")}</button>
         <span id="font-size-val">${state.fontSize} px</span>
-        <button data-font="inc" aria-label="Aumentar letra">+</button>
+        <button data-font="inc" aria-label="Aumentar letra">${icon("add")}</button>
       </div>
     </div>
     <div class="setting-row">
@@ -70,8 +71,17 @@ function openSettingsSheet(): void {
       <button class="m3-btn btn-tonal" data-action="clear-cache">Limpiar</button>
     </div>
     <div class="cache-status" id="cache-status"></div>
-    <div class="sheet-section-label">Diagnóstico</div>
-    ${diagHtml()}`;
+    ${
+      isDebug()
+        ? `<div class="setting-row">
+      <div>
+        <div class="setting-label">Diagnóstico</div>
+        <div class="setting-desc">Estado interno de la app</div>
+      </div>
+      <button class="m3-btn btn-tonal" data-action="open-diag">Abrir</button>
+    </div>`
+        : ""
+    }`;
 
   openSheetView("Configuración", html, {
     click: (e) => {
@@ -92,6 +102,10 @@ function openSettingsSheet(): void {
         if (val) val.textContent = `${state.fontSize} px`;
         return;
       }
+      if (target.closest("[data-action='open-diag']")) {
+        runAction("settings:diag");
+        return;
+      }
       const clearBtn = target.closest("[data-action='clear-cache']");
       if (clearBtn) {
         const status = byId("cache-status");
@@ -107,4 +121,5 @@ function openSettingsSheet(): void {
 export function register(): void {
   registerAction("settings:open", () => openSettingsSheet());
   registerAction("settings:diag", () => openDiagSheet());
+  registerGlobalTool({ key: "ajustes", label: "Ajustes", short: "Tema y letra", ico: "settings", open: () => openSettingsSheet() });
 }

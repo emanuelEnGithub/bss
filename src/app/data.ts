@@ -1,4 +1,6 @@
 import { loadRV1909Index } from "../core/rv1909Loader.ts";
+import { resolveVersion } from "../core/vault/refs.ts";
+import { verseKeyFromRefText, verseKeyFromSegmentId } from "../core/vault/store.ts";
 import {
   loadVersions,
   loadVersionChapter,
@@ -142,4 +144,11 @@ export function refForSegment(segmentId: string): string {
     if (seg) return seg.ref;
   }
   return "";
+}
+
+/** Clave de versículo y versión actual para la nota de un segmento visible. */
+export function verseNoteContext(segmentId: string): { verseKey: string | null; versionId: string | null } {
+  const verseKey = verseKeyFromRefText(refForSegment(segmentId)) || verseKeyFromSegmentId(segmentId);
+  const versionId = resolveVersion(state.currentVersionId)?.code || null;
+  return { verseKey, versionId };
 }

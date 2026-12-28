@@ -167,7 +167,7 @@ export function register(): void {
     key: "buscador",
     label: "Buscador",
     short: "RV1909",
-    ico: "⌕",
+    ico: "search",
     open: () => openSearchFrom(state.currentView),
   });
   registerInit(initSearch);

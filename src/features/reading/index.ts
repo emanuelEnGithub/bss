@@ -4,6 +4,7 @@ import { getBookIntro } from "../../core/bookIntros.ts";
 import { renderMarkdown, renderIntroImages } from "../../core/markdown.ts";
 import { loadCrossrefs, type Crossref } from "../../core/crossrefs.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
+import { icon } from "../../ui/icons.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
 import {
   escapeHtml,
@@ -54,7 +55,10 @@ function buildVersesHtml(segments: Segment[]): string {
           ${getVerseActions().map(
             (a) => `<button class="chip" data-action="tool" data-tool="${escapeHtml(a.id)}" data-segment-id="${s.id}">${escapeHtml(a.label)}</button>`
           ).join("")}
-          <button class="chip chip-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}" aria-label="Más herramientas">+</button>
+          <button class="chip chip-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}" aria-label="Más herramientas">${icon(
+            "add",
+            { label: "Más herramientas" }
+          )}</button>
         </div>`
             : ""
         }
@@ -272,7 +276,9 @@ async function applySelectedCrossrefs(): Promise<void> {
   if (!refs.length) return;
   const box = container.querySelector(".verse.selected .verse-xrefs") as HTMLElement | null;
   if (!box) return;
-  box.innerHTML = `<button type="button" class="xref-toggle" data-action="xref-toggle" aria-expanded="false">Referencias cruzadas (${refs.length}) ▾</button>
+  box.innerHTML = `<button type="button" class="xref-toggle" data-action="xref-toggle" aria-expanded="false">Referencias cruzadas (${refs.length}) ${icon(
+    "expand_more"
+  )}</button>
     <div class="xref-list" hidden>${refs
       .map(
         (r) =>
@@ -291,7 +297,10 @@ function onVersesClick(e: Event): void {
       if (opening) list.removeAttribute("hidden");
       else list.setAttribute("hidden", "");
       xrefToggle.setAttribute("aria-expanded", opening ? "true" : "false");
-      xrefToggle.textContent = `Referencias cruzadas (${list.children.length}) ${opening ? "▴" : "▾"}`;
+      xrefToggle.classList.toggle("is-open", opening);
+      xrefToggle.innerHTML = `Referencias cruzadas (${list.children.length}) ${icon(
+        opening ? "expand_less" : "expand_more"
+      )}`;
     }
     return;
   }
@@ -336,7 +345,7 @@ function initReading(): void {
     else openChooser();
   });
   byId("read-version-btn")?.addEventListener("click", () => void openVersionSheet());
-  byId("read-menu-btn")?.addEventListener("click", () => runAction("tools:readingMenu"));
+  byId("read-search-btn")?.addEventListener("click", () => runAction("search:open", state.currentView));
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
   initVersionSwipe();
@@ -404,7 +413,7 @@ function versionRowHtml(v: VersionInfo): string {
   return `<button class="version-row ${active ? "current" : ""}" data-version="${escapeHtml(v.id)}">
     <span class="version-name">${escapeHtml(v.name)}</span>
     <span class="version-tags">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
-    ${active ? `<span class="version-check" aria-label="Versión actual">✓</span>` : ""}
+    ${active ? `<span class="version-check">${icon("check", { label: "Versión actual" })}</span>` : ""}
   </button>`;
 }
 
@@ -526,7 +535,7 @@ function chooserChaptersHtml(file: string, bookName: string, chapters: number[])
     )
     .join("");
   return `<div class="chooser-view" id="chooser-chapters">
-    <button class="chooser-book-btn" data-chooser-back="1"><span>◀ Todos los libros</span><span class="chooser-book-chapters">${escapeHtml(bookName)}</span></button>
+    <button class="chooser-book-btn" data-chooser-back="1"><span>${icon("arrow_back")} Todos los libros</span><span class="chooser-book-chapters">${escapeHtml(bookName)}</span></button>
     <div class="chooser-grid">${grid}</div>
   </div>`;
 }

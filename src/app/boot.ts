@@ -6,8 +6,10 @@ import { initFont, initTheme } from "./prefs.ts";
 import { runAction, runInits } from "./registry.ts";
 import { initSheetChrome } from "./sheet.ts";
 import { state } from "./state.ts";
+import { ensureIconSprite } from "../ui/icons.ts";
 
 export function initApp(): void {
+  void ensureIconSprite();
   initTheme();
   initFont();
   initSheetChrome();

@@ -1,5 +1,5 @@
 /**
- * Vault Obsidian bíblico: notas Markdown persistidas en IndexedDB (bbs-cache)
+ * Notas bíblicas: notas Markdown persistidas en IndexedDB (bbs-cache)
  * con enlaces salientes (note_links), etiquetas usadas (note_tags), backlinks,
  * búsqueda global con filtros, autoguardado con debounce (~400 ms) y export/import .md.
  *
@@ -27,6 +27,7 @@ import {
   type VaultLinkType,
 } from "./markdown.ts";
 import {
+  VERSIONS,
   formatRefLabel,
   normalizeName,
   parseRefTarget,
@@ -42,6 +43,15 @@ export interface VaultNote {
   title: string;
   bodyMd: string;
   ref?: string;
+  /** Clave estable del versículo: `bookFile:chapter:verse`. */
+  verseKey?: string;
+  /** Código de versión (RV1909…) o null si la nota es compartida. */
+  versionId?: string | null;
+  /** Id antiguo (`verse-<segmentId>`), conservado al migrar. */
+  legacyId?: string;
+  legacyIds?: string[];
+  /** Marca ISO de la migración de ids. */
+  migratedAt?: string;
   tags: string[];
   plainText: string;
   createdAt: string;
@@ -66,6 +76,19 @@ export interface VaultNoteInput {
   title?: string;
   bodyMd?: string;
   ref?: string;
+  verseKey?: string;
+  versionId?: string | null;
+  legacyId?: string;
+  legacyIds?: string[];
+}
+
+export interface VaultMigrationReport {
+  migrated: number;
+  merged: number;
+  general: number;
+  withVersion: number;
+  mergedNotes: { id: string; ref: string; versionId: string | null }[];
+  ranAt: string;
 }
 
 export interface VaultSearchFilters {
@@ -113,6 +136,63 @@ export function verseNoteId(segmentId: string): string {
   return `verse-${segmentId}`;
 }
 
+/* ---------- Identidad canónica de una nota ---------- */
+
+/** Id de la nota compartida de un versículo: `verse:01:1:1`. */
+export function sharedVerseNoteId(verseKey: string): string {
+  return `verse:${verseKey}`;
+}
+
+/** Id de la nota específica de una versión: `verse:01:1:1@RV1909`. */
+export function versionVerseNoteId(verseKey: string, versionId: string): string {
+  return `verse:${verseKey}@${versionId}`;
+}
+
+/** Id de una nota general: `note:<uuid>`. */
+export function generalNoteId(seed?: string): string {
+  const uuid =
+    seed ||
+    (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+  return `note:${uuid}`;
+}
+
+/** Clave única lógica de una nota de versículo: `(verseKey, versionId ?? null)`. */
+export function noteIdentityKey(verseKey: string | null | undefined, versionId: string | null | undefined): string {
+  return `${verseKey || ""}@${versionId || ""}`;
+}
+
+/** Id canónico para una nota de versículo según su versión. */
+export function canonicalNoteId(verseKey: string, versionId?: string | null): string {
+  return versionId ? versionVerseNoteId(verseKey, versionId) : sharedVerseNoteId(verseKey);
+}
+
+/** Clave de versículo a partir de un texto de referencia ("Génesis 1:1" → "01:1:1"). */
+export function verseKeyFromRefText(raw: string): string | null {
+  const ref = parseRefTarget(raw);
+  if (!ref || ref.verse === undefined) return null;
+  return `${ref.book.file}:${ref.chapter}:${ref.verse}`;
+}
+
+/** Clave de versículo a partir de un id de segmento RV1909 (11 cifras). */
+export function verseKeyFromSegmentId(segmentId: string): string | null {
+  const text = refFromSegmentId(segmentId);
+  return text ? verseKeyFromRefText(text) : null;
+}
+
+/**
+ * Versión detectada en un id de segmento: `rv1865-01-1-1` → RV1865.
+ * Los ids RV1909 (solo cifras) no llevan versión → null (nota compartida).
+ */
+export function versionIdFromSegmentId(segmentId: string): string | null {
+  const s = String(segmentId ?? "").toLowerCase();
+  for (const v of VERSIONS) {
+    if (s.startsWith(`${v.code.toLowerCase()}-`)) return v.code;
+  }
+  return null;
+}
+
 export function displayTitle(note: Pick<VaultNote, "title" | "bodyMd" | "ref">): string {
   const explicit = String(note.title ?? "").trim();
   if (explicit) return explicit;
@@ -149,6 +229,11 @@ function buildNote(input: VaultNoteInput, prev?: VaultNote): VaultNote {
   const createdAt = existing?.createdAt || nowIso();
   const tags = extractTags(bodyMd);
   const ref = refRaw || undefined;
+  const verseKey = input.verseKey !== undefined ? input.verseKey || undefined : existing?.verseKey;
+  const versionId =
+    input.versionId !== undefined ? input.versionId || null : existing?.versionId !== undefined ? existing.versionId : null;
+  const legacyId = input.legacyId || existing?.legacyId;
+  const legacyIds = input.legacyIds || existing?.legacyIds;
   // Texto plano solo del cuerpo (la búsqueda añade título y referencia aparte).
   const plainText = plainTextFromMarkdown(bodyMd);
   return {
@@ -156,6 +241,10 @@ function buildNote(input: VaultNoteInput, prev?: VaultNote): VaultNote {
     title,
     bodyMd,
     ...(ref ? { ref } : {}),
+    ...(verseKey ? { verseKey } : {}),
+    versionId,
+    ...(legacyId ? { legacyId } : {}),
+    ...(legacyIds && legacyIds.length ? { legacyIds } : {}),
     tags,
     plainText,
     createdAt,
@@ -280,22 +369,68 @@ export async function flushVault(): Promise<void> {
   await Promise.all(pending.map((p) => persistNote(p.note)));
 }
 
-/** Guarda el texto de la nota de un versículo (id determinista `verse-<segmentId>`). */
-export function scheduleVerseNoteSave(segmentId: string, bodyMd: string): VaultNote {
-  const id = verseNoteId(segmentId);
-  const existing = notesCache.get(id);
+/** Guarda el texto de la nota de un versículo (id canónico `verse:<clave>` o `verse:<clave>@<versión>`). */
+export interface VerseNoteContext {
+  verseKey?: string | null;
+  versionId?: string | null;
+  mode?: "auto" | "shared" | "specific";
+}
+
+export function verseNoteTarget(segmentId: string, ctx: VerseNoteContext = {}): { verseKey: string | null; versionId: string | null; id: string } {
+  const verseKey = ctx.verseKey || verseKeyFromSegmentId(segmentId);
+  const versionId = ctx.versionId ? resolveVersion(ctx.versionId)?.code || ctx.versionId : null;
+  if (!verseKey) return { verseKey: null, versionId: null, id: verseNoteId(segmentId) };
+  const sharedId = sharedVerseNoteId(verseKey);
+  const specificId = versionId ? versionVerseNoteId(verseKey, versionId) : null;
+  let id: string;
+  if (ctx.mode === "specific" && specificId) id = specificId;
+  else if (ctx.mode === "shared") id = sharedId;
+  else if (specificId && notesCache.has(specificId)) id = specificId;
+  else id = sharedId;
+  return { verseKey, versionId: id === sharedId ? null : versionId, id };
+}
+
+/** Nota compartida y nota específica de un versículo en la versión dada. */
+export function getVerseNotes(
+  segmentId: string,
+  ctx: VerseNoteContext = {}
+): { shared?: VaultNote; specific?: VaultNote; verseKey: string | null } {
+  const verseKey = ctx.verseKey || verseKeyFromSegmentId(segmentId);
+  if (!verseKey) {
+    return { shared: notesCache.get(verseNoteId(segmentId)), verseKey: null };
+  }
+  const versionId = ctx.versionId ? resolveVersion(ctx.versionId)?.code || ctx.versionId : versionIdFromSegmentId(segmentId);
+  return {
+    shared: notesCache.get(sharedVerseNoteId(verseKey)),
+    specific: versionId ? notesCache.get(versionVerseNoteId(verseKey, versionId)) : undefined,
+    verseKey,
+  };
+}
+
+/** Nota activa de un versículo: específica de la versión, si no la compartida. */
+export function findVerseNote(segmentId: string, ctx: VerseNoteContext = {}): VaultNote | undefined {
+  const { shared, specific } = getVerseNotes(segmentId, ctx);
+  return specific || shared;
+}
+
+export function scheduleVerseNoteSave(segmentId: string, bodyMd: string, ctx: VerseNoteContext = {}): VaultNote {
+  const target = verseNoteTarget(segmentId, ctx);
+  const existing = notesCache.get(target.id);
+  const legacy = notesCache.get(verseNoteId(segmentId));
   const ref = refFromSegmentId(segmentId);
   return scheduleVaultNoteSave({
-    id,
-    title: existing?.title || ref || segmentId,
-    ref: existing?.ref || ref || undefined,
+    id: target.id,
+    verseKey: target.verseKey || undefined,
+    versionId: target.versionId,
+    title: existing?.title || legacy?.title || ref || segmentId,
+    ref: existing?.ref || legacy?.ref || ref || undefined,
     bodyMd,
   });
 }
 
 /** Texto actual de la nota de un versículo (lectura síncrona desde memoria). */
-export function getVerseNoteText(segmentId: string): string {
-  return notesCache.get(verseNoteId(segmentId))?.bodyMd ?? "";
+export function getVerseNoteText(segmentId: string, ctx: VerseNoteContext = {}): string {
+  return findVerseNote(segmentId, ctx)?.bodyMd ?? notesCache.get(verseNoteId(segmentId))?.bodyMd ?? "";
 }
 
 export async function deleteVaultNote(id: string): Promise<void> {
@@ -326,6 +461,134 @@ export async function deleteVaultNote(id: string): Promise<void> {
 }
 
 /* ---------- Carga e inmigración ---------- */
+
+const LEGACY_BACKUP_KEY = "bbs-vault-legacy-backup";
+
+function mergeCanonicalNotes(
+  base: VaultNote,
+  other: VaultNote,
+  id: string,
+  verseKey: string | null,
+  versionId: string | null
+): VaultNote {
+  const bodies = [base.bodyMd.trim(), other.bodyMd.trim()].filter(Boolean);
+  const bodyMd = bodies.length > 1 && bodies[0] !== bodies[1] ? bodies.join("\n\n---\n\n") : bodies[0] || "";
+  const tags = [...new Set([...(base.tags || []), ...(other.tags || [])])];
+  const legacyIds = [
+    ...new Set([...(base.legacyIds || []), ...(other.legacyIds || []), base.legacyId, other.legacyId].filter(Boolean) as string[]),
+  ];
+  const latest = String(other.updatedAt || "") > String(base.updatedAt || "") ? other.updatedAt : base.updatedAt;
+  const createdAt =
+    String(other.createdAt || "") && String(other.createdAt) < String(base.createdAt || "")
+      ? other.createdAt
+      : base.createdAt;
+  return {
+    ...base,
+    id,
+    title: base.title || other.title,
+    bodyMd,
+    ...(base.ref || other.ref ? { ref: base.ref || other.ref } : {}),
+    ...(verseKey ? { verseKey } : {}),
+    versionId,
+    ...(base.legacyId || other.legacyId ? { legacyId: base.legacyId || other.legacyId } : {}),
+    ...(legacyIds.length ? { legacyIds } : {}),
+    migratedAt: nowIso(),
+    tags,
+    plainText: plainTextFromMarkdown(bodyMd),
+    createdAt,
+    updatedAt: latest,
+  };
+}
+
+/**
+ * Migra ids antiguos `verse-<segmentId>` a ids canónicos (idempotente y sin pérdida):
+ * - segmento con prefijo de versión → nota específica de esa versión;
+ * - referencia válida sin versión → nota compartida;
+ * - referencia inválida → nota general con `legacyId`;
+ * - colisión en la misma clave → fusión de cuerpos con separador `---`, tags unidos.
+ */
+export function normalizeLegacyNotes(input: VaultNote[]): {
+  notes: VaultNote[];
+  removed: string[];
+  report: VaultMigrationReport;
+} {
+  const out = new Map<string, VaultNote>();
+  const removed: string[] = [];
+  const report: VaultMigrationReport = { migrated: 0, merged: 0, general: 0, withVersion: 0, mergedNotes: [], ranAt: nowIso() };
+  for (const note of input) if (!note.id || !note.id.startsWith("verse-")) out.set(note.id, note);
+  for (const note of input) {
+    if (!note.id || !note.id.startsWith("verse-")) continue;
+    const segmentId = note.id.slice("verse-".length);
+    const verseKey = note.verseKey || verseKeyFromRefText(note.ref || "") || verseKeyFromSegmentId(segmentId);
+    const legacyFields = {
+      legacyId: note.legacyId || note.id,
+      legacyIds: [...new Set([...(note.legacyIds || []), note.id])],
+      migratedAt: note.migratedAt || nowIso(),
+    };
+    if (!verseKey) {
+      const id = generalNoteId(segmentId);
+      out.set(id, { ...note, ...legacyFields, id, verseKey: undefined, versionId: null });
+      removed.push(note.id);
+      report.general += 1;
+      continue;
+    }
+    const versionId = note.versionId ?? versionIdFromSegmentId(segmentId);
+    const id = canonicalNoteId(verseKey, versionId);
+    const existing = out.get(id);
+    if (existing && existing.id !== note.id) {
+      const merged = mergeCanonicalNotes(existing, note, id, verseKey, versionId);
+      merged.legacyIds = [...new Set([...(merged.legacyIds || []), ...legacyFields.legacyIds])];
+      out.set(id, merged);
+      removed.push(note.id);
+      report.merged += 1;
+      report.mergedNotes.push({ id, ref: merged.ref || note.ref || "", versionId });
+    } else {
+      out.set(id, { ...note, ...legacyFields, id, verseKey, versionId });
+      removed.push(note.id);
+      report.migrated += 1;
+    }
+    if (versionId) report.withVersion += 1;
+  }
+  return { notes: [...out.values()], removed, report };
+}
+
+let migrationReport: VaultMigrationReport = {
+  migrated: 0,
+  merged: 0,
+  general: 0,
+  withVersion: 0,
+  mergedNotes: [],
+  ranAt: "",
+};
+
+export function getVaultMigrationReport(): VaultMigrationReport {
+  return migrationReport;
+}
+
+/** Aplica la migración de ids sobre la caché y persiste el resultado. */
+async function migrateNoteIds(): Promise<void> {
+  const all = [...notesCache.values()];
+  if (!all.some((n) => n.id.startsWith("verse-"))) return;
+  // Copia de seguridad de los registros antiguos antes de tocarlos.
+  try {
+    localStorage.setItem(LEGACY_BACKUP_KEY, JSON.stringify(all.filter((n) => n.id.startsWith("verse-"))));
+  } catch {}
+  const staleLinkIds = all
+    .filter((n) => n.id.startsWith("verse-"))
+    .flatMap((n) => [...(persistedLinkIds.get(n.id) || [])]);
+  const { notes, removed, report } = normalizeLegacyNotes(all);
+  notesCache.clear();
+  for (const note of notes) notesCache.set(note.id, note);
+  linksCache = linksCache.filter((l) => !removed.includes(l.sourceId));
+  for (const id of removed) persistedLinkIds.delete(id);
+  migrationReport = report;
+  tagsCache = recomputeTags();
+  await Promise.all([
+    ...notes.map((n) => persistNote(n)),
+    ...removed.map((id) => storeDelete(STORE_NOTES, id)),
+    storeDelete(STORE_LINKS, staleLinkIds),
+  ]);
+}
 
 function migrateLegacyNotes(): VaultNote[] {
   const created: VaultNote[] = [];
@@ -399,6 +662,9 @@ export function ensureVaultLoaded(): Promise<void> {
       pendingWrites.push(...migrateLegacyNotes());
       tagsCache = recomputeTags();
 
+      // Migra ids antiguos (`verse-<segmentId>`) a ids canónicos antes de persistir.
+      await migrateNoteIds();
+
       // Índices derivados (tags y enlaces si faltan) + notas recuperadas.
       await Promise.all(pendingWrites.map((n) => persistNote(n)));
     } catch {
@@ -416,6 +682,11 @@ export function isVaultLoaded(): boolean {
 }
 
 /* ---------- Lecturas ---------- */
+
+/** Notas de versículo visibles con un filtro de versión: compartidas + las de esa versión. */
+export function notesForVersion(notes: VaultNote[], versionId: string | null): VaultNote[] {
+  return notes.filter((n) => Boolean(n.verseKey) && (versionId ? !n.versionId || n.versionId === versionId : true));
+}
 
 export function listVaultNotes(): VaultNote[] {
   return [...notesCache.values()].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));

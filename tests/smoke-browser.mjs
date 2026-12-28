@@ -81,7 +81,7 @@ await step("2-4. Lectura: Génesis 1 (31 versículos), navegación y toggle con 
   await page.click("#verses-container .verse:nth-child(2)");
   await page.waitForSelector("#verses-container .verse.selected .verse-actions");
   const chips = await page.$$eval("#verses-container .verse.selected .chip", (els) => els.map((e) => e.textContent.trim()));
-  assert.deepEqual(chips, ["Comentarios", "Interlineal", "+"]);
+  assert.deepEqual(chips, ["Comentarios", "Interlineal", "Más herramientas"]);
 });
 
 await step("5. Comentarios Génesis 1:2 en español y sin autores duplicados", async () => {
@@ -301,25 +301,40 @@ await step("8. Buscador «crio»: 30 resultados y salto a Lectura", async () => 
   assert.match(await page.textContent("#read-book-btn"), /Génesis/);
 });
 
-await step("9. Notas: guardar por segment.id y recuperar tras recarga", async () => {
+await step("8b. Cabecera de Lectura: búsqueda directa y sin menú de tres puntos", async () => {
+  await page.waitForSelector("#view-lectura.active");
+  assert.equal(await page.locator("#read-menu-btn").count(), 0);
+  assert.equal(await page.locator("#read-search-btn").count(), 1);
+  assert.equal(await page.getAttribute("#read-search-btn", "aria-label"), "Buscar");
+  await page.click("#read-search-btn");
+  await page.waitForSelector("#view-buscador.active #search-input");
+  await page.click("#search-back-btn");
+  await page.waitForSelector("#view-lectura.active");
+});
+
+await step("9. Notas: guardar por versículo, chip de versión y vista Notas", async () => {
   const note = "Nota smoke BSS " + Date.now();
   await page.click("#verses-container .verse.selected .chip-plus");
-  await page.waitForSelector("#bottom-sheet.open [data-tool='notas']");
-  await page.click("#bottom-sheet [data-tool='notas']");
+  await page.waitForSelector("#bottom-sheet.open [data-tool='nota-verso']");
+  await page.click("#bottom-sheet [data-tool='nota-verso']");
   await page.waitForSelector("#bottom-sheet.open textarea.note-input");
+  assert.equal(await page.locator("#bottom-sheet [data-note-mode='shared']").count(), 1);
+  assert.equal(await page.locator("#bottom-sheet [data-note-mode='specific']").count(), 1);
   await page.fill("#bottom-sheet textarea.note-input", note);
   await page.waitForTimeout(150);
   await page.click("#bottom-sheet .sheet-close");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForTimeout(900);
   await page.click("#home-notes-btn");
-  await page.waitForSelector("#bottom-sheet.open .note-item");
-  const texts = await page.$$eval("#bottom-sheet .note-item-text", (els) => els.map((e) => e.textContent));
-  assert.ok(texts.includes(note));
+  await page.waitForSelector("#view-vault.active .vault-note-item");
+  await page.click("#view-vault [data-vault-tab='verse']");
+  const texts = await page.$$eval("#view-vault .vault-note-excerpt", (els) => els.map((e) => e.textContent));
+  assert.ok(texts.some((t) => t.includes(note)));
 });
 
 await step("10. Apocalipsis 22: botón Siguiente deshabilitado", async () => {
-  await page.click("#bottom-sheet .sheet-close");
+  await page.click("#vault-back-btn");
+  await page.waitForSelector("#view-home.active");
   await page.click("#home-tools-btn");
   await page.waitForSelector("#bottom-sheet.open [data-general='buscador']");
   await page.click("#bottom-sheet [data-general='buscador']");

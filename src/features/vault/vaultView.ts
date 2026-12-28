@@ -1,5 +1,5 @@
 /**
- * UI del Obsidian bíblico: lista de notas, editor Markdown (textarea) con vista previa,
+ * UI de Notas: lista general y por versículo, editor Markdown (textarea) con vista previa,
  * popover de triggers (@, @@, π), backlinks, tags usados, búsqueda global con filtros,
  * export/import .md y navegación a Lectura / Strong V2.
  */
@@ -19,8 +19,12 @@ import {
   importMarkdown,
   listVaultNotes,
   listVaultTags,
+  notesForVersion,
+  saveVaultNoteNow,
   scheduleVaultNoteSave,
   searchVaultNotes,
+  sharedVerseNoteId,
+  versionVerseNoteId,
   type VaultNote,
 } from "../../core/vault/store.ts";
 import {
@@ -31,8 +35,10 @@ import {
   slugify,
   type ParsedLink,
 } from "../../core/vault/markdown.ts";
-import { normalizeName, parseRefTarget, resolveVersion } from "../../core/vault/refs.ts";
+import { VERSIONS, bookByFile, normalizeName, parseRefTarget, resolveVersion } from "../../core/vault/refs.ts";
+import { state } from "../../app/state.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
+import { icon } from "../../ui/icons.ts";
 import {
   applyTrigger,
   detectTrigger,
@@ -83,6 +89,8 @@ let mode: "list" | "editor" = "list";
 let activeId: string | null = null;
 let listQuery = "";
 let listLimit = 20;
+let listTab: "general" | "verse" = "general";
+let versionFilter: string | null = null;
 let previewOn = true;
 let previewSeq = 0;
 let previewTimer = 0;
@@ -116,10 +124,14 @@ function showVaultToast(message: string): void {
 function noteCardHtml(note: VaultNote): string {
   const tags = note.tags.map((t) => `<span class="vault-tag-chip vault-tag-mini">#${escapeMdHtml(t)}</span>`).join("");
   const excerpt = truncate(note.plainText || "Nota vacía", 120);
+  const scope = note.verseKey
+    ? `<span class="chip note-scope${note.versionId ? " active" : ""}">${note.versionId ? `Solo ${escapeMdHtml(note.versionId)}` : "Compartida"}</span>`
+    : "";
   return `<button type="button" class="vault-note-item" data-vault-note="${escapeAttr(note.id)}" aria-label="${escapeAttr(displayTitle(note))}">
     <div class="vault-note-head">
       <span class="vault-note-title">${escapeMdHtml(displayTitle(note))}</span>
       ${note.ref ? `<span class="vault-note-ref">${escapeMdHtml(note.ref)}</span>` : ""}
+      ${scope}
     </div>
     <div class="vault-note-excerpt">${escapeMdHtml(excerpt)}</div>
     <div class="vault-note-meta">
@@ -129,21 +141,84 @@ function noteCardHtml(note: VaultNote): string {
   </button>`;
 }
 
+function byUpdatedDesc(a: VaultNote, b: VaultNote): number {
+  return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
+}
+
+function tabsHtml(): string {
+  const tab = (id: "general" | "verse", label: string) =>
+    `<button type="button" class="vault-tab${listTab === id ? " active" : ""}" data-vault-tab="${id}" aria-pressed="${
+      listTab === id ? "true" : "false"
+    }">${label}</button>`;
+  return `<div class="segmented vault-tabs" role="group" aria-label="Tipo de notas">${tab("general", "Generales")}${tab("verse", "Por versículo")}</div>`;
+}
+
+function versionChipsHtml(): string {
+  const chip = (value: string | null, label: string) =>
+    `<button type="button" class="chip${versionFilter === value ? " active" : ""}" data-vault-version="${
+      value ?? "all"
+    }" aria-pressed="${versionFilter === value ? "true" : "false"}">${escapeMdHtml(label)}</button>`;
+  return `<div class="vault-version-chips" role="group" aria-label="Filtrar por versión">${chip(null, "Todas")}${VERSIONS.map((v) =>
+    chip(v.code, v.code)
+  ).join("")}</div>`;
+}
+
+function verseGroupsHtml(notes: VaultNote[]): string {
+  const groups = new Map<string, Map<number, Map<number, VaultNote[]>>>();
+  for (const note of notes) {
+    const parts = String(note.verseKey || "").split(":");
+    if (parts.length < 3) continue;
+    const bookFile = parts[0];
+    const chapter = parseInt(parts[1], 10);
+    const verse = parseInt(parts[2], 10);
+    if (!Number.isFinite(chapter) || !Number.isFinite(verse)) continue;
+    const chapters = groups.get(bookFile) || new Map<number, Map<number, VaultNote[]>>();
+    const verses = chapters.get(chapter) || new Map<number, VaultNote[]>();
+    verses.set(verse, [...(verses.get(verse) || []), note]);
+    chapters.set(chapter, verses);
+    groups.set(bookFile, chapters);
+  }
+  const html: string[] = [];
+  for (const [bookFile, chapters] of groups) {
+    const book = bookByFile(bookFile);
+    html.push(`<section class="vault-group"><h3 class="vault-group-title">${escapeMdHtml(book?.name || bookFile)}</h3>`);
+    for (const [chapter, verses] of [...chapters.entries()].sort((a, b) => a[0] - b[0])) {
+      html.push(`<div class="vault-chapter"><h4 class="vault-chapter-title">Capítulo ${chapter}</h4>`);
+      for (const [verse, verseNotes] of [...verses.entries()].sort((a, b) => a[0] - b[0])) {
+        html.push(
+          `<div class="vault-verse"><div class="vault-verse-title">Versículo ${verse}</div>${verseNotes
+            .map(noteCardHtml)
+            .join("")}</div>`
+        );
+      }
+      html.push(`</div>`);
+    }
+    html.push(`</section>`);
+  }
+  return html.join("");
+}
+
 function resultsHtml(): string {
-  const { results, total } = searchVaultNotes(listQuery, listLimit);
+  const { results } = searchVaultNotes(listQuery, 500);
   const hasNotes = listVaultNotes().length > 0;
-  const notesHtml = results.length
-    ? `<div class="vault-note-list">${results.map(noteCardHtml).join("")}</div>`
-    : `<p class="vault-empty">${
-        hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas."
-      }</p>`;
+  const tabNotes = results.filter((n) => (listTab === "general" ? !n.verseKey : Boolean(n.verseKey)));
+  const visible = (listTab === "verse" ? notesForVersion(tabNotes, versionFilter) : tabNotes)
+    .sort(byUpdatedDesc)
+    .slice(0, listLimit);
+  const notesHtml = visible.length
+    ? `<div class="vault-note-list">${
+        listTab === "verse" ? verseGroupsHtml(visible) : visible.map(noteCardHtml).join("")
+      }</div>`
+    : `<p class="vault-empty">${hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas."}</p>`;
+  const total = listTab === "verse" ? notesForVersion(tabNotes, versionFilter).length : tabNotes.length;
   const more =
-    total > results.length
-      ? `<button type="button" class="m3-btn btn-tonal" data-vault-action="more">Ver más (${total - results.length})</button>`
+    total > visible.length
+      ? `<button type="button" class="m3-btn btn-tonal" data-vault-action="more">Ver más (${total - visible.length})</button>`
       : "";
   const status = `${total} nota(s)${listQuery.trim() ? ` para «${escapeMdHtml(listQuery.trim())}»` : ""}`;
   return `<div class="vault-status" id="vault-search-status">${status}</div>
-    <div class="sheet-section-label">Notas</div>
+    ${tabsHtml()}
+    ${listTab === "verse" ? versionChipsHtml() : ""}
     ${notesHtml}
     ${more}`;
 }
@@ -174,12 +249,12 @@ function renderList(): void {
   if (!scroll) return;
   mode = "list";
   activeId = null;
-  setHeader("Vault");
+  setHeader("Notas");
   scroll.scrollTop = 0;
   scroll.innerHTML = `<div class="vault-panel">
     <div class="vault-toolbar">
       <div class="vault-search-row">
-        <input id="vault-search-input" class="vault-search-input" type="search" autocomplete="off" placeholder="Buscar… tag:#estudio ref:Gn 1:1 strong:H0430" value="${escapeAttr(listQuery)}" aria-label="Buscar en el vault">
+        <input id="vault-search-input" class="vault-search-input" type="search" autocomplete="off" placeholder="Buscar en Notas… tag:#estudio ref:Gn 1:1" value="${escapeAttr(listQuery)}" aria-label="Buscar en Notas">
         <button type="button" class="m3-btn btn-tonal" data-vault-action="clear-search">Limpiar</button>
       </div>
       <div class="vault-search-hint">Filtros: <code>tag:#estudio</code> · <code>ref:Gn 1:1</code> · <code>strong:H0430</code> · <code>version:RV1909</code></div>
@@ -217,7 +292,7 @@ function renderEditor(note: VaultNote, focus: boolean): void {
   scroll.scrollTop = 0;
   scroll.innerHTML = `<div class="vault-editor" data-editor-id="${escapeAttr(note.id)}">
     <div class="vault-editor-top">
-      <button type="button" class="lex-back" data-vault-action="back-to-list">◀ Notas</button>
+      <button type="button" class="lex-back" data-vault-action="back-to-list">${icon("arrow_back")} Notas</button>
       <span class="vault-save-status" id="vault-save-status">Guardado</span>
     </div>
     <div class="vault-editor-actions">
@@ -227,6 +302,18 @@ function renderEditor(note: VaultNote, focus: boolean): void {
     </div>
     <input id="vault-editor-title" class="vault-input vault-title-input" type="text" placeholder="Título de la nota" value="${escapeAttr(note.title)}" aria-label="Título de la nota">
     <input id="vault-editor-ref" class="vault-input" type="text" placeholder="Referencia (opcional): Gn 1:1" value="${escapeAttr(note.ref || "")}" aria-label="Referencia bíblica">
+    ${
+      note.verseKey
+        ? `<div class="vault-editor-scope">
+      <button type="button" class="chip${note.versionId ? " active" : ""}" data-vault-action="toggle-version" aria-pressed="${
+        note.versionId ? "true" : "false"
+      }">${note.versionId ? `Solo ${escapeMdHtml(note.versionId)}` : "Compartida"}</button>
+      <span class="vault-scope-hint">${
+        note.versionId ? "Nota solo para esta versión" : "Nota compartida entre versiones"
+      }</span>
+    </div>`
+        : ""
+    }
     <textarea id="vault-editor-input" class="vault-textarea" spellcheck="false" placeholder="Escribe en Markdown…&#10;@ referencia · @@ versión · π Strong&#10;#etiqueta  [[Gn 1:1]]  ![[Gn 1:1|RV1909]]" aria-label="Editor Markdown">${escapeMdHtml(note.bodyMd)}</textarea>
     <div id="vault-preview" class="vault-preview vault-md"${previewOn ? "" : " hidden"}></div>
     <div id="vault-editor-tags" class="vault-tags vault-editor-tags"></div>
@@ -443,6 +530,37 @@ async function openNewNote(): Promise<void> {
   await ensureVaultLoaded();
   const note = await createVaultNote();
   await openEditor(note.id, true);
+}
+
+async function toggleNoteVersion(): Promise<void> {
+  if (mode !== "editor" || !activeId) return;
+  await flushVault();
+  const note = getVaultNote(activeId);
+  if (!note || !note.verseKey) return;
+  const targetVersion = note.versionId ? null : resolveVersion(state.currentVersionId)?.code || "RV1909";
+  const targetId = targetVersion
+    ? versionVerseNoteId(note.verseKey, targetVersion)
+    : sharedVerseNoteId(note.verseKey);
+  if (getVaultNote(targetId)) {
+    await openEditor(targetId);
+    showVaultToast(targetVersion ? `Nota solo para ${targetVersion}` : "Nota compartida");
+    return;
+  }
+  // Crea la contraparte sin borrar la nota actual.
+  const copy = await saveVaultNoteNow({
+    id: targetId,
+    verseKey: note.verseKey,
+    versionId: targetVersion,
+    title: note.title,
+    ref: note.ref,
+    bodyMd: note.bodyMd,
+  });
+  await openEditor(copy.id);
+  showVaultToast(
+    targetVersion
+      ? `Copia creada: solo ${targetVersion}. La nota compartida se conserva.`
+      : "Copia compartida creada. La nota de versión se conserva."
+  );
 }
 
 async function leaveEditorToList(): Promise<void> {
@@ -770,6 +888,8 @@ function onScrollClick(e: MouseEvent): void {
         const note = getVaultNote(activeId);
         if (note) void updatePreview(note);
       }
+    } else if (action === "toggle-version") {
+      void toggleNoteVersion();
     } else if (action === "delete-note") {
       if (actionEl.getAttribute("data-armed") !== "1") {
         actionEl.setAttribute("data-armed", "1");
@@ -793,6 +913,24 @@ function onScrollClick(e: MouseEvent): void {
       if (input) input.value = "";
       updateListResults();
     }
+    return;
+  }
+  const tabEl = target.closest("[data-vault-tab]");
+  if (tabEl) {
+    const tab = tabEl.getAttribute("data-vault-tab");
+    if (tab === "general" || tab === "verse") {
+      listTab = tab;
+      listLimit = 20;
+      updateListResults();
+    }
+    return;
+  }
+  const versionEl = target.closest("[data-vault-version]");
+  if (versionEl) {
+    const value = versionEl.getAttribute("data-vault-version") || "all";
+    versionFilter = value === "all" ? null : value;
+    listLimit = 20;
+    updateListResults();
     return;
   }
   const tagEl = target.closest("[data-vault-tag]");
