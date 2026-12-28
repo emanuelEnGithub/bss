@@ -776,6 +776,139 @@ svg {
   letter-spacing: 0.005em;
   color: var(--md-on-surface);
   cursor: pointer;
+  /* Selección nativa: nunca user-select:none en el texto del versículo. */
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+mark.phrase-mark {
+  color: inherit;
+  padding: 0;
+  border-radius: 3px;
+  background: rgba(250, 204, 21, 0.42);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+mark.phrase-mark[data-color="green"] {
+  background: rgba(74, 222, 128, 0.4);
+}
+
+mark.phrase-mark[data-color="blue"] {
+  background: rgba(96, 165, 250, 0.42);
+}
+
+mark.phrase-mark[data-color="pink"] {
+  background: rgba(244, 114, 182, 0.4);
+}
+
+mark.phrase-mark[data-color="orange"] {
+  background: rgba(251, 146, 60, 0.42);
+}
+
+mark.phrase-mark[data-color="purple"] {
+  background: rgba(167, 139, 250, 0.42);
+}
+
+/* Barra flotante de selección (MAS), encima del dock. */
+.mas-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 24px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+}
+
+.mas-bar[hidden] {
+  display: none;
+}
+
+.mas-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--shape-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.mas-btn[hidden] {
+  display: none;
+}
+
+.mas-btn:hover,
+.mas-btn:active {
+  background: rgba(128, 128, 128, 0.16);
+}
+
+.mas-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+  background: #facc15;
+}
+
+.mas-color[data-color="yellow"] .mas-dot {
+  background: #facc15;
+}
+
+.mas-color[data-color="green"] .mas-dot {
+  background: #4ade80;
+}
+
+.mas-color[data-color="blue"] .mas-dot {
+  background: #60a5fa;
+}
+
+.mas-color[data-color="pink"] .mas-dot {
+  background: #f472b6;
+}
+
+.mas-color[data-color="orange"] .mas-dot {
+  background: #fb923c;
+}
+
+.mas-color[data-color="purple"] .mas-dot {
+  background: #a78bfa;
+}
+
+.mas-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--md-outline-variant);
+  margin: 0 4px;
+  flex: 0 0 auto;
+}
+
+.mas-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0 8px;
+}
+
+.mas-status:empty {
+  display: none;
 }
 
 .verse.selected .verse-text {
@@ -1198,6 +1331,100 @@ svg {
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* ---------- Menú M3 común (lista vertical con iconos) ---------- */
+.m3-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 32px));
+  max-height: 70dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 16px;
+}
+
+.sheet-body .m3-menu,
+.chooser-view .m3-menu {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+}
+
+.m3-menu-item {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--shape-pill);
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.m3-menu-item:hover,
+.m3-menu-item:active {
+  background: rgba(128, 128, 128, 0.14);
+}
+
+.m3-menu-item.selected {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.m3-menu-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.m3-menu-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.m3-menu-trailing {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  opacity: 0.9;
+}
+
+.m3-menu-count {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+
+.m3-menu-item.selected .m3-menu-count {
+  color: inherit;
+}
+
+.m3-menu-sep {
+  height: 1px;
+  background: var(--md-outline-variant);
+  margin: 8px 6px;
+  flex: 0 0 auto;
 }
 
 /* Selector de libros / capítulos */

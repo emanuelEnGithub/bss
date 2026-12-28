@@ -6,6 +6,12 @@ import path from "node:path";
 
 import { normalizeQuery, tokenizeNormalized, invPrefix } from "../src/core/search/text.ts";
 import {
+  normalizeMarks,
+  addMark,
+  removeMarksInRange,
+  splitMarks,
+} from "../src/core/highlights.ts";
+import {
   bookNameFromScope,
   chapterFromScope,
   parseIndexReference,
@@ -532,4 +538,26 @@ test("vault: búsqueda global con filtros tag, ref, strong y version", () => {
   const bare = parseVaultSearch("#fe");
   assert.deepEqual(bare.filters.tags, ["fe"]);
   assert.deepEqual(bare.filters.terms, []);
+});
+
+test("resaltados de frase: normaliza offsets, quita solapes y parte el texto", () => {
+  const text = "En el principio creó Dios";
+  assert.deepEqual(normalizeMarks([{ start: 6, end: 30, color: "yellow" }], text.length), [
+    { start: 6, end: 25, color: "yellow" },
+  ]);
+  assert.deepEqual(normalizeMarks([{ start: 3, end: -2, color: "yellow" }, { start: 4, end: 6, color: "nope" }], text.length), []);
+  const marks = addMark([{ start: 0, end: 2, color: "green" }], { start: 3, end: 6, color: "blue" }, text.length);
+  assert.deepEqual(marks, [
+    { start: 0, end: 2, color: "green" },
+    { start: 3, end: 6, color: "blue" },
+  ]);
+  const replaced = addMark(marks, { start: 1, end: 4, color: "pink" }, text.length);
+  assert.deepEqual(replaced, [{ start: 1, end: 4, color: "pink" }]);
+  assert.deepEqual(removeMarksInRange(replaced, 2, 3), []);
+  assert.deepEqual(removeMarksInRange(replaced, 5, 8), replaced);
+  assert.deepEqual(splitMarks("abcdef", [{ start: 1, end: 3, color: "yellow" }]), [
+    { text: "a", color: null },
+    { text: "bc", color: "yellow" },
+    { text: "def", color: null },
+  ]);
 });
