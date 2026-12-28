@@ -3,6 +3,8 @@ import { VersionUnavailableError } from "../../core/versionLoader.ts";
 import { getBookIntro } from "../../core/bookIntros.ts";
 import { renderMarkdown, renderIntroImages } from "../../core/markdown.ts";
 import { loadCrossrefs, type Crossref } from "../../core/crossrefs.ts";
+import { HL_COLORS, HL_COLOR_LABELS, verseHighlightOf } from "../../core/highlights.ts";
+import { loadHighlightsFor } from "../../core/highlightStore.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
 import { closeDropdown, openDropdown } from "../../ui/dropdown.ts";
@@ -37,6 +39,21 @@ import { emit, on } from "../../app/bus.ts";
 const SWIPE_MIN_PX = 60;
 const SWIPE_MAX_PX = 80;
 
+function verseHlControls(s: Segment): string {
+  const vh = verseHighlightOf(loadHighlightsFor(state.currentVersionId, s.id));
+  const dots = HL_COLORS.map(
+    (c) =>
+      `<button type="button" class="verse-hl-dot" data-verse-hl="${c}" data-segment-id="${s.id}" aria-pressed="${
+        vh?.color === c
+      }" aria-label="Resaltar versículo en ${escapeHtml(HL_COLOR_LABELS[c] || c)}" title="${escapeHtml(
+        HL_COLOR_LABELS[c] || c
+      )}" style="--hl:${c}"></button>`
+  ).join("");
+  return `<div class="verse-hl" role="group" aria-label="Resaltar versículo">${dots}<button type="button" class="chip verse-hl-remove" data-verse-hl-remove="1" data-segment-id="${
+    s.id
+  }" ${vh ? "" : "disabled"}>Quitar</button></div>`;
+}
+
 function buildVersesHtml(segments: Segment[]): string {
   return segments
     .slice()
@@ -56,6 +73,7 @@ function buildVersesHtml(segments: Segment[]): string {
           ${getVerseActions().map(
             (a) => `<button class="chip" data-action="tool" data-tool="${escapeHtml(a.id)}" data-segment-id="${s.id}">${escapeHtml(a.label)}</button>`
           ).join("")}
+          ${verseHlControls(s)}
           <button class="chip chip-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}" aria-label="Más herramientas">${icon(
             "add",
             { label: "Más herramientas" }
@@ -322,6 +340,11 @@ function onVersesClick(e: Event): void {
     e.stopPropagation();
     const file = introBtn.getAttribute("data-intro-file") || state.selectedBookFile || "";
     if (file) void openBookIntroSheet(file);
+    return;
+  }
+  // Los controles de resaltado de versículo los gestiona la feature de resaltados.
+  if ((e.target as Element).closest(".verse-hl")) {
+    e.stopPropagation();
     return;
   }
   const toolBtn = (e.target as Element).closest("[data-action='tool']");

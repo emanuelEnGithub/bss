@@ -10,6 +10,12 @@ import {
   addMark,
   removeMarksInRange,
   splitMarks,
+  normalizeHighlights,
+  migrateLegacyMarks,
+  toggleHighlight,
+  removePhraseInRange,
+  removeVerseHighlight,
+  verseHighlightOf,
 } from "../src/core/highlights.ts";
 import {
   bookNameFromScope,
@@ -538,6 +544,81 @@ test("vault: búsqueda global con filtros tag, ref, strong y version", () => {
   const bare = parseVaultSearch("#fe");
   assert.deepEqual(bare.filters.tags, ["fe"]);
   assert.deepEqual(bare.filters.terms, []);
+});
+
+test("resaltados múltiples: frases + versículo, toggle y quitar específico", () => {
+  const text = "En el principio creó Dios los cielos y la tierra.";
+  const len = text.length;
+  let list = [];
+  list = toggleHighlight(list, { scope: "phrase", start: 0, end: 2, color: "yellow" }, len, "p1");
+  list = toggleHighlight(list, { scope: "phrase", start: 7, end: 16, color: "green" }, len, "p2");
+  list = toggleHighlight(list, { scope: "verse", color: "blue" }, len, "v1");
+  assert.deepEqual(
+    list.map((h) => [h.scope, h.color, h.start, h.end]),
+    [
+      ["verse", "blue", 0, len],
+      ["phrase", "yellow", 0, 2],
+      ["phrase", "green", 7, 16],
+    ]
+  );
+  // Quitar una frase no borra las otras ni el versículo.
+  const removed = removePhraseInRange(list, 0, 2, len);
+  assert.equal(removed.length, 2);
+  assert.ok(removed.some((h) => h.scope === "verse"));
+  assert.ok(removed.some((h) => h.id === "p2"));
+  assert.ok(!removed.some((h) => h.id === "p1"));
+  // Rango parcial: quita solo la frase más solapada.
+  const partial = removePhraseInRange(list, 8, 10, len);
+  assert.ok(!partial.some((h) => h.id === "p2"));
+  assert.ok(partial.some((h) => h.id === "p1"));
+  assert.ok(partial.some((h) => h.scope === "verse"));
+  // Quitar versículo no borra las frases.
+  const noVerse = removeVerseHighlight(list, len);
+  assert.equal(noVerse.length, 2);
+  assert.ok(noVerse.every((h) => h.scope === "phrase"));
+  // Toggle: mismo rango y color quita solo ese.
+  const off = toggleHighlight(list, { scope: "phrase", start: 0, end: 2, color: "yellow" }, len, "x");
+  assert.ok(!off.some((h) => h.id === "p1"));
+  assert.equal(off.length, 2);
+  assert.ok(off.some((h) => h.scope === "verse") && off.some((h) => h.id === "p2"));
+  // Toggle con otro color en el mismo rango solo recolorea.
+  const recolored = toggleHighlight(list, { scope: "phrase", start: 0, end: 2, color: "pink" }, len, "x");
+  assert.equal(recolored.length, 3);
+  assert.equal(recolored.find((h) => h.start === 0 && h.end === 2).color, "pink");
+  assert.ok(recolored.some((h) => h.id === "p2") && recolored.some((h) => h.scope === "verse"));
+  // Toggle de versículo: mismo color lo quita; otro color lo cambia.
+  const verseOff = toggleHighlight(list, { scope: "verse", color: "blue" }, len, "x");
+  assert.ok(!verseOff.some((h) => h.scope === "verse"));
+  assert.equal(verseOff.filter((h) => h.scope === "phrase").length, 2);
+  const verseChanged = toggleHighlight(list, { scope: "verse", color: "orange" }, len, "x");
+  assert.equal(verseHighlightOf(verseChanged).color, "orange");
+  // Sin resaltado que quitar: no-op.
+  assert.deepEqual(removePhraseInRange(list, 20, 24, len), list);
+  assert.deepEqual(removeVerseHighlight(noVerse, len), noVerse);
+  // Frase nueva solapada reemplaza solo frases, nunca el versículo.
+  const overlap = toggleHighlight(list, { scope: "phrase", start: 1, end: 8, color: "purple" }, len, "p3");
+  assert.equal(overlap.filter((h) => h.scope === "phrase").length, 1);
+  assert.equal(overlap.filter((h) => h.scope === "verse").length, 1);
+});
+
+test("resaltados: migración de marcas antiguas sin perder datos", () => {
+  const legacy = [
+    { start: 0, end: 2, color: "yellow" },
+    { start: 4, end: 8, color: "green" },
+    { start: -5, end: 2, color: "blue" },
+    { start: 0, end: 2, color: "nope" },
+  ];
+  const migrated = migrateLegacyMarks(legacy, 20);
+  assert.deepEqual(
+    migrated.map((h) => ({ scope: h.scope, start: h.start, end: h.end, color: h.color })),
+    [
+      { scope: "phrase", start: 0, end: 2, color: "yellow" },
+      { scope: "phrase", start: 4, end: 8, color: "green" },
+    ]
+  );
+  assert.ok(migrated.every((h) => typeof h.id === "string" && h.id.length > 0));
+  assert.deepEqual(normalizeHighlights(migrated, 20), migrated);
+  assert.deepEqual(migrateLegacyMarks("nope"), []);
 });
 
 test("resaltados de frase: normaliza offsets, quita solapes y parte el texto", () => {

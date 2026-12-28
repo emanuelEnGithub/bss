@@ -1,33 +1,28 @@
 /**
- * Selección nativa de texto + barra flotante (MAS) de resaltados por frase.
- * No bloquea la selección nativa: escucha `selectionchange` y muestra la barra.
+ * Selección nativa de texto + barra flotante (MAS) de resaltados.
+ * Resaltados múltiples por versículo: uno de versículo completo (`scope: "verse"`)
+ * y varios de frase (`scope: "phrase"`). No bloquea la selección nativa.
  */
 import {
   HL_COLORS,
-  addMark,
-  marksInRange,
-  normalizeMarks,
-  removeMarksInRange,
+  HL_COLOR_LABELS,
+  hasPhraseInRange,
+  normalizeHighlights,
+  phraseMarks,
+  removePhraseInRange,
+  removeVerseHighlight,
   splitMarks,
-  type PhraseMark,
+  toggleHighlight,
+  type Highlight,
 } from "../../core/highlights.ts";
+import { loadHighlightsFor, saveHighlightsFor } from "../../core/highlightStore.ts";
 import { escapeHtml, refForSegment, versionLabel } from "../../app/data.ts";
 import { registerInit } from "../../app/registry.ts";
 import { on } from "../../app/bus.ts";
 import { state } from "../../app/state.ts";
 import { icon } from "../../ui/icons.ts";
 
-const STORE_KEY = "bss-phrase-marks-v1";
-const COLOR_LABELS: Record<string, string> = {
-  yellow: "Amarillo",
-  green: "Verde",
-  blue: "Azul",
-  pink: "Rosa",
-  orange: "Naranja",
-  purple: "Morado",
-};
-
-type Store = Record<string, PhraseMark[]>;
+const COLOR_LABELS: Record<string, string> = HL_COLOR_LABELS;
 
 interface SelectionInfo {
   segmentId: string;
@@ -42,45 +37,27 @@ let pending: SelectionInfo | null = null;
 let hideGuardUntil = 0;
 let debounceId = 0;
 
-function loadStore(): Store {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    const data = raw ? JSON.parse(raw) : null;
-    return data && typeof data === "object" ? (data as Store) : {};
-  } catch {
-    return {};
-  }
+function marksFor(segmentId: string, length: number): Highlight[] {
+  return normalizeHighlights(loadHighlightsFor(state.currentVersionId, segmentId), length);
 }
 
-function saveStore(store: Store): void {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(store));
-  } catch {}
+function writeMarks(segmentId: string, marks: Highlight[]): void {
+  saveHighlightsFor(state.currentVersionId, segmentId, marks);
 }
 
-function storeKey(segmentId: string): string {
-  return `${state.currentVersionId}|${segmentId}`;
-}
-
-function marksFor(segmentId: string, length: number): PhraseMark[] {
-  return normalizeMarks(loadStore()[storeKey(segmentId)] || [], length);
-}
-
-function writeMarks(segmentId: string, marks: PhraseMark[]): void {
-  const store = loadStore();
-  if (marks.length) store[storeKey(segmentId)] = marks;
-  else delete store[storeKey(segmentId)];
-  saveStore(store);
-}
-
+/** Pinta el resaltado de versículo (fondo) y todos los de frase (`<mark>`), sin duplicar. */
 function applyVerseMarks(el: HTMLElement, segmentId: string): void {
   const text = el.textContent || "";
   const marks = marksFor(segmentId, text.length);
-  if (!marks.length) {
+  const verse = marks.find((h) => h.scope === "verse");
+  if (verse?.color) el.dataset.verseHl = verse.color;
+  else delete el.dataset.verseHl;
+  const phrases = phraseMarks(marks);
+  if (!phrases.length) {
     if (el.querySelector("mark.phrase-mark")) el.textContent = text;
     return;
   }
-  el.innerHTML = splitMarks(text, marks)
+  el.innerHTML = splitMarks(text, phrases)
     .map((slice) =>
       slice.color
         ? `<mark class="phrase-mark" data-color="${escapeHtml(slice.color)}">${escapeHtml(slice.text)}</mark>`
@@ -95,6 +72,44 @@ function restoreVerseMarks(root: ParentNode = document): void {
     const textEl = verse.querySelector<HTMLElement>(".verse-text");
     if (segmentId && textEl) applyVerseMarks(textEl, segmentId);
   });
+}
+
+function updateVerseHlButtons(verse: HTMLElement, segmentId: string): void {
+  const verseMark = loadHighlightsFor(state.currentVersionId, segmentId).find((h) => h.scope === "verse");
+  verse.querySelectorAll<HTMLElement>("[data-verse-hl]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(!!verseMark && verseMark.color === btn.getAttribute("data-verse-hl")));
+  });
+  const removeBtn = verse.querySelector<HTMLButtonElement>("[data-verse-hl-remove]");
+  if (removeBtn) removeBtn.disabled = !verseMark;
+}
+
+function onVerseHlClick(e: Event): void {
+  const target = e.target as Element;
+  const colorBtn = target.closest<HTMLElement>("[data-verse-hl]");
+  const removeBtn = target.closest<HTMLElement>("[data-verse-hl-remove]");
+  if (!colorBtn && !removeBtn) return;
+  const btn = (colorBtn || removeBtn) as HTMLElement;
+  const segmentId = btn.getAttribute("data-segment-id") || "";
+  const verse = btn.closest<HTMLElement>(".verse");
+  const textEl = verse?.querySelector<HTMLElement>(".verse-text");
+  if (!segmentId || !verse || !textEl) return;
+  const text = textEl.textContent || "";
+  const marks = marksFor(segmentId, text.length);
+  let next: Highlight[];
+  if (colorBtn) {
+    const color = colorBtn.getAttribute("data-verse-hl") || "";
+    next = toggleHighlight(marks, { scope: "verse", color, text }, text.length);
+  } else {
+    // Sin resaltado de versículo: no-op explícito (el botón ya está deshabilitado).
+    if (!marks.some((h) => h.scope === "verse")) {
+      updateVerseHlButtons(verse, segmentId);
+      return;
+    }
+    next = removeVerseHighlight(marks, text.length);
+  }
+  writeMarks(segmentId, next);
+  applyVerseMarks(textEl, segmentId);
+  updateVerseHlButtons(verse, segmentId);
 }
 
 function elementOf(node: Node): HTMLElement | null {
@@ -216,9 +231,12 @@ function showBar(info: SelectionInfo): void {
   pending = info;
   const el = ensureBar();
   const text = info.el.textContent || "";
-  const existing = marksInRange(marksFor(info.segmentId, text.length), info.start, info.end);
+  const existing = hasPhraseInRange(marksFor(info.segmentId, text.length), info.start, info.end);
   const removeBtn = el.querySelector<HTMLElement>("[data-hl='remove']");
-  if (removeBtn) removeBtn.hidden = existing.length === 0;
+  if (removeBtn) {
+    removeBtn.hidden = !existing;
+    (removeBtn as HTMLButtonElement).disabled = !existing;
+  }
   el.hidden = false;
   el.classList.add("open");
 }
@@ -243,8 +261,11 @@ function runBarAction(action: string): void {
   }
   if (action === "remove") {
     const marks = marksFor(info.segmentId, text.length);
-    writeMarks(info.segmentId, removeMarksInRange(marks, info.start, info.end));
-    applyVerseMarks(info.el, info.segmentId);
+    const next = removePhraseInRange(marks, info.start, info.end, text.length);
+    if (next.length !== marks.length) {
+      writeMarks(info.segmentId, next);
+      applyVerseMarks(info.el, info.segmentId);
+    }
     hideBar(true);
     return;
   }
@@ -252,7 +273,12 @@ function runBarAction(action: string): void {
     const color = action.slice("color-".length);
     if (!HL_COLORS.includes(color as (typeof HL_COLORS)[number])) return;
     const marks = marksFor(info.segmentId, text.length);
-    writeMarks(info.segmentId, addMark(marks, { start: info.start, end: info.end, color }, text.length));
+    const next = toggleHighlight(
+      marks,
+      { scope: "phrase", start: info.start, end: info.end, color, text: info.text },
+      text.length
+    );
+    writeMarks(info.segmentId, next);
     applyVerseMarks(info.el, info.segmentId);
     hideBar(true);
   }
@@ -278,6 +304,9 @@ export function initHighlights(): void {
     if (bar?.contains(target)) return;
     if (!target.closest(".verse-text")) hideBar();
   });
+
+  const verses = document.getElementById("verses-container");
+  verses?.addEventListener("click", onVerseHlClick);
 
   const canvas = document.getElementById("reading-canvas");
   canvas?.addEventListener("scroll", () => hideBar(), { passive: true });
