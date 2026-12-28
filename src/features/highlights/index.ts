@@ -396,8 +396,92 @@ async function handlePick(pick: string): Promise<void> {
 
 /* ---------- Barra flotante de selección de frase ---------- */
 
+function hideSelectionMore(): void {
+  byId("hl-selection-more")?.remove();
+  byId("hl-selection-bar")?.querySelector("[data-hl-sel='mas']")?.setAttribute("aria-expanded", "false");
+}
+
 function hideSelectionBar(): void {
+  hideSelectionMore();
   byId("hl-selection-bar")?.remove();
+}
+
+const SEL_ICONS: Record<string, string> = {
+  copiar:
+    '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  citar:
+    '<path d="M9 7H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a2 2 0 0 1-2 2"/><path d="M19 7h-4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a2 2 0 0 1-2 2"/>',
+  nota: '<path d="M4 20l4-1 10-10-3-3L5 16z"/><path d="M14 6l3 3"/>',
+  quitar:
+    '<path d="M9 15l-4 4h8l4-4"/><path d="M12 4l7 7-5 5-7-7z"/>',
+};
+
+function selIcon(name: string): string {
+  if (name === "mas") {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="1.8" fill="currentColor"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19" cy="12" r="1.8" fill="currentColor"/></svg>';
+  }
+  const body = SEL_ICONS[name] || SEL_ICONS.nota;
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+
+function findActivePhrase(ctx: VerseCtx, p: PendingPhrase): Highlight | null {
+  return (
+    highlights.find(
+      (h) =>
+        h.scope === "phrase" &&
+        h.versionId === ctx.versionId &&
+        h.bookFile === ctx.bookFile &&
+        h.chapter === ctx.chapter &&
+        h.verse === ctx.verse &&
+        h.start !== undefined &&
+        h.end !== undefined &&
+        h.start < p.end &&
+        h.end > p.start
+    ) || null
+  );
+}
+
+function selectionOverflowHtml(ctx: VerseCtx, p: PendingPhrase, active: Highlight | null): string {
+  const narrow = window.innerWidth <= 359;
+  const citeInMore = narrow || (!!active && window.innerWidth <= 430);
+  const removeInMore = !!active && narrow;
+  const items: { key: string; label: string; icon: string }[] = [];
+  if (citeInMore) items.push({ key: "citar", label: "Copiar cita", icon: "citar" });
+  if (removeInMore) items.push({ key: "quitar", label: "Quitar resaltado", icon: "quitar" });
+  if (hasAction("vault:openVerseNote")) items.push({ key: "nota", label: "Crear nota", icon: "nota" });
+  for (const a of orderedCustom().filter((x) => x.enabled)) {
+    items.push({ key: `custom:${a.id}`, label: a.name, icon: "nota" });
+  }
+  void ctx;
+  void p;
+  return items
+    .map(
+      (it) =>
+        `<button type="button" class="hl-more-item" data-hl-sel="${attr(it.key)}" aria-label="${attr(it.label)}" title="${attr(it.label)}">${selIcon(it.icon)}<span>${escapeHtml(it.label)}</span></button>`
+    )
+    .join("");
+}
+
+function toggleSelectionMore(): void {
+  if (byId("hl-selection-more")) {
+    hideSelectionMore();
+    return;
+  }
+  const p = pendingPhrase;
+  const ctx = p ? contextForSegment(p.segmentId) : null;
+  if (!p || !ctx) return;
+  const active = findActivePhrase(ctx, p);
+  const html = selectionOverflowHtml(ctx, p, active);
+  if (!html) return;
+  const more = document.createElement("div");
+  more.id = "hl-selection-more";
+  more.className = "hl-selection-more";
+  more.setAttribute("role", "menu");
+  more.setAttribute("aria-label", "Más acciones sobre la selección");
+  more.innerHTML = html;
+  more.addEventListener("mousedown", (e) => e.preventDefault());
+  document.body.appendChild(more);
+  byId("hl-selection-bar")?.querySelector("[data-hl-sel='mas']")?.setAttribute("aria-expanded", "true");
 }
 
 function clearBrowserSelection(): void {
@@ -479,39 +563,91 @@ function scheduleSelectionCheck(): void {
   selectionTimer = window.setTimeout(onSelectionMaybe, 160);
 }
 
-function showSelectionBar(rect: DOMRect): void {
+function showSelectionBar(_rect?: DOMRect): void {
   hideSelectionBar();
+  const p = pendingPhrase;
+  const ctx = p ? contextForSegment(p.segmentId) : null;
+  if (!p || !ctx) return;
+  const active = findActivePhrase(ctx, p);
+  const overflowHtml = selectionOverflowHtml(ctx, p, active);
   const bar = document.createElement("div");
   bar.id = "hl-selection-bar";
-  bar.className = "hl-selection-bar";
+  bar.className = `hl-selection-bar${active ? " hl-has-remove" : ""}`;
   bar.setAttribute("role", "toolbar");
   bar.setAttribute("aria-label", "Acciones sobre el texto seleccionado");
+  const dots = HIGHLIGHT_COLORS.map((c) => {
+    const isActive = active?.color === c;
+    const label = isActive ? `${COLOR_LABELS[c]} (activo)` : COLOR_LABELS[c];
+    return `<button type="button" class="hl-sel-btn hl-sel-dot-btn" data-hl-sel="${c}" aria-label="${attr(label)}" title="${attr(label)}" aria-pressed="${isActive}"><span class="hl-dot hl-c-${c}${isActive ? " active" : ""}" aria-hidden="true"></span></button>`;
+  }).join("");
+  const removeBtn = active
+    ? `<button type="button" class="hl-sel-btn hl-sel-remove" data-hl-sel="quitar" aria-label="Quitar resaltado" title="Quitar resaltado">${selIcon("quitar")}</button>`
+    : "";
+  const moreBtn = overflowHtml
+    ? `<button type="button" class="hl-sel-btn" data-hl-sel="mas" aria-label="Más acciones" title="Más acciones" aria-haspopup="menu" aria-expanded="false">${selIcon("mas")}</button>`
+    : "";
   bar.innerHTML =
-    HIGHLIGHT_COLORS.map(
-      (c) =>
-        `<button type="button" class="hl-dot hl-c-${c}" data-hl-sel="${c}" aria-label="${COLOR_LABELS[c]}" title="${COLOR_LABELS[c]}"></button>`
-    ).join("") +
-    `<button type="button" class="hl-chip" data-hl-sel="copiar">Copiar</button>` +
-    `<button type="button" class="hl-chip" data-hl-sel="citar">Citar</button>`;
+    dots +
+    `<span class="hl-sel-sep" aria-hidden="true"></span>` +
+    `<button type="button" class="hl-sel-btn" data-hl-sel="copiar" aria-label="Copiar texto" title="Copiar texto">${selIcon("copiar")}</button>` +
+    `<button type="button" class="hl-sel-btn hl-sel-cite" data-hl-sel="citar" aria-label="Copiar cita" title="Copiar cita">${selIcon("citar")}</button>` +
+    removeBtn +
+    moreBtn;
   bar.addEventListener("mousedown", (e) => e.preventDefault());
   document.body.appendChild(bar);
-  const width = bar.offsetWidth || 280;
-  const height = bar.offsetHeight || 44;
-  const half = Math.min(width, window.innerWidth - 16) / 2;
-  const centerX = Math.min(Math.max(rect.left + rect.width / 2, half + 8), window.innerWidth - half - 8);
-  let top = rect.top - height - 10;
-  if (top < 8) top = Math.min(rect.bottom + 10, window.innerHeight - height - 8);
-  bar.style.left = `${Math.round(centerX)}px`;
-  bar.style.top = `${Math.round(top)}px`;
 }
 
 async function handleSelectionAction(action: string): Promise<void> {
+  if (action === "mas") {
+    toggleSelectionMore();
+    return;
+  }
   const p = pendingPhrase;
   hideSelectionBar();
   if (!p) return;
   const ctx = contextForSegment(p.segmentId);
   if (!ctx) {
     pendingPhrase = null;
+    return;
+  }
+  if (action === "quitar") {
+    const active = findActivePhrase(ctx, p);
+    if (active) {
+      await removeHighlightRecord(active.id);
+      toast("Resaltado eliminado.");
+      applyDecorations();
+    }
+    pendingPhrase = null;
+    clearBrowserSelection();
+    return;
+  }
+  if (action === "nota") {
+    pendingPhrase = null;
+    clearBrowserSelection();
+    if (hasAction("vault:openVerseNote")) {
+      void runAction("vault:openVerseNote", ctx.segmentId);
+    } else {
+      toast("Crear nota no está disponible.");
+    }
+    return;
+  }
+  if (action.startsWith("custom:")) {
+    const act = actions.find((a) => a.id === action.slice(7));
+    pendingPhrase = null;
+    clearBrowserSelection();
+    if (act) {
+      const text = renderTemplate(act.template, templateData(ctx, p.text));
+      if (act.share && typeof navigator.share === "function") {
+        try {
+          await navigator.share({ text });
+          return;
+        } catch (err) {
+          if ((err as Error)?.name === "AbortError") return;
+        }
+      }
+      const ok = await copyText(text);
+      toast(ok ? `Copiado: ${act.name}` : "No se pudo copiar.");
+    }
     return;
   }
   if (isValidColor(action)) {
@@ -1383,11 +1519,38 @@ function initHighlights(): void {
 
   const sheet = byId("bottom-sheet");
   if (sheet) {
-    const smo = new MutationObserver(() => scheduleMenuEnhance());
+    const smo = new MutationObserver(() => {
+      if (sheet.classList.contains("open")) hideSelectionBar();
+      scheduleMenuEnhance();
+    });
     smo.observe(sheet, { attributes: true, attributeFilter: ["class"], childList: true, subtree: true });
   }
 
   document.addEventListener("click", onDocumentClick, true);
+  document.addEventListener("contextmenu", (e) => {
+    const target = e.target as Element | null;
+    if (!target || typeof target.closest !== "function" || !target.closest("#verses-container")) return;
+    const sel = typeof window.getSelection === "function" ? window.getSelection() : null;
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) e.preventDefault();
+  });
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!byId("hl-selection-bar") && !byId("hl-selection-more")) return;
+      const target = e.target as Element | null;
+      if (!target || typeof target.closest !== "function") return;
+      if (target.closest("#hl-selection-bar, #hl-selection-more, #verses-container .verse-text")) return;
+      hideSelectionBar();
+    },
+    true
+  );
+  document.addEventListener(
+    "scroll",
+    () => {
+      if (byId("hl-selection-bar") || byId("hl-selection-more")) hideSelectionBar();
+    },
+    true
+  );
   document.addEventListener("selectionchange", scheduleSelectionCheck);
   document.addEventListener("mouseup", () => window.setTimeout(onSelectionMaybe, 10));
   document.addEventListener(
