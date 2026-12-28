@@ -1,11 +1,11 @@
 import { parseIndexReference } from "../../core/rv1909Loader.ts";
-import { VersionUnavailableError, type VersionInfo } from "../../core/versionLoader.ts";
+import { VersionUnavailableError } from "../../core/versionLoader.ts";
 import { getBookIntro } from "../../core/bookIntros.ts";
 import { renderMarkdown, renderIntroImages } from "../../core/markdown.ts";
 import { loadCrossrefs, type Crossref } from "../../core/crossrefs.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
-import { m3Menu } from "../../ui/menu.ts";
+import { closeDropdown, openDropdown } from "../../ui/dropdown.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
 import {
   escapeHtml,
@@ -72,9 +72,9 @@ function setReadingHeader(bookName: string, chapter: number | null): void {
   const bookBtn = byId("read-book-btn");
   const chBtn = byId("read-chapter-btn");
   const verBtn = byId("read-version-btn");
-  if (bookBtn) bookBtn.textContent = `${bookName} ▾`;
-  if (chBtn) chBtn.textContent = `${chapter !== null ? chapter : "…"} ▾`;
-  if (verBtn) verBtn.textContent = `${versionLabel()} ▾`;
+  if (bookBtn) bookBtn.textContent = bookName;
+  if (chBtn) chBtn.textContent = `${chapter !== null ? chapter : "…"}`;
+  if (verBtn) verBtn.textContent = versionLabel();
 }
 
 function setDockNav(prev: { file: string; chapter: number } | null, next: { file: string; chapter: number } | null): void {
@@ -343,12 +343,27 @@ function onVersesClick(e: Event): void {
 
 function initReading(): void {
   byId("read-home-btn")?.addEventListener("click", () => showView("home"));
-  byId("read-book-btn")?.addEventListener("click", () => openChooser());
-  byId("read-chapter-btn")?.addEventListener("click", () => {
-    if (state.selectedBookFile) openChooser(state.selectedBookFile);
-    else openChooser();
-  });
-  byId("read-version-btn")?.addEventListener("click", () => void openVersionSheet());
+  for (const id of ["read-book-btn", "read-book-arrow"]) {
+    byId(id)?.addEventListener("click", () => {
+      const anchor = chooserAnchor("read-book-btn");
+      if (anchor) void openBooksPanel(anchor);
+    });
+  }
+  for (const id of ["read-chapter-btn", "read-chapter-arrow"]) {
+    byId(id)?.addEventListener("click", () => {
+      const anchor = chooserAnchor("read-chapter-btn");
+      if (!anchor) return;
+      const file = state.selectedBookFile;
+      if (file && bookEntry(file)) openChaptersPanel(anchor, file);
+      else void openBooksPanel(anchor);
+    });
+  }
+  for (const id of ["read-version-btn", "read-version-arrow"]) {
+    byId(id)?.addEventListener("click", () => {
+      const anchor = chooserAnchor("read-version-btn");
+      if (anchor) void openVersionPanel(anchor);
+    });
+  }
   byId("read-search-btn")?.addEventListener("click", () => runAction("search:open", state.currentView));
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
@@ -412,35 +427,36 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
 
 /* ---------- Selector de versión y swipe ---------- */
 
-function versionRowHtml(v: VersionInfo): string {
-  const active = v.id === state.currentVersionId;
-  return `<button class="version-row ${active ? "current" : ""}" data-version="${escapeHtml(v.id)}">
-    <span class="version-name">${escapeHtml(v.name)}</span>
-    <span class="version-tags">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
-    ${active ? `<span class="version-check">${icon("check", { label: "Versión actual" })}</span>` : ""}
-  </button>`;
+function versionsPanelHtml(): string {
+  const rows = state.versions.map((v) => {
+    const active = v.id === state.currentVersionId;
+    return `<button type="button" role="option" aria-selected="${active}" class="dd-row dd-version${active ? " is-current" : ""}" data-version="${escapeHtml(v.id)}">
+      <span class="dd-row-label">${escapeHtml(v.name)}</span>
+      <span class="dd-row-note">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
+      ${active ? `<span class="dd-check">${icon("check", { label: "Versión actual" })}</span>` : ""}
+    </button>`;
+  });
+  return `<div class="dd-list" role="listbox" aria-label="Versiones">${rows.join("")}</div>`;
 }
 
-async function openVersionSheet(): Promise<void> {
-  openSheetView("Versión", skeletonHtml("list", 5));
+async function openVersionPanel(anchor: HTMLElement): Promise<void> {
   try {
     await ensureVersions();
-    openSheetView("Versión", `<div class="version-list">${state.versions.map(versionRowHtml).join("")}</div>`, {
-      click: (e) => {
-        const btn = (e.target as Element).closest("[data-version]");
-        if (!btn) return;
-        const id = btn.getAttribute("data-version");
-        if (!id) return;
-        closeSheet();
-        void switchVersion(id);
-      },
-    });
-  } catch (err) {
-    openSheetView(
-      "Versión",
-      `<p class="sheet-placeholder">No se pudo cargar la lista de versiones.</p>`
-    );
+  } catch {
+    return;
   }
+  openDropdown({
+    anchor,
+    title: "Versión",
+    body: versionsPanelHtml(),
+    onSelect: (e) => {
+      const btn = (e.target as Element).closest("[data-version]");
+      if (!btn) return;
+      const id = btn.getAttribute("data-version");
+      closeDropdown();
+      if (id) void switchVersion(id);
+    },
+  });
 }
 
 async function switchVersion(id: string): Promise<void> {
@@ -519,55 +535,42 @@ function initVersionSwipe(): void {
 
 /* ---------- Selector de libros y capítulos ---------- */
 
-function chooserBooksHtml(): string {
-  const list = state.books.map((b) => ({
-    label: b.bookName,
-    iconName: "menu_book",
-    trailingText: `${b.chapters.length} cap.`,
-    selected: b.file === state.selectedBookFile,
-    attrs: { "data-chooser-file": b.file },
-    role: "menuitemradio" as const,
-  }));
-  return `<div class="chooser-view" id="chooser-state.books">${m3Menu(list, { label: "Elegir libro" })}</div>`;
+function chooserAnchor(id: string): HTMLElement | null {
+  const btn = byId(id);
+  if (!btn) return null;
+  return (btn.closest(".split-pill") as HTMLElement | null) || btn;
 }
 
-function chooserChaptersHtml(file: string, bookName: string, chapters: number[]): string {
-  const rows = chapters.map((n) => ({
-    label: `Capítulo ${n}`,
-    iconName: "menu_book",
-    selected: state.selectedBookFile === file && state.selectedChapter === n,
-    attrs: { "data-chooser-file": file, "data-chooser-chapter": String(n) },
-    role: "menuitemradio" as const,
-  }));
-  return `<div class="chooser-view" id="chooser-chapters">
-    ${m3Menu(
-      [
-        { label: "Todos los libros", iconName: "arrow_back", attrs: { "data-chooser-back": "1" } },
-        ...rows,
-      ],
-      { label: `Capítulos de ${bookName}` }
-    )}
+function booksPanelHtml(): string {
+  const rows = state.books.map((b) => {
+    const sel = b.file === state.selectedBookFile;
+    return `<button type="button" role="option" aria-selected="${sel}" class="dd-row${sel ? " is-current" : ""}" data-chooser-file="${escapeHtml(b.file)}">
+      <span class="dd-row-label">${escapeHtml(b.bookName)}</span>
+    </button>`;
+  });
+  return `<div class="dd-list" role="listbox" aria-label="Libros">${rows.join("")}</div>`;
+}
+
+function chaptersPanelHtml(file: string): string {
+  const book = bookEntry(file);
+  if (!book) return booksPanelHtml();
+  const cells = book.chapters.map((n) => {
+    const sel = file === state.selectedBookFile && n === state.selectedChapter;
+    return `<button type="button" role="option" aria-selected="${sel}" class="dd-cell${sel ? " is-current" : ""}" data-chooser-file="${escapeHtml(file)}" data-chooser-chapter="${n}">${n}</button>`;
+  });
+  return `<div class="dd-chapters">
+    <div class="dd-crumbs">
+      <button type="button" class="dd-back" data-chooser-back="1">${icon("arrow_back")}<span>Libros</span></button>
+      <span class="dd-crumb-name">${escapeHtml(book.bookName)}</span>
+    </div>
+    <div class="dd-grid" role="listbox" aria-label="Capítulos de ${escapeHtml(book.bookName)}">${cells.join("")}</div>
   </div>`;
 }
 
-function openChooser(startFile?: string): void {
-  void ensureBooks()
-    .then(() => {
-      if (startFile) {
-        const book = bookEntry(startFile);
-        if (book) return showChaptersView(book.file);
-      }
-      showBooksView();
-    })
-    .catch((err) => {
-      openSheetView("Elegir libro", `<p class="sheet-placeholder">No se pudo cargar el índice: ${escapeHtml(String((err as Error).message || err))}</p>`);
-    });
-}
-
-function chooserClick(e: MouseEvent): void {
+function onChooserSelect(anchor: HTMLElement, e: MouseEvent): void {
   const target = e.target as Element;
   if (target.closest("[data-chooser-back]")) {
-    showBooksView();
+    void openBooksPanel(anchor);
     return;
   }
   const chapterBtn = target.closest("[data-chooser-chapter]");
@@ -575,7 +578,7 @@ function chooserClick(e: MouseEvent): void {
     const chapter = parseInt(chapterBtn.getAttribute("data-chooser-chapter") || "", 10);
     const file = chapterBtn.getAttribute("data-chooser-file") || "";
     if (file && Number.isFinite(chapter)) {
-      closeSheet();
+      closeDropdown();
       void openInReading(file, chapter);
     }
     return;
@@ -583,22 +586,37 @@ function chooserClick(e: MouseEvent): void {
   const fileBtn = target.closest("[data-chooser-file]");
   if (fileBtn) {
     const file = fileBtn.getAttribute("data-chooser-file");
-    if (file) showChaptersView(file);
+    if (file) openChaptersPanel(anchor, file);
   }
 }
 
-function showBooksView(): void {
-  openSheetView("Elegir libro", chooserBooksHtml(), { click: chooserClick });
+async function openBooksPanel(anchor: HTMLElement): Promise<void> {
+  try {
+    await ensureBooks();
+  } catch {
+    return;
+  }
+  openDropdown({
+    anchor,
+    title: "Elegir libro",
+    body: booksPanelHtml(),
+    onSelect: (e) => onChooserSelect(anchor, e),
+  });
 }
 
-function showChaptersView(file: string): void {
+function openChaptersPanel(anchor: HTMLElement, file: string): void {
   const book = bookEntry(file);
   if (!book) {
-    showBooksView();
+    void openBooksPanel(anchor);
     return;
   }
   state.chooserBookName = book.bookName;
-  openSheetView(state.chooserBookName, chooserChaptersHtml(file, book.bookName, book.chapters), { click: chooserClick });
+  openDropdown({
+    anchor,
+    title: state.chooserBookName,
+    body: chaptersPanelHtml(file),
+    onSelect: (e) => onChooserSelect(anchor, e),
+  });
 }
 
 async function navigateToVerse(file: string, chapter: number, segId: string | null): Promise<void> {

@@ -3442,3 +3442,333 @@ button.note-item {
     transition: none !important;
   }
 }
+
+/* ---------- Selector split pill (libro / versión / capítulo) ---------- */
+.read-selectors {
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
+  padding-bottom: 2px;
+}
+
+.read-selectors::-webkit-scrollbar {
+  display: none;
+}
+
+.split-pill {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.split-pill-main {
+  appearance: none;
+  border: none;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.split-pill-arrow {
+  appearance: none;
+  border: none;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  height: 48px;
+  width: 44px;
+  padding: 0;
+  border-radius: 16px 24px 24px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.split-pill-compact .split-pill-main {
+  padding: 0 12px;
+  max-width: 84px;
+  font-size: 0.84rem;
+}
+
+#read-chapter-btn {
+  min-width: 26px;
+  text-align: center;
+}
+
+.split-pill-main:active,
+.split-pill-arrow:active {
+  filter: brightness(1.12);
+}
+
+.split-pill-main:focus-visible,
+.split-pill-arrow:focus-visible,
+.split-pill-search:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.split-pill-search {
+  appearance: none;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* ---------- Panel desplegable anclado ---------- */
+.dd-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+}
+
+.dd-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.dd-panel {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  max-height: 62dvh;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.dd-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 10px 6px 18px;
+  flex: 0 0 auto;
+}
+
+.dd-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dd-close {
+  appearance: none;
+  border: none;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.dd-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 6px 10px 6px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.45) transparent;
+}
+
+.dd-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.dd-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.45);
+  border-radius: 999px;
+}
+
+.dd-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dd-row {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border-bottom: 1px solid var(--md-outline-variant);
+  font-family: inherit;
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.dd-list .dd-row:last-child {
+  border-bottom: none;
+}
+
+.dd-row.is-current {
+  background: rgba(0, 0, 0, 0.14);
+  color: inherit;
+  font-weight: 700;
+}
+
+.dd-row-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dd-row-note {
+  font-size: 0.76rem;
+  font-weight: 500;
+  opacity: 0.78;
+  flex: 0 0 auto;
+}
+
+.dd-check {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.dd-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 6px 4px 6px;
+}
+
+.dd-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0 4px 0;
+}
+
+.dd-back {
+  appearance: none;
+  border: none;
+  background: rgba(0, 0, 0, 0.12);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.dd-crumb-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  gap: 8px;
+}
+
+.dd-cell {
+  appearance: none;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  aspect-ratio: 1;
+  min-height: 44px;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dd-cell.is-current {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border-color: transparent;
+}
+
+/* Scroll vertical real de las hojas: un hijo flex con overflow necesita min-height 0. */
+.sheet-body {
+  min-height: 0;
+}
+
+/* En pantallas estrechas el selector ocupa su propia fila: así los tres pills y la lupa caben. */
+@media (max-width: 460px) {
+  .read-header {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .read-selectors {
+    order: 3;
+    flex-basis: 100%;
+    gap: 6px;
+  }
+
+  .split-pill-main {
+    padding: 0 14px;
+    max-width: 116px;
+  }
+
+  .split-pill-compact .split-pill-main {
+    padding: 0 10px;
+    max-width: 74px;
+  }
+
+  .split-pill-arrow {
+    width: 40px;
+  }
+}

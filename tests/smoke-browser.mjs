@@ -344,10 +344,10 @@ await step("10. Apocalipsis 22: botón Siguiente deshabilitado", async () => {
   await page.click("#hero-read-btn");
   await page.waitForSelector("#view-lectura.active #verses-container .verse");
   await page.click("#read-book-btn");
-  await page.waitForSelector("#bottom-sheet.open [data-chooser-file='66']");
-  await page.click("#bottom-sheet [data-chooser-file='66']");
-  await page.waitForSelector("#bottom-sheet.open [data-chooser-chapter='22']");
-  await page.click("#bottom-sheet [data-chooser-chapter='22']");
+  await page.waitForSelector("#dd-layer [data-chooser-file='66']");
+  await page.click("#dd-layer [data-chooser-file='66']");
+  await page.waitForSelector("#dd-layer [data-chooser-chapter='22']");
+  await page.click("#dd-layer [data-chooser-chapter='22']");
   await page.waitForFunction(() => document.getElementById("read-chapter-btn")?.textContent?.startsWith("22"));
   await page.waitForSelector("#view-lectura.active #verses-container .verse");
   assert.equal(await page.locator("#verses-container .verse").count(), 21);
