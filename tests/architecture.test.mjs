@@ -108,3 +108,27 @@ test("cada feature exporta register() y no edita main.ts", () => {
     assert.match(index, /export function register\(/, `${name} no exporta register()`);
   }
 });
+
+test("CI y runtime usan Node 22: .nvmrc, engines y workflow", () => {
+  assert.equal(read(".nvmrc").trim(), "22");
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.engines?.node, ">=22.6");
+  const wf = read(".github/workflows/build-apk.yml");
+  assert.match(wf, /node-version:\s*22\b/);
+  assert.match(wf, /timeout-minutes:\s*30\b/);
+  assert.match(wf, /actions\/checkout@v4/);
+  assert.match(wf, /actions\/setup-node@v4/);
+});
+
+test("npm test ejecuta todos los tests con tsx y el workflow corre typecheck/test/build", () => {
+  const pkg = JSON.parse(read("package.json"));
+  assert.equal(pkg.scripts.test, "node --import tsx --test tests/*.test.mjs");
+  assert.ok(pkg.devDependencies.tsx, "tsx debe estar en devDependencies");
+  const testFiles = readdirSync(path.join(root, "tests")).filter((f) => f.endsWith(".test.mjs"));
+  assert.ok(testFiles.length >= 4, `tests encontrados: ${testFiles.join(", ")}`);
+  const wf = read(".github/workflows/build-apk.yml");
+  assert.match(wf, /run: npm run typecheck/);
+  assert.match(wf, /run: npm test/);
+  assert.match(wf, /run: npm run build/);
+  assert.match(wf, /npm run test:smoke/);
+});
