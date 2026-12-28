@@ -306,6 +306,12 @@ await step("8b. Cabecera de Lectura: búsqueda directa y sin menú de tres punto
   assert.equal(await page.locator("#read-menu-btn").count(), 0);
   assert.equal(await page.locator("#read-search-btn").count(), 1);
   assert.equal(await page.getAttribute("#read-search-btn", "aria-label"), "Buscar");
+  const order = await page.evaluate(() =>
+    ["read-version-btn", "read-book-btn", "read-chapter-btn", "read-search-btn"].map(
+      (id) => document.getElementById(id)?.getBoundingClientRect().left ?? -1
+    )
+  );
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), "orden de cabecera: Versión, Libro, Capítulo, Buscar");
   await page.click("#read-search-btn");
   await page.waitForSelector("#view-buscador.active #search-input");
   await page.click("#search-back-btn");

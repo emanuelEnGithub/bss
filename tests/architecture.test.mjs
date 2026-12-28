@@ -53,6 +53,15 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
   assert.ok(!html.includes("read-menu-btn"), "el menú de tres puntos debe estar eliminado del DOM");
 });
 
+test("cabecera de Lectura en orden: BSS | Versión | Libro | Capítulo | Buscar", () => {
+  const html = read("index.html");
+  const pos = (id) => html.indexOf(`id="${id}"`);
+  assert.ok(pos("read-home-btn") >= 0 && pos("read-home-btn") < pos("read-version-btn"));
+  assert.ok(pos("read-version-btn") < pos("read-book-btn"));
+  assert.ok(pos("read-book-btn") < pos("read-chapter-btn"));
+  assert.ok(pos("read-chapter-btn") < pos("read-search-btn"));
+});
+
 test("buscador: worker compatible con Vite 6, base URL y error real en consola", () => {
   const lexical = read("src/core/search/lexical.ts");
   const worker = read("src/workers/search.worker.ts");
