@@ -7,7 +7,7 @@
  *   note_links  enlaces salientes { id, sourceId, targetType, targetKey }
  *   note_tags   etiquetas usadas { tag, count }
  *   highlights  resaltados por versículo { key, versionId, bookFile?, chapter?, segmentId, ranges[], updatedAt }
- *   word_notes  marcadores/notas de palabra { id, versionId, segmentId, start, end, text, note, ... }
+ *   word_notes  notas de palabra (marcador) { id, scope, versionId, bookFile, chapter, verse, start, end, text, body, createdAt, updatedAt }
  *
  * Si IndexedDB no está disponible o falla, la caché `kv` se resuelve sin error
  * y los almacenes persistentes usan un respaldo en memoria + localStorage.

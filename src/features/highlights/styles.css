@@ -67,6 +67,41 @@
   background: var(--hl-purple);
 }
 
+/* Resaltado por rangos combinado con notas de palabra: <mark> con paleta pastel. */
+mark.phrase-mark.hl {
+  color: var(--hl-ink);
+  border-radius: 3px;
+  padding: 1px 0;
+}
+
+mark.phrase-mark.hl.hl-yellow {
+  background: var(--hl-yellow);
+}
+
+mark.phrase-mark.hl.hl-green {
+  background: var(--hl-green);
+}
+
+mark.phrase-mark.hl.hl-blue {
+  background: var(--hl-blue);
+}
+
+mark.phrase-mark.hl.hl-pink {
+  background: var(--hl-pink);
+}
+
+mark.phrase-mark.hl.hl-orange {
+  background: var(--hl-orange);
+}
+
+mark.phrase-mark.hl.hl-cyan {
+  background: var(--hl-cyan);
+}
+
+mark.phrase-mark.hl.hl-purple {
+  background: var(--hl-purple);
+}
+
 /* Overlay de selección propia (tono primaryContainer). */
 .verse-text .sel {
   background: var(--md-primary-container);

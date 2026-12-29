@@ -73,6 +73,7 @@ Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`,
 - `version:changed` `{ id }`: emitido por Lectura al cambiar de versión.
 - `chapter:loaded` `{ file, chapter, versionId }`: emitido tras pintar un capítulo.
 - `verse:selected` `{ segmentId }`: emitido al seleccionar/deseleccionar o resolver el versículo objetivo.
+- `wordnotes:changed`: emitido al cargar/guardar/eliminar una nota de palabra; la feature `highlights` repinta los subrayados `.word-note-mark`.
 - `versions:loaded`: emitido por el arranque cuando termina `ensureVersions()`; Lectura refresca la cabecera.
 
 Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handler)` y `emit(event, payload)`.
@@ -82,7 +83,7 @@ Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handl
 - Lectura: `reading:open`, `reading:goToChapter`, `reading:navigate`, `reading:load`, `reading:immersive`.
 - Herramientas: `tools:open`, `tools:openTools`, `tools:readingMenu`, `tools:strongByCode`.
 - Buscador: `search:open`, `search:query` (abre Buscador con consulta y ejecuta la búsqueda).
-- Notas: `vault:open`, `vault:newNote`, `vault:openVerseNote`.
+- Notas: `vault:open`, `vault:newNote`, `vault:openVerseNote`, `vault:openWordNote` (abre el editor de una nota de palabra en Notas).
 - Home: `home:render`, `home:chat`.
 - Ajustes: `settings:open`, `settings:diag`.
 
@@ -103,8 +104,9 @@ Usados por CSS, tests o smoke; NO renombrar:
 
 - `src/features/reading/`: capítulo/versículos, selección, crossrefs, Introducción, swipe entre versiones, selector de versión, selector de libro/capítulo, navegación, prefetch y modo Lectura inmersiva (`immersive.ts` + `immersiveCore.ts` + `immersive.css`: capa `immersive` en el historial, toque/swipe capítulo/libro, zoom persistente y salida).
 - `src/features/search/`: input, paginación, highlight y salto a Lectura (worker en `src/workers/`).
-- `src/features/highlights/`: selección custom sin menú nativo (long-press ~400ms + arrastre, overlay `.sel`), MAS flotante propio (6 colores pastel incluido cian, Copiar texto + referencia, Buscar, Marcador y Cerrar; `max-width: calc(100vw - 24px)`) y resaltado por rangos de caracteres `{id, start, end, color}` en IndexedDB `highlights` (`core/highlights.ts` + `core/highlightStore.ts`, migración desde localStorage v2/legacy; versículo completo = `[0, text.length]`). Marcadores/notas de palabra en `core/wordNotes.ts` + almacén `word_notes`. CSS propio en `features/highlights/styles.css`.
-- `src/features/vault/`: UI de notas (`vaultView.ts`), hoja de notas y apertura de Strong desde el vault.
+- `src/features/highlights/`: selección custom sin menú nativo (long-press ~400ms + arrastre, overlay `.sel`), MAS flotante propio (6 colores pastel incluido cian, Copiar texto + referencia, Buscar, `bookmark_add` para nota de palabra y Cerrar; `max-width: calc(100vw - 24px)`) y resaltado por rangos de caracteres `{id, start, end, color}` en IndexedDB `highlights` (`core/highlights.ts` + `core/highlightStore.ts`, migración desde localStorage v2/legacy; versículo completo = `[0, text.length]`). El render del versículo combina los rangos (`<mark class="phrase-mark hl hl-{color}">`) con los subrayados de notas de palabra (`<span class="word-note-mark" data-word-note-id="…">` dentro del mark si coinciden) usando `sliceVerseText`/`wordNoteRanges` de `core/wordNotes.ts` y se repinta en `wordnotes:changed`. CSS propio en `features/highlights/styles.css`.
+- `src/core/wordNotes.ts` + `src/core/wordNoteStore.ts`: modelo puro `WordNote` (rango `[start, end)` sobre el texto plano del versículo, `versionId` + libro/capítulo/versículo), `sliceVerseText` (combina resaltados `<mark>` y subrayados sin alterar offsets), persistencia en IndexedDB `word_notes` con respaldo y búsqueda/exportación/backlinks. Tarjeta flotante 240×240 en `src/ui/wordNoteCard.ts` + `src/ui/wordNoteCard.css` (API `openWordNoteForRange`, `openWordNote`, `closeWordNoteCard`, `initWordNoteCard`; listener capture sobre `.word-note-mark` que abre la tarjeta sin alterar la selección).
+- `src/features/vault/`: UI de notas (`vaultView.ts`), hoja de notas y apertura de Strong desde el vault. Incluye las notas de palabra (`core/wordNotes.ts` + `core/wordNoteStore.ts`, almacén `word_notes`) en General, Por versículo, búsqueda global, exportación, backlinks y editor propio; acción `vault:openWordNote`. CSS propio en `features/vault/wordNotes.css`.
 - `src/features/home/`: dashboard, hero, última lectura, aleatorio, estadísticas, noticias, cuenta, chat offline.
 - `src/features/tools/`: hoja de Herramientas, menú `+`, hojas Comentarios/Interlineal/Strong/Comparador, selector de versículo y Opciones.
 - `src/features/settings/`: Ajustes, tema/fuente, cachés y Diagnóstico `?debug=1`.

@@ -10,7 +10,6 @@ import {
   formatCopyText,
   normalizeRanges,
   removeHighlight,
-  renderHighlightHtml,
   toggleColor,
   wordRangeAt,
   type HighlightRange,
@@ -20,12 +19,14 @@ import {
   loadHighlightRanges,
   saveHighlightRanges,
 } from "../../core/highlightStore.ts";
-import { saveWordBookmark } from "../../core/wordNotes.ts";
+import { loadWordNotesFor } from "../../core/wordNoteStore.ts";
+import { sliceVerseText, wordNoteRanges } from "../../core/wordNotes.ts";
 import { escapeHtml, refForSegment, versionLabel } from "../../app/data.ts";
 import { registerInit, runAction } from "../../app/registry.ts";
 import { on } from "../../app/bus.ts";
 import { state } from "../../app/state.ts";
 import { icon } from "../../ui/icons.ts";
+import { initWordNoteCard, openWordNoteForRange } from "../../ui/wordNoteCard.ts";
 import "./styles.css";
 
 const LONG_PRESS_MS = 400;
@@ -75,18 +76,67 @@ function writeRanges(segmentId: string, ranges: HighlightRange[], length: number
   return clean;
 }
 
+function renderSelectionChunk(
+  text: string,
+  start: number,
+  end: number,
+  sel: { start: number; end: number } | null
+): string {
+  if (end <= start) return "";
+  if (!sel || end <= sel.start || start >= sel.end) return escapeHtml(text.slice(start, end));
+  const points = new Set<number>([start, end]);
+  if (sel.start > start && sel.start < end) points.add(sel.start);
+  if (sel.end > start && sel.end < end) points.add(sel.end);
+  const sorted = [...points].sort((a, b) => a - b);
+  let html = "";
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    const chunk = escapeHtml(text.slice(a, b));
+    if (a >= sel.start && b <= sel.end) html += `<span class="sel">${chunk}</span>`;
+    else html += chunk;
+  }
+  return html;
+}
+
+/**
+ * Pinta el resaltado por rangos (`<mark class="phrase-mark hl hl-{color}">`),
+ * los subrayados de notas de palabra (`.word-note-mark`, dentro del mark si
+ * coinciden) y la selección propia (`.sel`), conservando los offsets del texto.
+ */
 function paintVerse(
   textEl: HTMLElement,
   segmentId: string,
   sel: VerseSelection | null = selection
 ): void {
   const text = textEl.textContent || "";
-  const ranges = rangesFor(segmentId, text.length);
+  const len = text.length;
+  const phrases = rangesFor(segmentId, len).map((r) => ({ start: r.start, end: r.end, color: r.color }));
+  const wordRanges = wordNoteRanges(loadWordNotesFor(state.currentVersionId, segmentId), len);
   const selRange =
     sel && sel.segmentId === segmentId && sel.textEl === textEl
       ? { start: sel.start, end: sel.end }
       : null;
-  textEl.innerHTML = renderHighlightHtml(text, ranges, selRange, text.length);
+  let html = "";
+  let cursor = 0;
+  for (const slice of sliceVerseText(text, phrases, wordRanges)) {
+    const start = cursor;
+    const end = cursor + slice.text.length;
+    cursor = end;
+    let chunk = renderSelectionChunk(text, start, end, selRange);
+    for (const noteId of slice.wordNoteIds) {
+      chunk = `<span class="word-note-mark" data-word-note-id="${escapeHtml(
+        noteId
+      )}" role="button" tabindex="0" title="Nota de palabra">${chunk}</span>`;
+    }
+    if (slice.color) {
+      chunk = `<mark class="phrase-mark hl hl-${escapeHtml(slice.color)}" data-color="${escapeHtml(
+        slice.color
+      )}">${chunk}</mark>`;
+    }
+    html += chunk;
+  }
+  textEl.innerHTML = html;
 }
 
 function updateVerseHlButtons(verse: HTMLElement, segmentId: string, textEl?: HTMLElement | null): void {
@@ -164,7 +214,7 @@ function ensureBar(): HTMLElement {
     <div class="mas-row mas-actions" role="group" aria-label="Acciones de selección">
       <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar texto y referencia" title="Copiar">${icon("content_copy")}</button>
       <button type="button" class="mas-btn" data-hl="search" aria-label="Buscar texto seleccionado" title="Buscar">${icon("search")}</button>
-      <button type="button" class="mas-btn" data-hl="bookmark" aria-label="Guardar marcador" title="Marcador">${icon("bookmark_add")}</button>
+      <button type="button" class="mas-btn" data-hl="wordnote" aria-label="Nota de palabra" title="Nota de palabra">${icon("bookmark_add")}</button>
       <button type="button" class="mas-btn mas-close" data-hl="close" aria-label="Cerrar selección" title="Cerrar">${icon("close")}</button>
     </div>
     <span class="mas-status" role="status" aria-live="polite"></span>`;
@@ -216,14 +266,6 @@ async function copyText(text: string, okMessage: string): Promise<void> {
 function referenceLabel(segmentId: string): string {
   const ref = refForSegment(segmentId);
   return `${ref || segmentId} (${versionLabel()})`;
-}
-
-function verseNumberOf(segmentId: string): number | null {
-  for (const segs of state.chapterCache.values()) {
-    const seg = segs.find((s) => s.id === segmentId);
-    if (seg) return seg.number;
-  }
-  return null;
 }
 
 function selectedText(sel: VerseSelection): string {
@@ -281,22 +323,12 @@ function runBarAction(action: string): void {
     if (query) runAction("search:query", query);
     return;
   }
-  if (action === "bookmark") {
+  if (action === "wordnote") {
     const segmentId = sel.segmentId;
-    const ref = refForSegment(segmentId) || segmentId;
-    void saveWordBookmark({
-      versionId: state.currentVersionId,
-      bookFile: state.selectedBookFile || undefined,
-      chapter: state.selectedChapter ?? undefined,
-      segmentId,
-      ref,
-      verse: verseNumberOf(segmentId),
-      start: sel.start,
-      end: sel.end,
-      text,
-    })
-      .then(({ created }) => flashStatus(created ? "Marcador guardado" : "Marcador actualizado"))
-      .catch(() => flashStatus("No se pudo guardar"));
+    const start = sel.start;
+    const end = sel.end;
+    clearSelection();
+    void openWordNoteForRange(segmentId, start, end, text);
     return;
   }
   if (action.startsWith("color-")) {
@@ -560,6 +592,15 @@ function onTouchEnd(e: TouchEvent): void {
   }
 }
 
+function onDocumentClickGuard(e: MouseEvent): void {
+  if (Date.now() >= suppressClickUntil) return;
+  const target = e.target as Element | null;
+  if (!target || typeof target.closest !== "function" || !target.closest("#verses-container")) return;
+  suppressClickUntil = 0;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+}
+
 function onVersesClickCapture(e: MouseEvent): void {
   if (Date.now() < suppressClickUntil) {
     suppressClickUntil = 0;
@@ -572,6 +613,8 @@ function onVersesClickCapture(e: MouseEvent): void {
 
 export function initHighlights(): void {
   ensureBar();
+  document.addEventListener("click", onDocumentClickGuard, true);
+  initWordNoteCard();
   document.addEventListener("pointerdown", onPointerDown, true);
   document.addEventListener("pointermove", onPointerMove, true);
   document.addEventListener("pointerup", onPointerUp, true);
@@ -631,6 +674,7 @@ export function initHighlights(): void {
     const to = (payload as { to?: string } | undefined)?.to;
     if (to && to !== "lectura") clearSelection(false);
   });
+  on("wordnotes:changed", () => requestAnimationFrame(() => restoreVerseMarks()));
 
   const sheet = document.getElementById("bottom-sheet");
   if (sheet) {

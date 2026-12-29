@@ -1,0 +1,42 @@
+/* Notas de palabra dentro de la vista Notas. */
+.word-note-item .vault-note-title {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.vault-note-item .word-note-chip {
+  min-height: 0;
+  margin-left: 0;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  flex: 0 0 auto;
+}
+
+.word-note-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.word-note-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--md-surface-container-low);
+  border-left: 3px solid var(--md-primary);
+  border-radius: var(--shape-md);
+  padding: 10px 12px;
+}
+
+.word-note-quote-text {
+  font-family: var(--font-reading);
+  font-size: 1.02rem;
+  line-height: 1.4;
+  color: var(--md-on-surface);
+}
+
+.word-note-quote-ref {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}

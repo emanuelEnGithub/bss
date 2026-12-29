@@ -36,7 +36,25 @@ import {
   type ParsedLink,
 } from "../../core/vault/markdown.ts";
 import { VERSIONS, bookByFile, normalizeName, parseRefTarget, resolveVersion } from "../../core/vault/refs.ts";
+import {
+  deleteWordNote,
+  ensureWordNotesLoaded,
+  getWordNote,
+  listWordNotes,
+  saveWordNote,
+  searchWordNotes,
+  wordNotesBacklinkingNote,
+} from "../../core/wordNoteStore.ts";
+import {
+  formatWordNoteRef,
+  truncateWordText,
+  wordNoteExportMarkdown,
+  wordNoteTitle,
+  wordNoteVersionLabel,
+  type WordNote,
+} from "../../core/wordNotes.ts";
 import { state } from "../../app/state.ts";
+import { emit } from "../../app/bus.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
 import {
@@ -46,6 +64,7 @@ import {
   type TriggerMatch,
   type TriggerSuggestion,
 } from "../../core/vault/triggers.ts";
+import "./wordNotes.css";
 
 export interface VaultViewHost {
   onBack: () => void;
@@ -59,6 +78,7 @@ export interface VaultViewController {
   onHide(): void;
   openNote(id: string): void;
   openNewNote(): void;
+  openWordNote(id: string): void;
   refresh(): void;
 }
 
@@ -85,8 +105,9 @@ function formatUpdated(iso: string): string {
 /* ---------- Estado de la vista ---------- */
 
 let host: VaultViewHost | null = null;
-let mode: "list" | "editor" = "list";
+let mode: "list" | "editor" | "word-editor" = "list";
 let activeId: string | null = null;
+let activeWordId: string | null = null;
 let listQuery = "";
 let listLimit = 20;
 let listTab: "general" | "verse" = "general";
@@ -96,6 +117,8 @@ let previewSeq = 0;
 let previewTimer = 0;
 let saveStatusTimer = 0;
 let toastTimer = 0;
+let wordSaveTimer = 0;
+let viewSeq = 0;
 
 /* Estado del popover de triggers */
 let triggerOpen = false;
@@ -141,7 +164,27 @@ function noteCardHtml(note: VaultNote): string {
   </button>`;
 }
 
-function byUpdatedDesc(a: VaultNote, b: VaultNote): number {
+function wordNoteCardHtml(note: WordNote): string {
+  const ref = formatWordNoteRef(note);
+  const quote = truncate(note.text, 64) || "Palabra";
+  const version = wordNoteVersionLabel(note.versionId);
+  return `<button type="button" class="vault-note-item word-note-item" data-vault-word-note="${escapeAttr(
+    note.id
+  )}" aria-label="${escapeAttr(`Nota de palabra: ${quote}`)}">
+    <div class="vault-note-head">
+      <span class="vault-note-title">«${escapeMdHtml(quote)}»</span>
+      ${ref ? `<span class="vault-note-ref">${escapeMdHtml(ref)}</span>` : ""}
+      <span class="chip note-scope word-note-chip">Palabra</span>
+    </div>
+    <div class="vault-note-excerpt">${escapeMdHtml(truncate(note.body, 120))}</div>
+    <div class="vault-note-meta">
+      <span class="vault-note-date">${escapeMdHtml(formatUpdated(note.updatedAt))}</span>
+      <span class="vault-note-date">${escapeMdHtml(version)}</span>
+    </div>
+  </button>`;
+}
+
+function byUpdatedDesc(a: { updatedAt: string }, b: { updatedAt: string }): number {
   return a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0;
 }
 
@@ -163,8 +206,22 @@ function versionChipsHtml(): string {
   ).join("")}</div>`;
 }
 
-function verseGroupsHtml(notes: VaultNote[]): string {
-  const groups = new Map<string, Map<number, Map<number, VaultNote[]>>>();
+interface VerseGroup {
+  vault: VaultNote[];
+  word: WordNote[];
+}
+
+function verseGroupsHtml(notes: VaultNote[], wordNotes: WordNote[] = []): string {
+  const groups = new Map<string, Map<number, Map<number, VerseGroup>>>();
+  const ensureVerse = (bookFile: string, chapter: number, verse: number): VerseGroup => {
+    const chapters = groups.get(bookFile) || new Map<number, Map<number, VerseGroup>>();
+    const verses = chapters.get(chapter) || new Map<number, VerseGroup>();
+    const group = verses.get(verse) || { vault: [], word: [] };
+    verses.set(verse, group);
+    chapters.set(chapter, verses);
+    groups.set(bookFile, chapters);
+    return group;
+  };
   for (const note of notes) {
     const parts = String(note.verseKey || "").split(":");
     if (parts.length < 3) continue;
@@ -172,11 +229,11 @@ function verseGroupsHtml(notes: VaultNote[]): string {
     const chapter = parseInt(parts[1], 10);
     const verse = parseInt(parts[2], 10);
     if (!Number.isFinite(chapter) || !Number.isFinite(verse)) continue;
-    const chapters = groups.get(bookFile) || new Map<number, Map<number, VaultNote[]>>();
-    const verses = chapters.get(chapter) || new Map<number, VaultNote[]>();
-    verses.set(verse, [...(verses.get(verse) || []), note]);
-    chapters.set(chapter, verses);
-    groups.set(bookFile, chapters);
+    ensureVerse(bookFile, chapter, verse).vault.push(note);
+  }
+  for (const note of wordNotes) {
+    if (!note.bookFile || !note.chapter || !note.verse) continue;
+    ensureVerse(note.bookFile, note.chapter, note.verse).word.push(note);
   }
   const html: string[] = [];
   for (const [bookFile, chapters] of groups) {
@@ -184,12 +241,12 @@ function verseGroupsHtml(notes: VaultNote[]): string {
     html.push(`<section class="vault-group"><h3 class="vault-group-title">${escapeMdHtml(book?.name || bookFile)}</h3>`);
     for (const [chapter, verses] of [...chapters.entries()].sort((a, b) => a[0] - b[0])) {
       html.push(`<div class="vault-chapter"><h4 class="vault-chapter-title">Capítulo ${chapter}</h4>`);
-      for (const [verse, verseNotes] of [...verses.entries()].sort((a, b) => a[0] - b[0])) {
-        html.push(
-          `<div class="vault-verse"><div class="vault-verse-title">Versículo ${verse}</div>${verseNotes
-            .map(noteCardHtml)
-            .join("")}</div>`
-        );
+      for (const [verse, group] of [...verses.entries()].sort((a, b) => a[0] - b[0])) {
+        const cards = [
+          ...group.vault.sort(byUpdatedDesc).map(noteCardHtml),
+          ...group.word.sort(byUpdatedDesc).map(wordNoteCardHtml),
+        ].join("");
+        html.push(`<div class="vault-verse"><div class="vault-verse-title">Versículo ${verse}</div>${cards}</div>`);
       }
       html.push(`</div>`);
     }
@@ -198,24 +255,59 @@ function verseGroupsHtml(notes: VaultNote[]): string {
   return html.join("");
 }
 
+function wordNoteSectionHtml(words: WordNote[], total: number): string {
+  if (!words.length) return "";
+  return `<div class="word-note-section">
+    <div class="sheet-section-label">Notas de palabra (${total})</div>
+    <div class="vault-note-list">${words.map(wordNoteCardHtml).join("")}</div>
+  </div>`;
+}
+
 function resultsHtml(): string {
   const { results } = searchVaultNotes(listQuery, 500);
-  const hasNotes = listVaultNotes().length > 0;
-  const tabNotes = results.filter((n) => (listTab === "general" ? !n.verseKey : Boolean(n.verseKey)));
-  const visible = (listTab === "verse" ? notesForVersion(tabNotes, versionFilter) : tabNotes)
-    .sort(byUpdatedDesc)
-    .slice(0, listLimit);
-  const notesHtml = visible.length
-    ? `<div class="vault-note-list">${
-        listTab === "verse" ? verseGroupsHtml(visible) : visible.map(noteCardHtml).join("")
-      }</div>`
-    : `<p class="vault-empty">${hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas."}</p>`;
-  const total = listTab === "verse" ? notesForVersion(tabNotes, versionFilter).length : tabNotes.length;
+  const hasNotes = listVaultNotes().length > 0 || listWordNotes().length > 0;
+  const query = listQuery.trim();
+  let notesHtml: string;
+  let total: number;
+  let visibleCount: number;
+  if (listTab === "verse") {
+    const vaultFiltered = notesForVersion(
+      results.filter((n) => Boolean(n.verseKey)),
+      versionFilter
+    );
+    const wordSearch = searchWordNotes(listQuery, { versionId: versionFilter, limit: 500 });
+    const combined = [
+      ...vaultFiltered.map((note) => ({ kind: "vault" as const, updatedAt: note.updatedAt, note })),
+      ...wordSearch.results.map((word) => ({ kind: "word" as const, updatedAt: word.updatedAt, word })),
+    ].sort(byUpdatedDesc);
+    total = combined.length;
+    const visible = combined.slice(0, listLimit);
+    visibleCount = visible.length;
+    const visibleNotes = visible.filter((item) => item.kind === "vault").map((item) => item.note);
+    const visibleWords = visible.filter((item) => item.kind === "word").map((item) => item.word);
+    notesHtml = visible.length
+      ? `<div class="vault-note-list">${verseGroupsHtml(visibleNotes, visibleWords)}</div>`
+      : `<p class="vault-empty">${hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas."}</p>`;
+  } else {
+    const general = results.filter((n) => !n.verseKey).sort(byUpdatedDesc);
+    const wordSearch = searchWordNotes(listQuery, { limit: 500 });
+    const visibleGeneral = general.slice(0, listLimit);
+    const visibleWords = wordSearch.results.slice(0, listLimit);
+    total = general.length + wordSearch.total;
+    visibleCount = visibleGeneral.length + visibleWords.length;
+    notesHtml = `${visibleWords.length ? wordNoteSectionHtml(visibleWords, wordSearch.total) : ""}${
+      visibleGeneral.length ? `<div class="vault-note-list">${visibleGeneral.map(noteCardHtml).join("")}</div>` : ""
+    }${
+      !visibleGeneral.length && !visibleWords.length
+        ? `<p class="vault-empty">${hasNotes ? "Sin notas para esta búsqueda." : "Aún no hay notas."}</p>`
+        : ""
+    }`;
+  }
   const more =
-    total > visible.length
-      ? `<button type="button" class="m3-btn btn-tonal" data-vault-action="more">Ver más (${total - visible.length})</button>`
+    total > visibleCount
+      ? `<button type="button" class="m3-btn btn-tonal" data-vault-action="more">Ver más (${total - visibleCount})</button>`
       : "";
-  const status = `${total} nota(s)${listQuery.trim() ? ` para «${escapeMdHtml(listQuery.trim())}»` : ""}`;
+  const status = `${total} nota(s)${query ? ` para «${escapeMdHtml(query)}»` : ""}`;
   return `<div class="vault-status" id="vault-search-status">${status}</div>
     ${tabsHtml()}
     ${listTab === "verse" ? versionChipsHtml() : ""}
@@ -249,6 +341,7 @@ function renderList(): void {
   if (!scroll) return;
   mode = "list";
   activeId = null;
+  activeWordId = null;
   setHeader("Notas");
   scroll.scrollTop = 0;
   scroll.innerHTML = `<div class="vault-panel">
@@ -271,7 +364,9 @@ function renderList(): void {
 }
 
 async function refreshList(): Promise<void> {
-  await ensureVaultLoaded();
+  const seq = ++viewSeq;
+  await Promise.all([ensureVaultLoaded(), ensureWordNotesLoaded()]);
+  if (seq !== viewSeq) return;
   hideTrigger();
   previewSeq++;
   renderList();
@@ -339,6 +434,89 @@ function renderEditor(note: VaultNote, focus: boolean): void {
   if (focus) window.setTimeout(() => ta?.focus(), 40);
 }
 
+function renderWordNoteEditor(note: WordNote, focus: boolean): void {
+  const scroll = byId("vault-scroll");
+  if (!scroll) return;
+  scroll.scrollTop = 0;
+  const ref = formatWordNoteRef(note);
+  const version = wordNoteVersionLabel(note.versionId);
+  scroll.innerHTML = `<div class="vault-editor word-note-editor" data-editor-word-id="${escapeAttr(note.id)}">
+    <div class="vault-editor-top">
+      <button type="button" class="lex-back" data-vault-action="back-to-list">${icon("arrow_back")} Notas</button>
+      <span class="vault-save-status" id="vault-save-status">Guardado</span>
+    </div>
+    <div class="vault-editor-actions">
+      <button type="button" class="m3-btn btn-tonal" data-vault-action="export-word">Exportar .md</button>
+      <button type="button" class="m3-btn btn-tonal vault-danger" data-vault-action="delete-word">Eliminar</button>
+    </div>
+    <div class="word-note-quote">
+      <span class="word-note-quote-text">«${escapeMdHtml(note.text)}»</span>
+      <span class="word-note-quote-ref">${escapeMdHtml([ref, version].filter(Boolean).join(" · "))}</span>
+    </div>
+    <textarea id="vault-word-input" class="vault-textarea" spellcheck="false" placeholder="Escribe una nota…" aria-label="Nota de palabra">${escapeMdHtml(
+      note.body
+    )}</textarea>
+  </div>`;
+  const ta = byId<HTMLTextAreaElement>("vault-word-input");
+  if (focus) window.setTimeout(() => ta?.focus(), 40);
+}
+
+function scheduleWordNoteSaveFromEditor(): void {
+  if (mode !== "word-editor" || !activeWordId) return;
+  const id = activeWordId;
+  const body = byId<HTMLTextAreaElement>("vault-word-input")?.value ?? "";
+  if (!body.trim()) return;
+  const status = byId("vault-save-status");
+  if (status) status.textContent = "Guardando…";
+  if (wordSaveTimer) window.clearTimeout(wordSaveTimer);
+  wordSaveTimer = window.setTimeout(() => {
+    wordSaveTimer = 0;
+    if (mode !== "word-editor" || activeWordId !== id) return;
+    const current = byId<HTMLTextAreaElement>("vault-word-input")?.value ?? "";
+    if (!current.trim()) return;
+    void persistWordNoteEditor(id, current).then(() => {
+      const st = byId("vault-save-status");
+      if (st && activeWordId === id) st.textContent = "Guardado";
+    });
+  }, 350);
+}
+
+async function persistWordNoteEditor(id: string, body: string): Promise<void> {
+  const note = getWordNote(id);
+  if (!note || !body.trim() || body === note.body) return;
+  await saveWordNote({
+    id: note.id,
+    versionId: note.versionId,
+    bookFile: note.bookFile,
+    chapter: note.chapter,
+    verse: note.verse,
+    start: note.start,
+    end: note.end,
+    text: note.text,
+    body,
+  });
+  emit("wordnotes:changed");
+}
+
+async function flushWordEditor(): Promise<void> {
+  if (mode !== "word-editor" || !activeWordId) return;
+  if (wordSaveTimer) {
+    window.clearTimeout(wordSaveTimer);
+    wordSaveTimer = 0;
+  }
+  const id = activeWordId;
+  const note = getWordNote(id);
+  if (!note) return;
+  const ta = byId<HTMLTextAreaElement>("vault-word-input");
+  const value = ta ? ta.value : note.body;
+  if (!value.trim()) {
+    await deleteWordNote(id);
+    emit("wordnotes:changed");
+    return;
+  }
+  if (value !== note.body) await persistWordNoteEditor(id, value);
+}
+
 function scheduleCurrentSave(): void {
   if (mode !== "editor" || !activeId) return;
   const title = byId<HTMLInputElement>("vault-editor-title")?.value ?? "";
@@ -376,16 +554,27 @@ function renderBacklinks(note: VaultNote): void {
   const el = byId("vault-backlinks");
   if (!el) return;
   const backs = getBacklinks(note);
-  el.innerHTML = `<div class="sheet-section-label">Backlinks (${backs.length})</div>${
-    backs.length
-      ? backs
+  const wordBacks = wordNotesBacklinkingNote(note);
+  const total = backs.length + wordBacks.length;
+  el.innerHTML = `<div class="sheet-section-label">Backlinks (${total})</div>${
+    total
+      ? `${backs
           .map(
             (n) =>
               `<button type="button" class="vault-backlink" data-vault-note="${escapeAttr(n.id)}"><span class="vault-backlink-title">${escapeMdHtml(
                 displayTitle(n)
               )}</span><span class="vault-backlink-excerpt">${escapeMdHtml(truncate(n.plainText, 70))}</span></button>`
           )
-          .join("")
+          .join("")}${wordBacks
+          .map((wn) => {
+            const ref = formatWordNoteRef(wn);
+            return `<button type="button" class="vault-backlink" data-vault-word-note="${escapeAttr(
+              wn.id
+            )}"><span class="vault-backlink-title">Palabra: ${escapeMdHtml(truncateWordText(wn.text, 30))}${
+              ref ? ` · ${escapeMdHtml(ref)}` : ""
+            }</span><span class="vault-backlink-excerpt">${escapeMdHtml(truncate(wn.body, 70))}</span></button>`;
+          })
+          .join("")}`
       : `<p class="vault-empty">Sin backlinks.</p>`
   }`;
 }
@@ -509,7 +698,9 @@ async function updatePreview(note: VaultNote): Promise<void> {
 /* ---------- Acciones del editor ---------- */
 
 async function openEditor(id: string, focus = false): Promise<void> {
+  const seq = ++viewSeq;
   await ensureVaultLoaded();
+  if (seq !== viewSeq) return;
   const note = getVaultNote(id);
   if (!note) {
     await refreshList();
@@ -517,6 +708,7 @@ async function openEditor(id: string, focus = false): Promise<void> {
   }
   mode = "editor";
   activeId = id;
+  activeWordId = null;
   previewOn = true;
   hideTrigger();
   setHeader(displayTitle(note));
@@ -524,6 +716,23 @@ async function openEditor(id: string, focus = false): Promise<void> {
   renderEditorTags(note);
   renderBacklinks(note);
   void updatePreview(note);
+}
+
+async function openWordNoteEditor(id: string, focus = false): Promise<void> {
+  const seq = ++viewSeq;
+  await ensureWordNotesLoaded();
+  if (seq !== viewSeq) return;
+  const note = getWordNote(id);
+  if (!note) {
+    await refreshList();
+    return;
+  }
+  mode = "word-editor";
+  activeId = null;
+  activeWordId = id;
+  hideTrigger();
+  setHeader("Nota de palabra");
+  renderWordNoteEditor(note, focus);
 }
 
 async function openNewNote(): Promise<void> {
@@ -566,6 +775,14 @@ async function toggleNoteVersion(): Promise<void> {
 async function leaveEditorToList(): Promise<void> {
   hideTrigger();
   previewSeq++;
+  if (mode === "word-editor") {
+    const id = activeWordId;
+    await flushWordEditor();
+    activeWordId = null;
+    if (id && !getWordNote(id)) showVaultToast("Nota eliminada");
+    await refreshList();
+    return;
+  }
   const id = activeId;
   if (id) {
     const note = getVaultNote(id);
@@ -600,18 +817,45 @@ async function exportCurrentNote(): Promise<void> {
   showVaultToast("Nota exportada como .md");
 }
 
+async function exportCurrentWordNote(): Promise<void> {
+  if (!activeWordId) return;
+  const id = activeWordId;
+  if (wordSaveTimer) {
+    window.clearTimeout(wordSaveTimer);
+    wordSaveTimer = 0;
+  }
+  const ta = byId<HTMLTextAreaElement>("vault-word-input");
+  const note = getWordNote(id);
+  if (!note) return;
+  if (ta && ta.value.trim() && ta.value !== note.body) await persistWordNoteEditor(id, ta.value);
+  const current = getWordNote(id);
+  if (!current) return;
+  downloadFile(`${slugify(wordNoteTitle(current))}.md`, wordNoteExportMarkdown(current));
+  showVaultToast("Nota exportada como .md");
+}
+
 function exportAllNotes(): void {
   const notes = listVaultNotes();
-  if (notes.length === 0) {
+  const words = listWordNotes();
+  const total = notes.length + words.length;
+  if (total === 0) {
     showVaultToast("No hay notas para exportar.");
     return;
   }
-  notes.forEach((note, i) => {
+  let index = 0;
+  notes.forEach((note) => {
+    const i = index++;
     window.setTimeout(() => {
       downloadFile(`${slugify(displayTitle(note))}.md`, exportNoteMarkdown(note));
     }, i * 250);
   });
-  showVaultToast(`${notes.length} nota(s) exportada(s) como .md`);
+  words.forEach((word) => {
+    const i = index++;
+    window.setTimeout(() => {
+      downloadFile(`${slugify(wordNoteTitle(word))}.md`, wordNoteExportMarkdown(word));
+    }, i * 250);
+  });
+  showVaultToast(`${total} nota(s) exportada(s) como .md`);
 }
 
 async function handleImportFiles(input: HTMLInputElement): Promise<void> {
@@ -879,6 +1123,27 @@ function onScrollClick(e: MouseEvent): void {
       exportAllNotes();
     } else if (action === "export-note") {
       void exportCurrentNote();
+    } else if (action === "export-word") {
+      void exportCurrentWordNote();
+    } else if (action === "delete-word") {
+      if (actionEl.getAttribute("data-armed") !== "1") {
+        actionEl.setAttribute("data-armed", "1");
+        actionEl.textContent = "¿Eliminar?";
+        return;
+      }
+      const id = activeWordId;
+      if (!id) return;
+      void (async () => {
+        if (wordSaveTimer) {
+          window.clearTimeout(wordSaveTimer);
+          wordSaveTimer = 0;
+        }
+        await deleteWordNote(id);
+        emit("wordnotes:changed");
+        activeWordId = null;
+        await refreshList();
+        showVaultToast("Nota eliminada");
+      })();
     } else if (action === "toggle-preview") {
       previewOn = !previewOn;
       actionEl.setAttribute("aria-pressed", previewOn ? "true" : "false");
@@ -938,6 +1203,12 @@ function onScrollClick(e: MouseEvent): void {
     applyTagFilter(tagEl.getAttribute("data-vault-tag") || "");
     return;
   }
+  const wordNoteEl = target.closest("[data-vault-word-note]");
+  if (wordNoteEl) {
+    const id = wordNoteEl.getAttribute("data-vault-word-note");
+    if (id) void openWordNoteEditor(id);
+    return;
+  }
   const noteEl = target.closest("[data-vault-note]");
   if (noteEl) {
     const id = noteEl.getAttribute("data-vault-note");
@@ -950,6 +1221,10 @@ function onScrollClick(e: MouseEvent): void {
 
 function onScrollInput(e: Event): void {
   const target = e.target as HTMLElement;
+  if (target?.id === "vault-word-input") {
+    scheduleWordNoteSaveFromEditor();
+    return;
+  }
   if (target?.id === "vault-search-input") {
     listQuery = (target as HTMLInputElement).value;
     listLimit = 20;
@@ -965,7 +1240,7 @@ function onScrollChange(e: Event): void {
 }
 
 function handleBack(): void {
-  if (mode === "editor") {
+  if (mode === "editor" || mode === "word-editor") {
     void leaveEditorToList();
     return;
   }
@@ -1015,6 +1290,7 @@ function createVaultView(): VaultViewController {
     onHide(): void {
       hideTrigger();
       previewSeq++;
+      void flushWordEditor();
       void flushVault();
     },
     openNote(id: string): void {
@@ -1022,6 +1298,9 @@ function createVaultView(): VaultViewController {
     },
     openNewNote(): void {
       void openNewNote();
+    },
+    openWordNote(id: string): void {
+      void openWordNoteEditor(id, false);
     },
     refresh(): void {
       void refreshList();
