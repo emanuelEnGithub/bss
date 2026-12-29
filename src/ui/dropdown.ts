@@ -27,14 +27,14 @@ export function isDropdownOpen(): boolean {
 }
 
 let cleanupCurrent: (() => void) | null = null;
+let currentAnchor: HTMLElement | null = null;
 
 function closeDropdownDom(): void {
   cleanupCurrent?.();
   cleanupCurrent = null;
-  const layer = document.getElementById("dd-layer");
-  if (!layer) return;
-  setExpanded(layer.dataset.anchor ? document.getElementById(layer.dataset.anchor) : null, false);
-  layer.remove();
+  setExpanded(currentAnchor, false);
+  currentAnchor = null;
+  document.getElementById("dd-layer")?.remove();
 }
 
 export function closeDropdown(): void {
@@ -59,7 +59,6 @@ export function openDropdown(req: DropdownRequest): void {
   const layer = document.createElement("div");
   layer.id = "dd-layer";
   layer.className = "dd-layer";
-  if (anchor.id) layer.dataset.anchor = anchor.id;
   layer.innerHTML = `<div class="dd-backdrop" data-dd-close="1"></div>
     <div class="dd-panel" role="dialog" aria-label="${esc(title)}">
       <div class="dd-head">
@@ -92,6 +91,7 @@ export function openDropdown(req: DropdownRequest): void {
     panel.addEventListener("pointerdown", (e) => e.stopPropagation());
   }
 
+  currentAnchor = anchor;
   setExpanded(anchor, true);
 
   pushLayer("dropdown", title);
