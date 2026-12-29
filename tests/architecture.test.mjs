@@ -37,8 +37,12 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
     "view-lectura",
     "view-buscador",
     "view-vault",
-    "read-version-btn",
+    "read-drawer-btn",
+    "read-home-btn",
     "read-search-btn",
+    "read-subbar",
+    "dock-selector",
+    "drawer-panel",
     "verses-container",
     "reading-canvas",
     "bottom-sheet",
@@ -53,13 +57,25 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
   assert.ok(!html.includes("read-menu-btn"), "el menú de tres puntos debe estar eliminado del DOM");
 });
 
-test("cabecera de Lectura en orden: BSS | Versión | Libro | Capítulo | Buscar", () => {
+test("cabecera de Lectura despejada: hamburguesa + BSS | Buscar; subbarra debajo; sin selectores antiguos", () => {
   const html = read("index.html");
   const pos = (id) => html.indexOf(`id="${id}"`);
-  assert.ok(pos("read-home-btn") >= 0 && pos("read-home-btn") < pos("read-version-btn"));
-  assert.ok(pos("read-version-btn") < pos("read-book-btn"));
-  assert.ok(pos("read-book-btn") < pos("read-chapter-btn"));
-  assert.ok(pos("read-chapter-btn") < pos("read-search-btn"));
+  assert.ok(pos("read-drawer-btn") >= 0 && pos("read-drawer-btn") < pos("read-home-btn"));
+  assert.ok(pos("read-home-btn") < pos("read-search-btn"));
+  assert.ok(pos("read-search-btn") < pos("read-subbar"));
+  assert.ok(pos("read-subbar") < pos("reading-canvas"));
+  for (const old of ["read-version-btn", "read-book-btn", "read-chapter-btn", "read-version-arrow", "read-book-arrow", "read-chapter-arrow"]) {
+    assert.equal(pos(old), -1, `el selector antiguo ${old} debe estar eliminado`);
+  }
+  for (const dock of ["dock-chat", "dock-prev", "dock-selector", "dock-next", "dock-immersive"]) {
+    assert.ok(pos(dock) >= 0, `falta ${dock} en el dock`);
+  }
+  assert.equal(pos("dock-tools"), -1, "el dock antiguo debe estar eliminado");
+  assert.equal(pos("dock-settings"), -1, "el dock antiguo debe estar eliminado");
+  assert.ok(pos("dock-chat") < pos("dock-prev"));
+  assert.ok(pos("dock-prev") < pos("dock-selector"));
+  assert.ok(pos("dock-selector") < pos("dock-next"));
+  assert.ok(pos("dock-next") < pos("dock-immersive"));
 });
 
 test("buscador: worker compatible con Vite 6, base URL y error real en consola", () => {

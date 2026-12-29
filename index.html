@@ -88,25 +88,18 @@
       <!-- LECTURA -->
       <section id="view-lectura" class="view view-lectura">
         <header class="read-header">
-          <button class="bbs-logo-btn" id="read-home-btn" aria-label="Volver a Home">BSS</button>
-          <div class="read-selectors">
-            <div class="split-pill split-pill-compact">
-              <button type="button" class="split-pill-main" id="read-version-btn" aria-haspopup="listbox" aria-expanded="false">RV1909</button>
-              <button type="button" class="split-pill-arrow" id="read-version-arrow" aria-label="Elegir versión" aria-haspopup="listbox" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 9.5h10L12 15z" fill="currentColor"/></svg></button>
-            </div>
-            <div class="split-pill">
-              <button type="button" class="split-pill-main" id="read-book-btn" aria-haspopup="listbox" aria-expanded="false">Génesis</button>
-              <button type="button" class="split-pill-arrow" id="read-book-arrow" aria-label="Elegir libro" aria-haspopup="listbox" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 9.5h10L12 15z" fill="currentColor"/></svg></button>
-            </div>
-            <div class="split-pill split-pill-compact">
-              <button type="button" class="split-pill-main" id="read-chapter-btn" aria-haspopup="listbox" aria-expanded="false">1</button>
-              <button type="button" class="split-pill-arrow" id="read-chapter-arrow" aria-label="Elegir capítulo" aria-haspopup="listbox" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M7 9.5h10L12 15z" fill="currentColor"/></svg></button>
-            </div>
+          <div class="read-header-left">
+            <button class="icon-btn" id="read-drawer-btn" aria-label="Abrir menú" title="Menú">
+              <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-menu" y="-960"/></svg>
+            </button>
+            <button class="bbs-logo-btn" id="read-home-btn" aria-label="Ir a Inicio">BSS</button>
           </div>
-          <button class="split-pill-search" id="read-search-btn" aria-label="Buscar" title="Buscar">
-            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-search" y="-960"/></svg>
+          <button class="read-search-btn" id="read-search-btn" aria-label="Buscar" title="Buscar">
+            <svg class="ms" viewBox="0 -960 960 960" width="22" height="22" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-search" y="-960"/></svg>
+            <span class="read-search-text">Buscar</span>
           </button>
         </header>
+        <div class="read-subbar" id="read-subbar" aria-live="polite">Reina Valera 1909 · Génesis 1</div>
 
         <div class="reading-canvas" id="reading-canvas">
           <div class="reading-sheet" id="verses-container">
@@ -124,25 +117,20 @@
         </div>
 
         <nav class="read-dock" aria-label="Navegación de lectura">
-          <button class="dock-btn" id="dock-chat" aria-label="Chat IA (Próximamente)" title="Chat IA: próximamente">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
-            <span>Chat IA</span>
+          <button class="dock-btn" id="dock-chat" aria-label="Chat IA" title="Chat IA">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-auto_awesome" y="-960"/></svg>
           </button>
-          <button class="dock-btn" id="dock-prev" disabled>
-            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-arrow_back" y="-960"/></svg>
-            <span>Anterior</span>
+          <button class="dock-btn" id="dock-prev" aria-label="Anterior" title="Anterior" disabled>
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-chevron_left" y="-960"/></svg>
           </button>
-          <button class="dock-btn dock-tools" id="dock-tools">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-            <span>Herramientas</span>
+          <button class="dock-btn dock-center" id="dock-selector" aria-label="Elegir versión, libro y capítulo" title="Versión · Libro · Capítulo">
+            <svg class="ms" viewBox="0 -960 960 960" width="26" height="26" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-public" y="-960"/></svg>
           </button>
-          <button class="dock-btn" id="dock-next" disabled>
-            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-arrow_forward" y="-960"/></svg>
-            <span>Siguiente</span>
+          <button class="dock-btn" id="dock-next" aria-label="Siguiente" title="Siguiente" disabled>
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-chevron_right" y="-960"/></svg>
           </button>
-          <button class="dock-btn" id="dock-settings">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4h4v2.2a4 4 0 0 1 1.6.9l2-.8 2 3.4-1.7 1.4a4 4 0 0 1 0 1.8l1.7 1.4-2 3.4-2-.8a4 4 0 0 1-1.6.9V20h-4v-2.2a4 4 0 0 1-1.6-.9l-2 .8-2-3.4 1.7-1.4a4 4 0 0 1 0-1.8L4.4 9.7l2-3.4 2 .8a4 4 0 0 1 1.6-.9z"/><circle cx="12" cy="12" r="2"/></svg>
-            <span>Config.</span>
+          <button class="dock-btn" id="dock-immersive" aria-label="Lectura inmersiva" title="Lectura inmersiva">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-chrome_reader_mode" y="-960"/></svg>
           </button>
         </nav>
       </section>
@@ -178,6 +166,38 @@
         <div class="trigger-popover" id="trigger-popover" hidden role="listbox" aria-label="Sugerencias"></div>
         <div class="vault-toast" id="vault-toast" hidden role="status" aria-live="polite"></div>
       </section>
+    </div>
+
+    <!-- DRAWER LATERAL -->
+    <div class="drawer-root" id="drawer-root" aria-hidden="true">
+      <div class="drawer-scrim" data-drawer-close="1"></div>
+      <aside class="drawer-panel" id="drawer-panel" role="dialog" aria-modal="true" aria-label="Menú principal">
+        <div class="drawer-head">
+          <span class="drawer-brand">BSS</span>
+          <span class="drawer-sub">Suite de estudio bíblica</span>
+        </div>
+        <nav class="drawer-nav" aria-label="Vistas principales">
+          <button type="button" class="drawer-pill" data-drawer-nav="home">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-home" y="-960"/></svg>
+            <span>Inicio</span>
+          </button>
+          <button type="button" class="drawer-pill" data-drawer-nav="lectura">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-menu_book" y="-960"/></svg>
+            <span>Lectura</span>
+          </button>
+        </nav>
+        <div class="drawer-foot">
+          <button type="button" class="drawer-pill" data-drawer-action="settings">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-settings" y="-960"/></svg>
+            <span>Configuración</span>
+          </button>
+          <button type="button" class="drawer-exit" id="drawer-exit" aria-label="Salir de la aplicación" title="Salir de la aplicación">
+            <svg class="ms" viewBox="0 -960 960 960" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-logout" y="-960"/></svg>
+            <span>Salir</span>
+          </button>
+          <div class="drawer-note" id="drawer-note" role="status" hidden></div>
+        </div>
+      </aside>
     </div>
 
     <!-- BOTTOM SHEET M3 -->

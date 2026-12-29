@@ -7,7 +7,7 @@ import { HL_COLORS, HL_COLOR_LABELS, verseHighlightOf } from "../../core/highlig
 import { loadHighlightsFor } from "../../core/highlightStore.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
-import { closeDropdown, openDropdown } from "../../ui/dropdown.ts";
+import { openPicker } from "./picker.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
 import {
   escapeHtml,
@@ -18,9 +18,7 @@ import {
   nextChapterRef,
   ensureBooks,
   chapterKey,
-  versionLabel,
-  complexityLabel,
-  ensureVersions,
+  versionInfo,
   loadChapter,
   passageUnavailableMessage,
   resolveSegmentIdByNumber,
@@ -88,13 +86,12 @@ function buildVersesHtml(segments: Segment[]): string {
     .join("");
 }
 
+/** Subbarra centrada: `<Versión> · <Libro> <Capítulo>`. */
 function setReadingHeader(bookName: string, chapter: number | null): void {
-  const bookBtn = byId("read-book-btn");
-  const chBtn = byId("read-chapter-btn");
-  const verBtn = byId("read-version-btn");
-  if (bookBtn) bookBtn.textContent = bookName;
-  if (chBtn) chBtn.textContent = `${chapter !== null ? chapter : "…"}`;
-  if (verBtn) verBtn.textContent = versionLabel();
+  const sub = byId("read-subbar");
+  if (!sub) return;
+  const versionName = versionInfo(state.currentVersionId)?.name || "Reina Valera 1909";
+  sub.textContent = chapter !== null ? `${versionName} · ${bookName} ${chapter}` : `${versionName} · ${bookName}`;
 }
 
 function setDockNav(prev: { file: string; chapter: number } | null, next: { file: string; chapter: number } | null): void {
@@ -380,35 +377,14 @@ function onVersesClick(e: Event): void {
 
 function initReading(): void {
   byId("read-home-btn")?.addEventListener("click", () => showView("home"));
-  for (const id of ["read-book-btn", "read-book-arrow"]) {
-    byId(id)?.addEventListener("click", () => {
-      const anchor = chooserAnchor("read-book-btn");
-      if (anchor) void openBooksPanel(anchor);
-    });
-  }
-  for (const id of ["read-chapter-btn", "read-chapter-arrow"]) {
-    byId(id)?.addEventListener("click", () => {
-      const anchor = chooserAnchor("read-chapter-btn");
-      if (!anchor) return;
-      const file = state.selectedBookFile;
-      if (file && bookEntry(file)) openChaptersPanel(anchor, file);
-      else void openBooksPanel(anchor);
-    });
-  }
-  for (const id of ["read-version-btn", "read-version-arrow"]) {
-    byId(id)?.addEventListener("click", () => {
-      const anchor = chooserAnchor("read-version-btn");
-      if (anchor) void openVersionPanel(anchor);
-    });
-  }
   byId("read-search-btn")?.addEventListener("click", () => runAction("search:open", state.currentView));
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
-  initVersionSwipe();
+  initChapterSwipe();
 
   byId("dock-chat")?.addEventListener("click", () => runAction("home:chat"));
-  byId("dock-tools")?.addEventListener("click", () => runAction("tools:openTools", "reading"));
-  byId("dock-settings")?.addEventListener("click", () => runAction("settings:open"));
+  byId("dock-selector")?.addEventListener("click", () => openReadingPicker());
+  byId("dock-immersive")?.addEventListener("click", () => runAction("reading:immersive"));
   byId("dock-prev")?.addEventListener("click", () => {
     if (state.navPrev) void goToChapter(state.navPrev.file, state.navPrev.chapter);
   });
@@ -462,42 +438,33 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
   wireIntroImageFallback(byId("sheet-body"));
 }
 
-/* ---------- Selector de versión y swipe ---------- */
+/* ---------- Selector central Versión → Libro → Capítulo ---------- */
 
-function versionsPanelHtml(): string {
-  const rows = state.versions.map((v) => {
-    const active = v.id === state.currentVersionId;
-    return `<button type="button" role="option" aria-selected="${active}" class="dd-row dd-version${active ? " is-current" : ""}" data-version="${escapeHtml(v.id)}">
-      <span class="dd-row-label">${escapeHtml(v.name)}</span>
-      <span class="dd-row-note">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
-      ${active ? `<span class="dd-check">${icon("check", { label: "Versión actual" })}</span>` : ""}
-    </button>`;
-  });
-  return `<div class="dd-list" role="listbox" aria-label="Versiones">${rows.join("")}</div>`;
-}
-
-async function openVersionPanel(anchor: HTMLElement): Promise<void> {
-  try {
-    await ensureVersions();
-  } catch {
-    return;
-  }
-  openDropdown({
-    anchor,
-    title: "Versión",
-    body: versionsPanelHtml(),
-    onSelect: (e) => {
-      const btn = (e.target as Element).closest("[data-version]");
-      if (!btn) return;
-      const id = btn.getAttribute("data-version");
-      closeDropdown();
-      if (id) void switchVersion(id);
+function openReadingPicker(): void {
+  void openPicker({
+    onVersion: (id) => {
+      void switchVersion(id);
+    },
+    onBook: (file) => {
+      void openInReading(file, 1);
+    },
+    onChapter: (chapter) => {
+      const file = state.selectedBookFile || state.books[0]?.file;
+      if (file) void openInReading(file, chapter);
     },
   });
 }
 
+/** Cambia de versión y recarga el capítulo actual; si hay un versículo seleccionado, lo conserva por número. */
 async function switchVersion(id: string): Promise<void> {
   if (id === state.currentVersionId) return;
+  const file = state.selectedBookFile;
+  const chapter = state.selectedChapter;
+  let verse: number | null = null;
+  if (file && chapter !== null && state.selectedSegmentId) {
+    const segs = state.chapterCache.get(chapterKey(file, chapter, state.currentVersionId));
+    verse = segs?.find((s) => s.id === state.selectedSegmentId)?.number ?? null;
+  }
   state.currentVersionId = id;
   emit("version:changed", { id });
   try {
@@ -506,33 +473,19 @@ async function switchVersion(id: string): Promise<void> {
   state.selectedSegmentId = null;
   const canvas = byId("reading-canvas");
   const keepScroll = canvas ? canvas.scrollTop : 0;
-  setReadingHeader(bookEntry(state.selectedBookFile || "")?.bookName || "Lectura", state.selectedChapter);
-  if (state.selectedBookFile && state.selectedChapter !== null) {
-    await goToChapter(state.selectedBookFile, state.selectedChapter);
-    if (state.currentVersionId === id && canvas) canvas.scrollTop = keepScroll;
+  setReadingHeader(bookEntry(file || "")?.bookName || "Lectura", chapter);
+  if (file && chapter !== null) {
+    await goToChapter(file, chapter, verse);
+    if (state.currentVersionId === id && canvas && verse === null) canvas.scrollTop = keepScroll;
   }
 }
 
-/** Pasa a la versión siguiente (+1) o anterior (−1) de la lista. */
-async function cycleVersion(direction: number): Promise<void> {
-  try {
-    await ensureVersions();
-  } catch {
-    return;
-  }
-  if (state.versions.length < 2) return;
-  const idx = state.versions.findIndex((v) => v.id === state.currentVersionId);
-  const next = state.versions[(idx + direction + state.versions.length) % state.versions.length];
-  if (next) await switchVersion(next.id);
-}
-
-/** Swipe horizontal de 60–80 px sobre el texto para cambiar de versión. */
-function initVersionSwipe(): void {
+/** Swipe horizontal en el área de lectura: izquierda = siguiente, derecha = anterior (capítulo/libro). */
+function initChapterSwipe(): void {
   const canvas = byId("reading-canvas");
   if (!canvas) return;
   let startX = 0;
   let startY = 0;
-  let startTime = 0;
   let tracking = false;
 
   canvas.addEventListener(
@@ -545,7 +498,6 @@ function initVersionSwipe(): void {
       tracking = true;
       startX = e.touches[0].clientX;
       startY = e.touches[0].clientY;
-      startTime = Date.now();
     },
     { passive: true }
   );
@@ -560,100 +512,31 @@ function initVersionSwipe(): void {
       const dx = touch.clientX - startX;
       const dy = touch.clientY - startY;
       const distance = Math.abs(dx);
-      if (distance < SWIPE_MIN_PX || Math.abs(dy) > distance) return;
-      // Gestos rápidos y largos también cuentan; los lentos deben quedar en 60–80 px.
-      const isFlick = Date.now() - startTime <= 250;
-      if (distance > SWIPE_MAX_PX && !isFlick) return;
-      void cycleVersion(dx < 0 ? 1 : -1);
+      // Umbral horizontal de 60 px y predominio horizontal: el scroll vertical no se toca.
+      if (distance < SWIPE_MIN_PX || distance < Math.abs(dy) * 1.5 || Math.abs(dy) > SWIPE_MAX_PX) return;
+      const target = dx < 0 ? state.navNext : state.navPrev;
+      if (target) void goToChapter(target.file, target.chapter);
     },
     { passive: true }
   );
-}
 
-/* ---------- Selector de libros y capítulos ---------- */
-
-function chooserAnchor(id: string): HTMLElement | null {
-  const btn = byId(id);
-  if (!btn) return null;
-  return (btn.closest(".split-pill") as HTMLElement | null) || btn;
-}
-
-function booksPanelHtml(): string {
-  const rows = state.books.map((b) => {
-    const sel = b.file === state.selectedBookFile;
-    return `<button type="button" role="option" aria-selected="${sel}" class="dd-row${sel ? " is-current" : ""}" data-chooser-file="${escapeHtml(b.file)}">
-      <span class="dd-row-label">${escapeHtml(b.bookName)}</span>
-    </button>`;
+  canvas.addEventListener("touchcancel", () => {
+    tracking = false;
   });
-  return `<div class="dd-list" role="listbox" aria-label="Libros">${rows.join("")}</div>`;
 }
 
-function chaptersPanelHtml(file: string): string {
-  const book = bookEntry(file);
-  if (!book) return booksPanelHtml();
-  const cells = book.chapters.map((n) => {
-    const sel = file === state.selectedBookFile && n === state.selectedChapter;
-    return `<button type="button" role="option" aria-selected="${sel}" class="dd-cell${sel ? " is-current" : ""}" data-chooser-file="${escapeHtml(file)}" data-chooser-chapter="${n}">${n}</button>`;
-  });
-  return `<div class="dd-chapters">
-    <div class="dd-crumbs">
-      <button type="button" class="dd-back" data-chooser-back="1">${icon("arrow_back")}<span>Libros</span></button>
-      <span class="dd-crumb-name">${escapeHtml(book.bookName)}</span>
-    </div>
-    <div class="dd-grid" role="listbox" aria-label="Capítulos de ${escapeHtml(book.bookName)}">${cells.join("")}</div>
-  </div>`;
-}
+/* ---------- Lectura inmersiva (placeholder, se implementa en Etapa 5) ---------- */
 
-function onChooserSelect(anchor: HTMLElement, e: MouseEvent): void {
-  const target = e.target as Element;
-  if (target.closest("[data-chooser-back]")) {
-    void openBooksPanel(anchor);
-    return;
-  }
-  const chapterBtn = target.closest("[data-chooser-chapter]");
-  if (chapterBtn) {
-    const chapter = parseInt(chapterBtn.getAttribute("data-chooser-chapter") || "", 10);
-    const file = chapterBtn.getAttribute("data-chooser-file") || "";
-    if (file && Number.isFinite(chapter)) {
-      closeDropdown();
-      void openInReading(file, chapter);
+function openImmersivePlaceholder(): void {
+  openSheetView(
+    "Lectura inmersiva",
+    `<p class="sheet-placeholder">Próximamente: lectura inmersiva.</p>`,
+    {
+      click: (e) => {
+        if ((e.target as Element).closest("[data-action='close']")) closeSheet();
+      },
     }
-    return;
-  }
-  const fileBtn = target.closest("[data-chooser-file]");
-  if (fileBtn) {
-    const file = fileBtn.getAttribute("data-chooser-file");
-    if (file) openChaptersPanel(anchor, file);
-  }
-}
-
-async function openBooksPanel(anchor: HTMLElement): Promise<void> {
-  try {
-    await ensureBooks();
-  } catch {
-    return;
-  }
-  openDropdown({
-    anchor,
-    title: "Elegir libro",
-    body: booksPanelHtml(),
-    onSelect: (e) => onChooserSelect(anchor, e),
-  });
-}
-
-function openChaptersPanel(anchor: HTMLElement, file: string): void {
-  const book = bookEntry(file);
-  if (!book) {
-    void openBooksPanel(anchor);
-    return;
-  }
-  state.chooserBookName = book.bookName;
-  openDropdown({
-    anchor,
-    title: state.chooserBookName,
-    body: chaptersPanelHtml(file),
-    onSelect: (e) => onChooserSelect(anchor, e),
-  });
+  );
 }
 
 async function navigateToVerse(file: string, chapter: number, target: string | number | null): Promise<void> {
@@ -675,6 +558,7 @@ export function register(): void {
     navigateToVerse(file, chapter, target)
   );
   registerAction("reading:load", () => cargarLectura());
+  registerAction("reading:immersive", () => openImmersivePlaceholder());
   registerInit(initReading);
   on("versions:loaded", () => {
     const entry = state.selectedBookFile ? bookEntry(state.selectedBookFile) : undefined;

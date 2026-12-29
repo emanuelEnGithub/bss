@@ -672,7 +672,7 @@ svg {
   -webkit-overflow-scrolling: touch;
   contain: layout paint style;
   background: var(--md-surface-container-low);
-  padding: 12px 12px 20px 12px;
+  padding: 12px 12px calc(100px + var(--safe-bottom)) 12px;
 }
 
 .reading-sheet {
@@ -3909,4 +3909,421 @@ button.note-item {
     width: 40px;
     height: 40px;
   }
+}
+
+/* ============================================================
+   ETAPA 1: cabecera despejada, subbarra, drawer, dock flotante
+   y selector central Versión → Libro → Capítulo.
+   ============================================================ */
+
+.view-lectura {
+  position: relative;
+}
+
+/* ---------- Cabecera de Lectura ---------- */
+
+.read-header {
+  gap: 8px;
+  padding: calc(6px + var(--safe-top)) 10px 6px 4px;
+  min-height: 60px;
+}
+
+.read-header-left {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.read-header .bbs-logo-btn {
+  font-weight: 900;
+  padding: 8px 6px 8px 0;
+  min-height: 48px;
+}
+
+.read-search-btn {
+  appearance: none;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  height: 48px;
+  min-height: 48px;
+  padding: 0 16px 0 12px;
+  border-radius: var(--shape-pill);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.read-search-btn:active {
+  background: var(--md-surface-container-highest);
+}
+
+/* ---------- Subbarra centrada ---------- */
+
+.read-subbar {
+  flex: 0 0 auto;
+  text-align: center;
+  padding: 2px 12px 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--md-on-surface-variant);
+  background: var(--md-surface-container);
+  border-bottom: 1px solid var(--md-outline-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* ---------- Dock inferior flotante redondeado ---------- */
+
+.read-dock {
+  position: absolute;
+  left: 50%;
+  bottom: calc(12px + var(--safe-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  max-width: calc(100% - 16px);
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-pill);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  z-index: 6;
+}
+
+.read-dock .dock-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: var(--shape-pill);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.read-dock .dock-btn svg {
+  width: 24px;
+  height: 24px;
+}
+
+.read-dock .dock-btn:active:not(:disabled) {
+  background: var(--md-surface-container-high);
+}
+
+.read-dock .dock-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.read-dock .dock-center {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.read-dock .dock-center svg {
+  width: 26px;
+  height: 26px;
+}
+
+.read-dock .dock-center:active:not(:disabled) {
+  background: var(--md-primary-container);
+  filter: brightness(1.12);
+}
+
+/* ---------- Drawer lateral ---------- */
+
+.drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear var(--motion-medium);
+}
+
+.drawer-root.open {
+  pointer-events: auto;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.drawer-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--md-scrim);
+  opacity: 0;
+  transition: opacity var(--motion-medium) var(--ease-standard);
+}
+
+.drawer-root.open .drawer-scrim {
+  opacity: 1;
+}
+
+.drawer-panel {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: min(300px, 84vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: calc(18px + var(--safe-top)) 14px calc(16px + var(--safe-bottom)) 14px;
+  background: var(--md-surface-container);
+  border-right: 1px solid var(--md-outline-variant);
+  border-radius: 0 var(--shape-2xl) var(--shape-2xl) 0;
+  box-shadow: 8px 0 28px rgba(0, 0, 0, 0.4);
+  transform: translateX(-105%);
+  transition: transform var(--motion-medium) var(--ease-standard);
+  overflow-y: auto;
+}
+
+.drawer-root.open .drawer-panel {
+  transform: translateX(0);
+}
+
+.drawer-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 10px 12px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+
+.drawer-brand {
+  font-family: var(--font-brand);
+  font-size: 1.5rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--md-primary);
+}
+
+.drawer-sub {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+}
+
+.drawer-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+}
+
+.drawer-pill {
+  appearance: none;
+  border: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  border-radius: var(--shape-pill);
+  background: transparent;
+  color: var(--md-on-surface);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drawer-pill:active {
+  background: var(--md-surface-container-high);
+}
+
+.drawer-pill.is-active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.drawer-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--md-outline-variant);
+}
+
+.drawer-exit {
+  appearance: none;
+  border: 1px solid var(--md-outline-variant);
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px 0 10px;
+  border-radius: var(--shape-pill);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.drawer-exit:active {
+  background: var(--md-surface-container-high);
+}
+
+.drawer-note {
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+  padding: 0 6px;
+}
+
+/* ---------- Selector central (pestañas Versión → Libro → Capítulo) ---------- */
+
+.picker-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.picker-scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--md-scrim);
+}
+
+.picker-panel {
+  position: relative;
+  width: min(420px, 100%);
+  max-height: min(78dvh, 620px);
+  display: flex;
+  flex-direction: column;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-2xl);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 10px 6px 18px;
+  flex: 0 0 auto;
+}
+
+.picker-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.picker-title {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.picker-current {
+  font-size: 0.76rem;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.picker-close {
+  appearance: none;
+  border: none;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: var(--shape-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.picker-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px 14px 10px;
+  flex: 0 0 auto;
+}
+
+.picker-tabs [data-picker-tab] {
+  appearance: none;
+  border: 1px solid var(--md-outline-variant);
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  flex: 1 1 0;
+  min-height: 40px;
+  border-radius: var(--shape-pill);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.picker-tabs [data-picker-tab].is-active {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-color: transparent;
+}
+
+.picker-body {
+  padding: 0 12px 14px;
+}
+
+.picker-chapter-book {
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 4px 4px 8px;
+}
+
+.picker-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.picker-grid .dd-cell {
+  aspect-ratio: auto;
+  min-height: 46px;
+  width: 100%;
+}
+
+.picker-empty {
+  margin: 0;
+  padding: 12px;
+  font-size: 0.86rem;
+  color: var(--md-on-surface-variant);
 }

@@ -8,12 +8,14 @@ import { initHistory } from "./history.ts";
 import { initSheetChrome } from "./sheet.ts";
 import { state } from "./state.ts";
 import { ensureIconSprite } from "../ui/icons.ts";
+import { initDrawer } from "../ui/drawer.ts";
 
 export function initApp(): void {
   void ensureIconSprite();
   initTheme();
   initFont();
   initSheetChrome();
+  initDrawer();
   initHistory();
   registerModules();
   runInits();
