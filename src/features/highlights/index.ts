@@ -13,16 +13,18 @@ import {
   phraseMarks,
   removePhraseInRange,
   removeVerseHighlight,
-  splitMarks,
   toggleHighlight,
   type Highlight,
 } from "../../core/highlights.ts";
 import { loadHighlightsFor, saveHighlightsFor } from "../../core/highlightStore.ts";
+import { loadWordNotesFor } from "../../core/wordNoteStore.ts";
+import { sliceVerseText, wordNoteRanges } from "../../core/wordNotes.ts";
 import { escapeHtml, refForSegment, versionLabel } from "../../app/data.ts";
 import { registerInit } from "../../app/registry.ts";
 import { on } from "../../app/bus.ts";
 import { state } from "../../app/state.ts";
 import { icon } from "../../ui/icons.ts";
+import { initWordNoteCard, openWordNoteForRange } from "../../ui/wordNoteCard.ts";
 
 const COLOR_LABELS: Record<string, string> = HL_COLOR_LABELS;
 
@@ -47,7 +49,10 @@ function writeMarks(segmentId: string, marks: Highlight[]): void {
   saveHighlightsFor(state.currentVersionId, segmentId, marks);
 }
 
-/** Pinta el resaltado de versículo (fondo) y todos los de frase (`<mark>`), sin duplicar. */
+/**
+ * Pinta el resaltado de versículo (fondo), los de frase (`<mark>`) y los rangos
+ * de notas de palabra (subrayado `.word-note-mark`), sin duplicar.
+ */
 function applyVerseMarks(el: HTMLElement, segmentId: string): void {
   const text = el.textContent || "";
   const marks = marksFor(segmentId, text.length);
@@ -55,16 +60,22 @@ function applyVerseMarks(el: HTMLElement, segmentId: string): void {
   if (verse?.color) el.dataset.verseHl = verse.color;
   else delete el.dataset.verseHl;
   const phrases = phraseMarks(marks);
-  if (!phrases.length) {
-    if (el.querySelector("mark.phrase-mark")) el.textContent = text;
+  const wordNotes = loadWordNotesFor(state.currentVersionId, segmentId);
+  if (!phrases.length && !wordNotes.length) {
+    if (el.querySelector("mark.phrase-mark, span.word-note-mark")) el.textContent = text;
     return;
   }
-  el.innerHTML = splitMarks(text, phrases)
-    .map((slice) =>
-      slice.color
-        ? `<mark class="phrase-mark" data-color="${escapeHtml(slice.color)}">${escapeHtml(slice.text)}</mark>`
-        : escapeHtml(slice.text)
-    )
+  el.innerHTML = sliceVerseText(text, phrases, wordNoteRanges(wordNotes, text.length))
+    .map((slice) => {
+      let html = escapeHtml(slice.text);
+      for (const noteId of slice.wordNoteIds) {
+        html = `<span class="word-note-mark" data-word-note-id="${escapeHtml(
+          noteId
+        )}" role="button" tabindex="0" title="Nota de palabra">${html}</span>`;
+      }
+      if (slice.color) html = `<mark class="phrase-mark" data-color="${escapeHtml(slice.color)}">${html}</mark>`;
+      return html;
+    })
     .join("");
 }
 
@@ -158,6 +169,7 @@ function ensureBar(): HTMLElement {
     <span class="mas-divider" aria-hidden="true"></span>
     <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar texto y referencia" title="Copiar texto y referencia">${icon("content_copy")}</button>
     <button type="button" class="mas-btn" data-hl="cite" aria-label="Citar en Markdown" title="Citar en Markdown">${icon("format_quote")}</button>
+    <button type="button" class="mas-btn" data-hl="wordnote" aria-label="Nota de palabra" title="Nota de palabra">${icon("bookmark_add")}</button>
     <button type="button" class="mas-btn" data-hl="remove" aria-label="Quitar resaltado" hidden>${icon("delete")}</button>
     <button type="button" class="mas-btn mas-close" data-hl="close" aria-label="Cerrar">${icon("close")}</button>
     <span class="mas-status" role="status" aria-live="polite"></span>`;
@@ -268,6 +280,12 @@ function runBarAction(action: string): void {
     hideBar(true);
     return;
   }
+  if (action === "wordnote") {
+    const { segmentId, start, end, text: selected } = info;
+    hideBar(true);
+    void openWordNoteForRange(segmentId, start, end, selected);
+    return;
+  }
   if (action === "remove") {
     const marks = marksFor(info.segmentId, text.length);
     const next = removePhraseInRange(marks, info.start, info.end, text.length);
@@ -305,6 +323,7 @@ function scheduleSelectionCheck(): void {
 
 export function initHighlights(): void {
   ensureBar();
+  initWordNoteCard();
   document.addEventListener("selectionchange", scheduleSelectionCheck);
   document.addEventListener("pointerup", scheduleSelectionCheck, { passive: true });
   document.addEventListener("touchend", scheduleSelectionCheck, { passive: true });
@@ -338,6 +357,7 @@ export function initHighlights(): void {
   });
   on("verse:selected", () => requestAnimationFrame(() => restoreVerseMarks()));
   on("version:changed", () => hideBar());
+  on("wordnotes:changed", () => requestAnimationFrame(() => restoreVerseMarks()));
 
   const sheet = document.getElementById("bottom-sheet");
   if (sheet) {

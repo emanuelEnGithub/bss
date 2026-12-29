@@ -28,6 +28,11 @@ function openNewNote(): void {
   vaultView.openNewNote();
 }
 
+function openWordNoteInVault(noteId: string): void {
+  showView("vault");
+  if (noteId) vaultView.openWordNote(noteId);
+}
+
 function openStrongFromVault(code: string): void {
   openStrongByCode(makeSheetHost(), code);
 }
@@ -68,6 +73,7 @@ export function register(): void {
   registerAction("vault:open", (noteId?: string) => openNotesView(noteId));
   registerAction("vault:newNote", () => openNewNote());
   registerAction("vault:openVerseNote", (segmentId: string) => openVerseNoteInVault(segmentId));
+  registerAction("vault:openWordNote", (noteId: string) => openWordNoteInVault(noteId));
   registerGlobalTool({ key: "notas", label: "Notas", short: "Generales y por versículo", ico: "notes", open: () => openNotesView() });
   registerGlobalTool({ key: "nota", label: "Nueva nota", short: "General", ico: "sticky_note_2", open: () => openNewNote() });
   registerInit(() => {
