@@ -1,9 +1,8 @@
 import { toolById, saveNote } from "../../core/tools.ts";
 import { openInterlinearSheet, openStrongSheet, openStrongByCode } from "../../ui/interlinearSheet.ts";
-import type { SheetHost, VerseContext } from "../../ui/interlinearSheet.ts";
+import type { VerseContext } from "../../ui/interlinearSheet.ts";
 import { openCommentariesSheet } from "../../ui/commentariesSheet.ts";
 import { openCompareSheet } from "../../ui/compareSheet.ts";
-import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
 import {
   ensureVaultLoaded,
@@ -15,13 +14,13 @@ import {
 } from "../../core/vault/store.ts";
 import { state } from "../../app/state.ts";
 import { escapeHtml, byId, bookEntry, chapterKey, refForSegment, verseNoteContext } from "../../app/data.ts";
-import { openSheetView, closeSheet, getSheetToken, makeSheetHost } from "../../app/sheet.ts";
+import { openSheetView, getSheetToken, makeSheetHost } from "../../app/sheet.ts";
 import {
   getGlobalTools,
   registerAction,
-  registerGlobalTool,
   registerVerseAction,
   renderVerseMenu,
+  renderVerseSheetMenu,
   registerVerseTool,
   runAction,
 } from "../../app/registry.ts";
@@ -116,10 +115,6 @@ function openTool(toolId: string, segmentId: string): void {
     openSheetView(`Herramientas${ref ? ` — ${ref}` : ""}`, renderVerseMenu(segmentId), { click: onToolSheetClick });
     return;
   }
-  if (toolId === "buscador") {
-    runAction("search:open", state.currentView);
-    return;
-  }
   if (toolId === "nota-verso") {
     // La nota vive en IndexedDB; espera la carga antes de pintar el textarea.
     openVerseNoteSheet(segmentId);
@@ -129,6 +124,7 @@ function openTool(toolId: string, segmentId: string): void {
     openCompareFromSelection();
     return;
   }
+  if (toolId !== "comentarios" && toolId !== "interlineal" && toolId !== "strong") return;
 
   // Interlineal, Strong y Comentarios: datos reales bajo demanda.
   const key =
@@ -153,14 +149,6 @@ function openTool(toolId: string, segmentId: string): void {
     void openStrongSheet(host, ctx);
     return;
   }
-
-  const tool = toolById(toolId);
-  if (!tool) return;
-  const ref = refForSegment(segmentId);
-  openSheetView(`${tool.label}${ref ? ` — ${ref}` : ""}`, tool.render(segmentId), {
-    click: onToolSheetClick,
-    input: onNoteInput,
-  });
 }
 
 /** Abre el comparador con el capítulo visible en Lectura. */
@@ -184,7 +172,7 @@ function openToolsSheet(source: "home" | "reading"): void {
   const seg = source === "reading" ? state.selectedSegmentId : null;
   const verseSection = seg
     ? `<div class="sheet-section-label">Versículo seleccionado</div>
-       <div class="sheet-tool-list">${renderVerseMenu(seg)}</div>`
+       <div class="sheet-tool-list">${renderVerseSheetMenu(seg)}</div>`
     : `<p class="sheet-placeholder">Toca un versículo en Lectura para ver sus herramientas.</p>`;
 
   const general = getGlobalTools()
@@ -220,61 +208,20 @@ function openToolsSheet(source: "home" | "reading"): void {
   );
 }
 
-function openVerseTool(key: string): void {
-  if (state.selectedSegmentId || key === "strong") {
-    openTool(key, state.selectedSegmentId || "");
-    return;
-  }
-  const label = toolById(key)?.label || key;
-  openSheetView(
-    label,
-    `<p class="sheet-placeholder">Selecciona un versículo en la vista Lectura para usar ${escapeHtml(label)}.</p>`
-  );
-}
-
 export function register(): void {
   const icons: Record<string, string> = {
     comentarios: "chat_bubble",
     interlineal: "translate",
     "nota-verso": "edit",
-    similares: "link",
     comparar: "swap_horiz",
     strong: "format_quote",
   };
   for (const id of ["comentarios", "interlineal"]) {
     registerVerseAction({ id, label: toolById(id)?.label || id, ico: icons[id] });
   }
-  for (const id of ["nota-verso", "similares", "comparar", "strong"]) {
+  for (const id of ["nota-verso", "comparar", "strong"]) {
     registerVerseTool({ id, label: toolById(id)?.label || id, ico: icons[id] });
   }
-  registerGlobalTool({
-    key: "comparar",
-    label: "Comparar versiones",
-    short: "Capítulo",
-    ico: "swap_horiz",
-    open: () => openCompareFromSelection(),
-  });
-  registerGlobalTool({
-    key: "comentarios",
-    label: "Comentarios",
-    short: "Versículo",
-    ico: "chat_bubble",
-    open: () => openVerseTool("comentarios"),
-  });
-  registerGlobalTool({
-    key: "interlineal",
-    label: "Interlineal",
-    short: "Versículo",
-    ico: "translate",
-    open: () => openVerseTool("interlineal"),
-  });
-  registerGlobalTool({
-    key: "strong",
-    label: "Strong",
-    short: "Versículo",
-    ico: "format_quote",
-    open: () => openVerseTool("strong"),
-  });
   registerAction("tools:open", (toolId: string, segmentId: string) => openTool(toolId, segmentId));
   registerAction("tools:openTools", (source: "home" | "reading") => openToolsSheet(source));
   registerAction("tools:strongByCode", (code: string) => openStrongByCode(makeSheetHost(), code));
