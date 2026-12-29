@@ -750,6 +750,8 @@ svg {
 .verses {
   display: flex;
   flex-direction: column;
+  /* Espacio final para que la barra flotante del último versículo sea visible al hacer scroll. */
+  padding-bottom: 64px;
 }
 
 .verse {
@@ -765,6 +767,7 @@ svg {
 
 .verse.selected {
   background: var(--md-surface-container-high);
+  z-index: 5;
 }
 
 .verse-line {
@@ -993,24 +996,33 @@ mark.phrase-mark[data-color="purple"] {
   cursor: default;
 }
 
+/* Panel flotante del versículo seleccionado: no ocupa espacio en el flujo, así no hay hueco ni salto de layout. */
+.verse-float {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 4px;
+  right: 4px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  background: var(--md-surface-container-high);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 20px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+}
+
 .verse-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 56px;
   overflow-x: auto;
-  padding: 4px 0 4px 28px;
+  padding: 4px 8px;
   scrollbar-width: none;
 }
 
 .verse-actions::-webkit-scrollbar {
   display: none;
-}
-
-/* Fila reservada en versículos no seleccionados: visible: hidden evita layout shift. */
-.verse-actions.is-idle {
-  visibility: hidden;
-  pointer-events: none;
 }
 
 .verse-tools {
@@ -3208,7 +3220,7 @@ button.note-item {
 }
 /* ---------- Referencias cruzadas en el versículo ---------- */
 .verse-xrefs {
-  padding: 4px 0 0 28px;
+  padding: 4px 8px 0;
 }
 
 .verse-xrefs[hidden],

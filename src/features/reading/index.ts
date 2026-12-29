@@ -62,18 +62,23 @@ function buildVersesHtml(segments: Segment[]): string {
     .sort((a, b) => a.number - b.number)
     .map((s) => {
       const selected = s.id === state.selectedSegmentId;
-      // La fila de iconos se mantiene en el DOM con altura reservada para evitar layout shift.
+      // Referencias e iconos flotan bajo el versículo seleccionado: no reservan espacio ni mueven el layout.
+      const tools = selected
+        ? `
+        <div class="verse-float">
+          <div class="verse-xrefs" data-xrefs-verse="${s.number}"></div>
+          <div class="verse-actions">
+            ${renderVerseToolbar(s.id)}
+            ${verseHlControls(s)}
+          </div>
+        </div>`
+        : "";
       return `
       <div class="verse ${selected ? "selected" : ""}" data-segment-id="${s.id}">
         <div class="verse-line">
           <span class="verse-number">${s.number}.</span>
           <p class="verse-text">${escapeHtml(s.text)}</p>
-        </div>
-        <div class="verse-xrefs" data-xrefs-verse="${s.number}"${selected ? "" : " hidden"}></div>
-        <div class="verse-actions${selected ? "" : " is-idle"}"${selected ? "" : ' aria-hidden="true"'}>
-          ${renderVerseToolbar(s.id)}
-          ${verseHlControls(s)}
-        </div>
+        </div>${tools}
       </div>`;
     })
     .join("");
@@ -485,6 +490,11 @@ function initChapterSwipe(): void {
     "touchstart",
     (e) => {
       if (e.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      // Las herramientas del versículo tienen su propio gesto horizontal: no cambian de capítulo.
+      if ((e.target as Element | null)?.closest?.(".verse-actions")) {
         tracking = false;
         return;
       }
