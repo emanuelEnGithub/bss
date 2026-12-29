@@ -6,19 +6,23 @@
  *   notes       notas del vault { id, title, bodyMd, ref?, tags[], plainText, createdAt, updatedAt }
  *   note_links  enlaces salientes { id, sourceId, targetType, targetKey }
  *   note_tags   etiquetas usadas { tag, count }
+ *   highlights  resaltados por versículo { key, versionId, bookFile?, chapter?, segmentId, ranges[], updatedAt }
+ *   word_notes  marcadores/notas de palabra { id, versionId, segmentId, start, end, text, note, ... }
  *
  * Si IndexedDB no está disponible o falla, la caché `kv` se resuelve sin error
- * y los almacenes del vault usan un respaldo en memoria + localStorage.
+ * y los almacenes persistentes usan un respaldo en memoria + localStorage.
  */
 
 const DB_NAME = "bbs-cache";
 const STORE = "kv";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 export const STORE_NOTES = "notes";
 export const STORE_LINKS = "note_links";
 export const STORE_TAGS = "note_tags";
-const VAULT_STORES = [STORE_NOTES, STORE_LINKS, STORE_TAGS] as const;
+export const STORE_HIGHLIGHTS = "highlights";
+export const STORE_WORD_NOTES = "word_notes";
+const VAULT_STORES = [STORE_NOTES, STORE_LINKS, STORE_TAGS, STORE_HIGHLIGHTS, STORE_WORD_NOTES] as const;
 type VaultStore = (typeof VAULT_STORES)[number];
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
@@ -45,6 +49,12 @@ function openDb(): Promise<IDBDatabase | null> {
           }
           if (!db.objectStoreNames.contains(STORE_TAGS)) {
             db.createObjectStore(STORE_TAGS, { keyPath: "tag" });
+          }
+          if (!db.objectStoreNames.contains(STORE_HIGHLIGHTS)) {
+            db.createObjectStore(STORE_HIGHLIGHTS, { keyPath: "key" });
+          }
+          if (!db.objectStoreNames.contains(STORE_WORD_NOTES)) {
+            db.createObjectStore(STORE_WORD_NOTES, { keyPath: "id" });
           }
         };
         req.onsuccess = () => {
@@ -174,6 +184,8 @@ function fallbackBucket(store: VaultStore): Record<string, any> {
 function fallbackKey(store: VaultStore, value: any): string {
   if (store === STORE_NOTES) return String(value?.id ?? "");
   if (store === STORE_LINKS) return String(value?.id ?? "");
+  if (store === STORE_HIGHLIGHTS) return String(value?.key ?? "");
+  if (store === STORE_WORD_NOTES) return String(value?.id ?? "");
   return String(value?.tag ?? "");
 }
 

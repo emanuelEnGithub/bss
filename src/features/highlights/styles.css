@@ -1,0 +1,206 @@
+/* Etapa 3: selección custom, MAS flotante y resaltado por rangos. */
+
+:root {
+  --hl-yellow: #f7e58e;
+  --hl-green: #a8dfb8;
+  --hl-blue: #a9d3f5;
+  --hl-pink: #f3bfdc;
+  --hl-orange: #f7c59f;
+  --hl-cyan: #a5e3e6;
+  --hl-purple: #d6c2f5;
+  --hl-ink: #1a1b21;
+}
+
+/* Sin selección nativa ni menú del sistema en el texto de los versículos. */
+#verses-container,
+#verses-container .verse,
+#verses-container .verse-text,
+#verses-container .verse-text * {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#verses-container .verse-text {
+  cursor: pointer;
+}
+
+#verses-container .verse.selected .verse-text {
+  cursor: default;
+}
+
+/* Resaltado por rangos: tokens pastel con tinta oscura para contraste. */
+.hl {
+  color: var(--hl-ink);
+  border-radius: 3px;
+  padding: 1px 0;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.hl.hl-yellow {
+  background: var(--hl-yellow);
+}
+
+.hl.hl-green {
+  background: var(--hl-green);
+}
+
+.hl.hl-blue {
+  background: var(--hl-blue);
+}
+
+.hl.hl-pink {
+  background: var(--hl-pink);
+}
+
+.hl.hl-orange {
+  background: var(--hl-orange);
+}
+
+.hl.hl-cyan {
+  background: var(--hl-cyan);
+}
+
+.hl.hl-purple {
+  background: var(--hl-purple);
+}
+
+/* Overlay de selección propia (tono primaryContainer). */
+.verse-text .sel {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* MAS flotante propio: dos filas centradas sobre el dock, sin cortarse en 320-412px. */
+#mas-bar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 6px 8px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 24px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+
+#mas-bar[hidden] {
+  display: none;
+}
+
+#mas-bar .mas-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+#mas-bar .mas-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: inherit;
+  width: var(--mas-hit, 40px);
+  height: var(--mas-hit, 40px);
+  min-width: var(--mas-hit, 40px);
+  padding: 0;
+  border-radius: var(--shape-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+@media (min-width: 360px) {
+  #mas-bar {
+    --mas-hit: 44px;
+  }
+}
+
+#mas-bar .mas-btn:hover,
+#mas-bar .mas-btn:active {
+  background: rgba(128, 128, 128, 0.16);
+}
+
+#mas-bar .mas-dot {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.22);
+}
+
+#mas-bar .mas-color[data-color="yellow"] .mas-dot {
+  background: var(--hl-yellow);
+}
+
+#mas-bar .mas-color[data-color="green"] .mas-dot {
+  background: var(--hl-green);
+}
+
+#mas-bar .mas-color[data-color="blue"] .mas-dot {
+  background: var(--hl-blue);
+}
+
+#mas-bar .mas-color[data-color="pink"] .mas-dot {
+  background: var(--hl-pink);
+}
+
+#mas-bar .mas-color[data-color="orange"] .mas-dot {
+  background: var(--hl-orange);
+}
+
+#mas-bar .mas-color[data-color="cyan"] .mas-dot {
+  background: var(--hl-cyan);
+}
+
+/* Aro blanco fino en el color activo de la selección. */
+#mas-bar .mas-color[aria-pressed="true"] .mas-dot,
+#mas-bar .mas-color.is-active .mas-dot {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+#mas-bar .mas-color[aria-pressed="true"],
+#mas-bar .mas-color.is-active {
+  background: rgba(128, 128, 128, 0.18);
+}
+
+#mas-bar .mas-divider {
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+  background: var(--md-outline-variant);
+  flex: 0 0 auto;
+}
+
+#mas-bar .mas-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0 6px 2px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#mas-bar .mas-status:empty {
+  display: none;
+}

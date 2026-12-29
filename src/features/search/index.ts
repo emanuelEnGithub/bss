@@ -143,6 +143,14 @@ function openSearchFrom(from: ViewName): void {
   showView("buscador");
 }
 
+function openSearchWithQuery(query: string): void {
+  openSearchFrom(state.currentView);
+  const input = byId<HTMLInputElement>("search-input");
+  if (input) input.value = query;
+  state.searchQuery = query;
+  void runSearch();
+}
+
 function initSearch(): void {
   const input = byId<HTMLInputElement>("search-input");
   const btn = byId("search-btn");
@@ -165,6 +173,7 @@ export function register(): void {
     },
   });
   registerAction("search:open", (from?: ViewName) => openSearchFrom(from ?? state.currentView));
+  registerAction("search:query", (query: string) => openSearchWithQuery(String(query ?? "")));
   registerGlobalTool({
     key: "buscador",
     label: "Buscador",

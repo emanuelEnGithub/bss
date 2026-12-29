@@ -1,88 +1,114 @@
 /**
- * Selección nativa de texto + barra flotante (MAS) de resaltados.
- * Resaltados múltiples por versículo: uno de versículo completo (`scope: "verse"`)
- * y varios de frase (`scope: "phrase"`). No bloquea la selección nativa.
+ * Selección propia dentro de .verse-text (sin menú nativo del sistema), MAS
+ * flotante (6 colores pastel, copiar, buscar, marcador y cerrar) y resaltado
+ * por rangos de caracteres persistido en IndexedDB (`highlights`).
  */
 import {
   HL_COLORS,
   HL_COLOR_LABELS,
-  formatCiteMarkdown,
+  colorForRange,
   formatCopyText,
-  hasPhraseInRange,
-  normalizeHighlights,
-  phraseMarks,
-  removePhraseInRange,
-  removeVerseHighlight,
-  splitMarks,
-  toggleHighlight,
-  type Highlight,
+  normalizeRanges,
+  removeHighlight,
+  renderHighlightHtml,
+  toggleColor,
+  wordRangeAt,
+  type HighlightRange,
 } from "../../core/highlights.ts";
-import { loadHighlightsFor, saveHighlightsFor } from "../../core/highlightStore.ts";
+import {
+  ensureHighlightsLoaded,
+  loadHighlightRanges,
+  saveHighlightRanges,
+} from "../../core/highlightStore.ts";
+import { saveWordBookmark } from "../../core/wordNotes.ts";
 import { escapeHtml, refForSegment, versionLabel } from "../../app/data.ts";
-import { registerInit } from "../../app/registry.ts";
+import { registerInit, runAction } from "../../app/registry.ts";
 import { on } from "../../app/bus.ts";
 import { state } from "../../app/state.ts";
 import { icon } from "../../ui/icons.ts";
+import "./styles.css";
 
-const COLOR_LABELS: Record<string, string> = HL_COLOR_LABELS;
+const LONG_PRESS_MS = 400;
+const TOUCH_CANCEL_PX = 10;
+const MOUSE_DRAG_PX = 4;
+const CLICK_GUARD_MS = 450;
 
-interface SelectionInfo {
+interface VerseSelection {
   segmentId: string;
-  el: HTMLElement;
+  textEl: HTMLElement;
   start: number;
   end: number;
-  text: string;
+}
+
+interface Gesture {
+  pointerId: number;
+  pointerType: string;
+  startX: number;
+  startY: number;
+  textEl: HTMLElement;
+  segmentId: string;
+  anchor: number;
+  wordStart: number;
+  wordEnd: number;
+  active: boolean;
 }
 
 let bar: HTMLElement | null = null;
-let pending: SelectionInfo | null = null;
-let hideGuardUntil = 0;
-let debounceId = 0;
+let selection: VerseSelection | null = null;
+let gesture: Gesture | null = null;
+let pressTimer = 0;
+let suppressClickUntil = 0;
+let statusTimer = 0;
 
-function marksFor(segmentId: string, length: number): Highlight[] {
-  return normalizeHighlights(loadHighlightsFor(state.currentVersionId, segmentId), length);
+/* ---------- Resaltados por rangos: datos y pintado ---------- */
+
+function rangesFor(segmentId: string, length: number): HighlightRange[] {
+  return normalizeRanges(loadHighlightRanges(state.currentVersionId, segmentId), length);
 }
 
-function writeMarks(segmentId: string, marks: Highlight[]): void {
-  saveHighlightsFor(state.currentVersionId, segmentId, marks);
+function writeRanges(segmentId: string, ranges: HighlightRange[], length: number): HighlightRange[] {
+  const clean = normalizeRanges(ranges, length);
+  saveHighlightRanges(state.currentVersionId, segmentId, clean, {
+    bookFile: state.selectedBookFile,
+    chapter: state.selectedChapter,
+  });
+  return clean;
 }
 
-/** Pinta el resaltado de versículo (fondo) y todos los de frase (`<mark>`), sin duplicar. */
-function applyVerseMarks(el: HTMLElement, segmentId: string): void {
-  const text = el.textContent || "";
-  const marks = marksFor(segmentId, text.length);
-  const verse = marks.find((h) => h.scope === "verse");
-  if (verse?.color) el.dataset.verseHl = verse.color;
-  else delete el.dataset.verseHl;
-  const phrases = phraseMarks(marks);
-  if (!phrases.length) {
-    if (el.querySelector("mark.phrase-mark")) el.textContent = text;
-    return;
-  }
-  el.innerHTML = splitMarks(text, phrases)
-    .map((slice) =>
-      slice.color
-        ? `<mark class="phrase-mark" data-color="${escapeHtml(slice.color)}">${escapeHtml(slice.text)}</mark>`
-        : escapeHtml(slice.text)
-    )
-    .join("");
+function paintVerse(
+  textEl: HTMLElement,
+  segmentId: string,
+  sel: VerseSelection | null = selection
+): void {
+  const text = textEl.textContent || "";
+  const ranges = rangesFor(segmentId, text.length);
+  const selRange =
+    sel && sel.segmentId === segmentId && sel.textEl === textEl
+      ? { start: sel.start, end: sel.end }
+      : null;
+  textEl.innerHTML = renderHighlightHtml(text, ranges, selRange, text.length);
+}
+
+function updateVerseHlButtons(verse: HTMLElement, segmentId: string, textEl?: HTMLElement | null): void {
+  const el = textEl || verse.querySelector<HTMLElement>(".verse-text");
+  const length = (el?.textContent || "").length;
+  const ranges = rangesFor(segmentId, length);
+  const active = colorForRange(ranges, { start: 0, end: length }, length);
+  verse.querySelectorAll<HTMLElement>("[data-verse-hl]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(!!active && active === btn.getAttribute("data-verse-hl")));
+  });
+  const removeBtn = verse.querySelector<HTMLButtonElement>("[data-verse-hl-remove]");
+  if (removeBtn) removeBtn.disabled = !active;
 }
 
 function restoreVerseMarks(root: ParentNode = document): void {
   root.querySelectorAll<HTMLElement>("#verses-container .verse").forEach((verse) => {
     const segmentId = verse.getAttribute("data-segment-id");
     const textEl = verse.querySelector<HTMLElement>(".verse-text");
-    if (segmentId && textEl) applyVerseMarks(textEl, segmentId);
+    if (!segmentId || !textEl) return;
+    paintVerse(textEl, segmentId, selection && selection.textEl === textEl ? selection : null);
+    updateVerseHlButtons(verse, segmentId, textEl);
   });
-}
-
-function updateVerseHlButtons(verse: HTMLElement, segmentId: string): void {
-  const verseMark = loadHighlightsFor(state.currentVersionId, segmentId).find((h) => h.scope === "verse");
-  verse.querySelectorAll<HTMLElement>("[data-verse-hl]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(!!verseMark && verseMark.color === btn.getAttribute("data-verse-hl")));
-  });
-  const removeBtn = verse.querySelector<HTMLButtonElement>("[data-verse-hl-remove]");
-  if (removeBtn) removeBtn.disabled = !verseMark;
 }
 
 function onVerseHlClick(e: Event): void {
@@ -96,51 +122,27 @@ function onVerseHlClick(e: Event): void {
   const textEl = verse?.querySelector<HTMLElement>(".verse-text");
   if (!segmentId || !verse || !textEl) return;
   const text = textEl.textContent || "";
-  const marks = marksFor(segmentId, text.length);
-  let next: Highlight[];
+  const len = text.length;
+  if (!len) return;
+  const full = { start: 0, end: len };
+  const ranges = rangesFor(segmentId, len);
+  let next: HighlightRange[];
   if (colorBtn) {
     const color = colorBtn.getAttribute("data-verse-hl") || "";
-    next = toggleHighlight(marks, { scope: "verse", color, text }, text.length);
+    next = toggleColor(ranges, full, color, len);
   } else {
-    // Sin resaltado de versículo: no-op explícito (el botón ya está deshabilitado).
-    if (!marks.some((h) => h.scope === "verse")) {
-      updateVerseHlButtons(verse, segmentId);
+    if (colorForRange(ranges, full, len) === null) {
+      updateVerseHlButtons(verse, segmentId, textEl);
       return;
     }
-    next = removeVerseHighlight(marks, text.length);
+    next = removeHighlight(ranges, full, len);
   }
-  writeMarks(segmentId, next);
-  applyVerseMarks(textEl, segmentId);
-  updateVerseHlButtons(verse, segmentId);
+  writeRanges(segmentId, next, len);
+  paintVerse(textEl, segmentId, null);
+  updateVerseHlButtons(verse, segmentId, textEl);
 }
 
-function elementOf(node: Node): HTMLElement | null {
-  if (node.nodeType === Node.ELEMENT_NODE) return node as HTMLElement;
-  return node.parentElement;
-}
-
-function readSelection(): SelectionInfo | null {
-  const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
-  const text = sel.toString();
-  if (!text.trim()) return null;
-  const range = sel.getRangeAt(0);
-  const startEl = elementOf(range.startContainer);
-  const endEl = elementOf(range.endContainer);
-  if (!startEl || !endEl) return null;
-  if (startEl.closest("input, textarea, [contenteditable='true']")) return null;
-  const verseText = startEl.closest<HTMLElement>("#verses-container .verse-text");
-  if (!verseText || endEl.closest(".verse-text") !== verseText) return null;
-  const pre = document.createRange();
-  pre.selectNodeContents(verseText);
-  pre.setEnd(range.startContainer, range.startOffset);
-  const start = pre.toString().length;
-  const length = range.toString().length;
-  if (length < 1) return null;
-  const segmentId = verseText.closest<HTMLElement>("[data-segment-id]")?.getAttribute("data-segment-id") || "";
-  if (!segmentId) return null;
-  return { segmentId, el: verseText, start, end: start + length, text: range.toString() };
-}
+/* ---------- MAS flotante ---------- */
 
 function ensureBar(): HTMLElement {
   if (bar) return bar;
@@ -149,37 +151,33 @@ function ensureBar(): HTMLElement {
   bar.className = "mas-bar";
   bar.hidden = true;
   bar.setAttribute("role", "toolbar");
-  bar.setAttribute("aria-label", "Resaltar texto");
+  bar.setAttribute("aria-label", "Acciones de selección");
   const colors = HL_COLORS.map(
     (color) =>
-      `<button type="button" class="mas-btn mas-color" data-hl="color-${color}" data-color="${color}" aria-label="Resaltar ${COLOR_LABELS[color]}" style="--hl:${color}"><span class="mas-dot" aria-hidden="true"></span></button>`
+      `<button type="button" class="mas-btn mas-color" data-hl="color-${color}" data-color="${color}" aria-pressed="false" aria-label="Resaltar en ${escapeHtml(
+        HL_COLOR_LABELS[color] || color
+      )}" title="${escapeHtml(HL_COLOR_LABELS[color] || color)}"><span class="mas-dot" aria-hidden="true"></span></button>`
   ).join("");
-  bar.innerHTML = `${colors}
+  bar.innerHTML = `
+    <div class="mas-row mas-colors" role="group" aria-label="Colores de resaltado">${colors}</div>
     <span class="mas-divider" aria-hidden="true"></span>
-    <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar texto y referencia" title="Copiar texto y referencia">${icon("content_copy")}</button>
-    <button type="button" class="mas-btn" data-hl="cite" aria-label="Citar en Markdown" title="Citar en Markdown">${icon("format_quote")}</button>
-    <button type="button" class="mas-btn" data-hl="remove" aria-label="Quitar resaltado" hidden>${icon("delete")}</button>
-    <button type="button" class="mas-btn mas-close" data-hl="close" aria-label="Cerrar">${icon("close")}</button>
+    <div class="mas-row mas-actions" role="group" aria-label="Acciones de selección">
+      <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar texto y referencia" title="Copiar">${icon("content_copy")}</button>
+      <button type="button" class="mas-btn" data-hl="search" aria-label="Buscar texto seleccionado" title="Buscar">${icon("search")}</button>
+      <button type="button" class="mas-btn" data-hl="bookmark" aria-label="Guardar marcador" title="Marcador">${icon("bookmark_add")}</button>
+      <button type="button" class="mas-btn mas-close" data-hl="close" aria-label="Cerrar selección" title="Cerrar">${icon("close")}</button>
+    </div>
     <span class="mas-status" role="status" aria-live="polite"></span>`;
   document.body.appendChild(bar);
-
-  // pointerdown (no click): conserva la selección y actúa antes de que Android la colapse.
-  bar.addEventListener("pointerdown", (e) => {
+  bar.addEventListener("click", (e) => {
     const btn = (e.target as Element).closest<HTMLElement>("[data-hl]");
     if (!btn) return;
     e.preventDefault();
     e.stopPropagation();
-    hideGuardUntil = Date.now() + 600;
     runBarAction(btn.dataset.hl || "");
   });
-  bar.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    const btn = (e.target as Element).closest<HTMLElement>("[data-hl]");
-    if (!btn) return;
-    e.preventDefault();
-    hideGuardUntil = Date.now() + 600;
-    runBarAction(btn.dataset.hl || "");
-  });
+  bar.addEventListener("pointerdown", (e) => e.stopPropagation());
+  bar.addEventListener("contextmenu", (e) => e.preventDefault());
   return bar;
 }
 
@@ -187,9 +185,10 @@ function flashStatus(message: string): void {
   const status = bar?.querySelector<HTMLElement>(".mas-status");
   if (!status) return;
   status.textContent = message;
-  window.setTimeout(() => {
+  window.clearTimeout(statusTimer);
+  statusTimer = window.setTimeout(() => {
     if (status.textContent === message) status.textContent = "";
-  }, 1400);
+  }, 1800);
 }
 
 async function copyText(text: string, okMessage: string): Promise<void> {
@@ -214,137 +213,435 @@ async function copyText(text: string, okMessage: string): Promise<void> {
   }
 }
 
-function referenceLabel(info: SelectionInfo): string {
-  const ref = refForSegment(info.segmentId);
-  return `${ref || info.segmentId} (${versionLabel()})`;
+function referenceLabel(segmentId: string): string {
+  const ref = refForSegment(segmentId);
+  return `${ref || segmentId} (${versionLabel()})`;
 }
 
-function plainCopyText(info: SelectionInfo): string {
-  return formatCopyText(info.text, referenceLabel(info));
-}
-
-function citeText(info: SelectionInfo): string {
-  return formatCiteMarkdown(info.text, referenceLabel(info));
-}
-
-function hideBar(clearSelection = false): void {
-  pending = null;
-  if (bar) {
-    bar.hidden = true;
-    bar.classList.remove("open");
+function verseNumberOf(segmentId: string): number | null {
+  for (const segs of state.chapterCache.values()) {
+    const seg = segs.find((s) => s.id === segmentId);
+    if (seg) return seg.number;
   }
-  if (clearSelection) window.getSelection()?.removeAllRanges();
+  return null;
 }
 
-function showBar(info: SelectionInfo): void {
-  pending = info;
+function selectedText(sel: VerseSelection): string {
+  return (sel.textEl.textContent || "").slice(sel.start, sel.end);
+}
+
+function updateBarState(): void {
+  if (!bar || !selection) return;
+  const text = selection.textEl.textContent || "";
+  const len = text.length;
+  const ranges = rangesFor(selection.segmentId, len);
+  const active = colorForRange(ranges, { start: selection.start, end: selection.end }, len);
+  bar.querySelectorAll<HTMLElement>("[data-color]").forEach((btn) => {
+    const color = btn.getAttribute("data-color") || "";
+    const isActive = active === color;
+    btn.setAttribute("aria-pressed", String(isActive));
+    btn.classList.toggle("is-active", isActive);
+  });
+}
+
+function showBar(): void {
+  if (!selection) return;
   const el = ensureBar();
-  const text = info.el.textContent || "";
-  const existing = hasPhraseInRange(marksFor(info.segmentId, text.length), info.start, info.end);
-  const removeBtn = el.querySelector<HTMLElement>("[data-hl='remove']");
-  if (removeBtn) {
-    removeBtn.hidden = !existing;
-    (removeBtn as HTMLButtonElement).disabled = !existing;
-  }
+  updateBarState();
   el.hidden = false;
   el.classList.add("open");
+  syncSelectingFlag();
+}
+
+function hideBar(): void {
+  if (!bar) return;
+  bar.hidden = true;
+  bar.classList.remove("open");
+  const status = bar.querySelector<HTMLElement>(".mas-status");
+  if (status) status.textContent = "";
+  window.clearTimeout(statusTimer);
 }
 
 function runBarAction(action: string): void {
-  const info = pending;
-  if (!info) return;
+  const sel = selection;
+  if (!sel) return;
   if (action === "close") {
-    hideBar(true);
+    clearSelection();
     return;
   }
-  const text = info.el.textContent || "";
+  const text = selectedText(sel);
+  const len = (sel.textEl.textContent || "").length;
   if (action === "copy") {
-    void copyText(plainCopyText(info), "Copiado");
-    hideBar(true);
+    void copyText(formatCopyText(text, referenceLabel(sel.segmentId)), "Copiado");
     return;
   }
-  if (action === "cite") {
-    void copyText(citeText(info), "Cita copiada");
-    hideBar(true);
+  if (action === "search") {
+    const query = text.trim();
+    clearSelection();
+    if (query) runAction("search:query", query);
     return;
   }
-  if (action === "remove") {
-    const marks = marksFor(info.segmentId, text.length);
-    const next = removePhraseInRange(marks, info.start, info.end, text.length);
-    if (next.length !== marks.length) {
-      writeMarks(info.segmentId, next);
-      applyVerseMarks(info.el, info.segmentId);
-    }
-    hideBar(true);
+  if (action === "bookmark") {
+    const segmentId = sel.segmentId;
+    const ref = refForSegment(segmentId) || segmentId;
+    void saveWordBookmark({
+      versionId: state.currentVersionId,
+      bookFile: state.selectedBookFile || undefined,
+      chapter: state.selectedChapter ?? undefined,
+      segmentId,
+      ref,
+      verse: verseNumberOf(segmentId),
+      start: sel.start,
+      end: sel.end,
+      text,
+    })
+      .then(({ created }) => flashStatus(created ? "Marcador guardado" : "Marcador actualizado"))
+      .catch(() => flashStatus("No se pudo guardar"));
     return;
   }
   if (action.startsWith("color-")) {
     const color = action.slice("color-".length);
-    if (!HL_COLORS.includes(color as (typeof HL_COLORS)[number])) return;
-    const marks = marksFor(info.segmentId, text.length);
-    const next = toggleHighlight(
-      marks,
-      { scope: "phrase", start: info.start, end: info.end, color, text: info.text },
-      text.length
-    );
-    writeMarks(info.segmentId, next);
-    applyVerseMarks(info.el, info.segmentId);
-    hideBar(true);
+    if (!(HL_COLORS as readonly string[]).includes(color)) return;
+    const ranges = rangesFor(sel.segmentId, len);
+    const next = toggleColor(ranges, { start: sel.start, end: sel.end }, color, len);
+    writeRanges(sel.segmentId, next, len);
+    paintVerse(sel.textEl, sel.segmentId, sel);
+    updateBarState();
   }
 }
 
-function scheduleSelectionCheck(): void {
-  window.clearTimeout(debounceId);
-  debounceId = window.setTimeout(() => {
-    if (Date.now() < hideGuardUntil) return;
-    const info = readSelection();
-    if (info) showBar(info);
-    else if (bar && !bar.hidden && !bar.matches(":hover")) hideBar();
-  }, 80);
+/* ---------- Motor de selección custom ---------- */
+
+function syncSelectingFlag(): void {
+  document.documentElement.classList.toggle("hl-selecting", !!selection || !!gesture?.active);
 }
+
+function cancelPressTimer(): void {
+  if (pressTimer) {
+    window.clearTimeout(pressTimer);
+    pressTimer = 0;
+  }
+}
+
+function clearSelection(repaint = true): void {
+  cancelPressTimer();
+  gesture = null;
+  const prev = selection;
+  selection = null;
+  if (repaint && prev && prev.textEl.isConnected) {
+    paintVerse(prev.textEl, prev.segmentId, null);
+  }
+  hideBar();
+  syncSelectingFlag();
+}
+
+function cancelGesture(): void {
+  cancelPressTimer();
+  const wasActive = !!gesture?.active;
+  gesture = null;
+  if (wasActive) clearSelection();
+  else syncSelectingFlag();
+}
+
+interface CaretPoint {
+  node: Node;
+  offset: number;
+}
+
+function caretPointAt(x: number, y: number): CaretPoint | null {
+  const doc = document as Document & {
+    caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null;
+    caretRangeFromPoint?: (x: number, y: number) => Range | null;
+  };
+  if (typeof doc.caretPositionFromPoint === "function") {
+    try {
+      const pos = doc.caretPositionFromPoint(x, y);
+      if (pos) return { node: pos.offsetNode, offset: pos.offset };
+    } catch {
+      /* prueba con caretRangeFromPoint */
+    }
+  }
+  if (typeof doc.caretRangeFromPoint === "function") {
+    try {
+      const range = doc.caretRangeFromPoint(x, y);
+      if (range) return { node: range.startContainer, offset: range.startOffset };
+    } catch {
+      /* sin punto de cursor */
+    }
+  }
+  return null;
+}
+
+function caretOffsetAt(textEl: HTMLElement, clientX: number, clientY: number): number {
+  const text = textEl.textContent || "";
+  const len = text.length;
+  if (!len) return 0;
+  const rect = textEl.getBoundingClientRect();
+  if (clientY < rect.top) return 0;
+  if (clientY > rect.bottom) return len;
+  if (clientX < rect.left) return 0;
+  if (clientX > rect.right) return len;
+  const point = caretPointAt(clientX, clientY);
+  if (point && (point.node === textEl || textEl.contains(point.node))) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(textEl);
+      range.setEnd(point.node, point.offset);
+      const offset = range.toString().length;
+      return Math.max(0, Math.min(len, offset));
+    } catch {
+      /* usa el extremo más cercano */
+    }
+  }
+  return clientX < rect.left + rect.width / 2 ? 0 : len;
+}
+
+function activateGesture(g: Gesture): void {
+  if (gesture !== g || g.active) return;
+  cancelPressTimer();
+  if (g.wordEnd <= g.wordStart) return;
+  g.active = true;
+  selection = {
+    segmentId: g.segmentId,
+    textEl: g.textEl,
+    start: g.wordStart,
+    end: g.wordEnd,
+  };
+  paintVerse(g.textEl, g.segmentId, selection);
+  showBar();
+  syncSelectingFlag();
+}
+
+function updateGestureAt(g: Gesture, clientX: number, clientY: number): void {
+  if (gesture !== g || !g.active) return;
+  const text = g.textEl.textContent || "";
+  const len = text.length;
+  const offset = Math.max(0, Math.min(len, caretOffsetAt(g.textEl, clientX, clientY)));
+  let start: number;
+  let end: number;
+  if (offset < g.anchor) {
+    start = offset;
+    end = g.wordEnd;
+  } else if (offset > g.anchor) {
+    start = g.wordStart;
+    end = offset;
+  } else {
+    start = g.wordStart;
+    end = g.wordEnd;
+  }
+  start = Math.max(0, Math.min(len, start));
+  end = Math.max(0, Math.min(len, end));
+  if (end <= start) return;
+  if (
+    selection &&
+    selection.start === start &&
+    selection.end === end &&
+    selection.textEl === g.textEl
+  ) {
+    return;
+  }
+  selection = { segmentId: g.segmentId, textEl: g.textEl, start, end };
+  paintVerse(g.textEl, g.segmentId, selection);
+  updateBarState();
+  syncSelectingFlag();
+}
+
+function finishGesture(cancelled = false): void {
+  cancelPressTimer();
+  const g = gesture;
+  gesture = null;
+  if (!g) return;
+  if (!g.active) {
+    syncSelectingFlag();
+    return;
+  }
+  if (cancelled) {
+    clearSelection();
+    return;
+  }
+  suppressClickUntil = Date.now() + CLICK_GUARD_MS;
+  if (selection && selection.end > selection.start) {
+    showBar();
+    syncSelectingFlag();
+  } else {
+    clearSelection();
+  }
+}
+
+function onPointerDown(e: PointerEvent): void {
+  const target = e.target as Element | null;
+  if (!target || typeof target.closest !== "function") return;
+  if (bar && bar.contains(target)) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+  if (!e.isPrimary) return;
+  const textEl = target.closest<HTMLElement>("#verses-container .verse-text");
+  if (!textEl) {
+    if (selection || gesture) {
+      if (gesture && !gesture.active) cancelGesture();
+      if (selection) clearSelection();
+    }
+    return;
+  }
+  if (selection) clearSelection();
+  if (gesture) cancelGesture();
+  const verse = textEl.closest<HTMLElement>(".verse");
+  const segmentId =
+    verse?.getAttribute("data-segment-id") ||
+    textEl.closest<HTMLElement>("[data-segment-id]")?.getAttribute("data-segment-id") ||
+    "";
+  if (!verse || !segmentId) return;
+  const text = textEl.textContent || "";
+  if (!text) return;
+  const offset = caretOffsetAt(textEl, e.clientX, e.clientY);
+  const word = wordRangeAt(text, offset);
+  if (word.end <= word.start) return;
+  gesture = {
+    pointerId: e.pointerId,
+    pointerType: e.pointerType || "mouse",
+    startX: e.clientX,
+    startY: e.clientY,
+    textEl,
+    segmentId,
+    anchor: offset,
+    wordStart: word.start,
+    wordEnd: word.end,
+    active: false,
+  };
+  cancelPressTimer();
+  pressTimer = window.setTimeout(() => {
+    pressTimer = 0;
+    if (!gesture || gesture.active) return;
+    activateGesture(gesture);
+  }, LONG_PRESS_MS);
+}
+
+function onPointerMove(e: PointerEvent): void {
+  const g = gesture;
+  if (!g || e.pointerId !== g.pointerId) return;
+  const dx = e.clientX - g.startX;
+  const dy = e.clientY - g.startY;
+  const dist = Math.hypot(dx, dy);
+  if (!g.active) {
+    if (g.pointerType === "mouse") {
+      if (dist >= MOUSE_DRAG_PX) {
+        activateGesture(g);
+        if (g.active) updateGestureAt(g, e.clientX, e.clientY);
+      }
+    } else if (dist > TOUCH_CANCEL_PX) {
+      cancelGesture();
+    }
+    return;
+  }
+  updateGestureAt(g, e.clientX, e.clientY);
+}
+
+function onPointerUp(e: PointerEvent): void {
+  const g = gesture;
+  if (!g || e.pointerId !== g.pointerId) return;
+  finishGesture(e.type === "pointercancel");
+}
+
+function onTouchMove(e: TouchEvent): void {
+  const g = gesture;
+  if (!g || !g.active || g.pointerType === "mouse") return;
+  e.preventDefault();
+  const touch = e.touches[0] || e.changedTouches[0];
+  if (touch) updateGestureAt(g, touch.clientX, touch.clientY);
+}
+
+function onTouchEnd(e: TouchEvent): void {
+  const g = gesture;
+  if (!g || g.pointerType === "mouse") return;
+  if (g.active) finishGesture(e.type === "touchcancel");
+  else {
+    cancelPressTimer();
+    gesture = null;
+    syncSelectingFlag();
+  }
+}
+
+function onVersesClickCapture(e: MouseEvent): void {
+  if (Date.now() < suppressClickUntil) {
+    suppressClickUntil = 0;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+}
+
+/* ---------- Inicialización ---------- */
 
 export function initHighlights(): void {
   ensureBar();
-  document.addEventListener("selectionchange", scheduleSelectionCheck);
-  document.addEventListener("pointerup", scheduleSelectionCheck, { passive: true });
-  document.addEventListener("touchend", scheduleSelectionCheck, { passive: true });
-  document.addEventListener("pointerdown", (e) => {
-    const target = e.target as Element;
-    if (bar?.contains(target)) return;
-    if (!target.closest(".verse-text")) hideBar();
+  document.addEventListener("pointerdown", onPointerDown, true);
+  document.addEventListener("pointermove", onPointerMove, true);
+  document.addEventListener("pointerup", onPointerUp, true);
+  document.addEventListener("pointercancel", onPointerUp, true);
+  document.addEventListener("touchmove", onTouchMove, { passive: false });
+  document.addEventListener("touchend", onTouchEnd, { passive: true });
+  document.addEventListener("touchcancel", onTouchEnd, { passive: true });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && selection) clearSelection();
   });
 
-  const verses = document.getElementById("verses-container");
-  verses?.addEventListener("click", onVerseHlClick);
-
-  // Mitigación del menú nativo (Android/escritorio): solo bloquea el contextmenu
-  // cuando hay una selección activa dentro del texto; no afecta la selección normal.
-  // En WebView antiguos el menú nativo puede seguir apareciendo; por eso el MAS es
-  // fijo abajo y centrado (ver .mas-bar) para no solaparse con él.
+  const container = document.getElementById("verses-container");
+  if (container) {
+    container.addEventListener("contextmenu", (e) => e.preventDefault());
+    container.addEventListener("selectstart", (e) => e.preventDefault());
+    container.addEventListener("dragstart", (e) => e.preventDefault());
+    container.addEventListener("click", onVerseHlClick);
+    container.addEventListener("click", onVersesClickCapture, true);
+  }
   document.addEventListener("contextmenu", (e) => {
     const target = e.target as Element | null;
-    if (!target || typeof target.closest !== "function") return;
-    if (!target.closest("#verses-container .verse-text")) return;
-    const sel = window.getSelection();
-    if (sel && !sel.isCollapsed && sel.toString().trim()) e.preventDefault();
+    if (target && typeof target.closest === "function" && target.closest("#verses-container .verse-text")) {
+      e.preventDefault();
+    }
   });
 
   const canvas = document.getElementById("reading-canvas");
-  canvas?.addEventListener("scroll", () => hideBar(), { passive: true });
+  canvas?.addEventListener(
+    "scroll",
+    () => {
+      if (gesture) cancelGesture();
+      if (selection) clearSelection();
+    },
+    { passive: true }
+  );
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (selection) clearSelection();
+    },
+    { passive: true }
+  );
 
   on("chapter:loaded", () => {
-    hideBar();
+    clearSelection(false);
+    restoreVerseMarks();
     requestAnimationFrame(() => restoreVerseMarks());
   });
-  on("verse:selected", () => requestAnimationFrame(() => restoreVerseMarks()));
-  on("version:changed", () => hideBar());
+  on("verse:selected", () => {
+    clearSelection(false);
+    requestAnimationFrame(() => restoreVerseMarks());
+  });
+  on("version:changed", () => {
+    clearSelection();
+  });
+  on("view:changed", (payload) => {
+    const to = (payload as { to?: string } | undefined)?.to;
+    if (to && to !== "lectura") clearSelection(false);
+  });
 
   const sheet = document.getElementById("bottom-sheet");
   if (sheet) {
     new MutationObserver(() => {
-      if (sheet.classList.contains("open")) hideBar();
+      if (sheet.classList.contains("open") && selection) clearSelection();
     }).observe(sheet, { attributes: true, attributeFilter: ["class"] });
   }
+
+  void ensureHighlightsLoaded()
+    .then(() => restoreVerseMarks())
+    .catch(() => restoreVerseMarks());
   restoreVerseMarks();
 }
 

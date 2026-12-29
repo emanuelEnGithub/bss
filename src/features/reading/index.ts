@@ -3,8 +3,8 @@ import { VersionUnavailableError } from "../../core/versionLoader.ts";
 import { getBookIntro } from "../../core/bookIntros.ts";
 import { renderMarkdown, renderIntroImages } from "../../core/markdown.ts";
 import { loadCrossrefs, type Crossref } from "../../core/crossrefs.ts";
-import { HL_COLORS, HL_COLOR_LABELS, verseHighlightOf } from "../../core/highlights.ts";
-import { loadHighlightsFor } from "../../core/highlightStore.ts";
+import { HL_COLORS, HL_COLOR_LABELS, colorForRange } from "../../core/highlights.ts";
+import { loadHighlightRanges } from "../../core/highlightStore.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
 import { openPicker } from "./picker.ts";
@@ -40,18 +40,19 @@ const SWIPE_MIN_PX = 60;
 const SWIPE_MAX_PX = 80;
 
 function verseHlControls(s: Segment): string {
-  const vh = verseHighlightOf(loadHighlightsFor(state.currentVersionId, s.id));
+  const ranges = loadHighlightRanges(state.currentVersionId, s.id);
+  const active = colorForRange(ranges, { start: 0, end: s.text.length }, s.text.length);
   const dots = HL_COLORS.map(
     (c) =>
       `<button type="button" class="verse-hl-dot" data-verse-hl="${c}" data-segment-id="${s.id}" aria-pressed="${
-        vh?.color === c
+        active === c
       }" aria-label="Resaltar versículo en ${escapeHtml(HL_COLOR_LABELS[c] || c)}" title="${escapeHtml(
         HL_COLOR_LABELS[c] || c
-      )}" style="--hl:${c}"></button>`
+      )}" style="--hl:var(--hl-${c}, #facc15)"></button>`
   ).join("");
   return `<div class="verse-hl" role="group" aria-label="Resaltar versículo">${dots}<button type="button" class="verse-tool-btn verse-hl-remove" data-verse-hl-remove="1" data-segment-id="${
     s.id
-  }" aria-label="Quitar resaltado" title="Quitar resaltado" ${vh ? "" : "disabled"}>${icon("delete", {
+  }" aria-label="Quitar resaltado" title="Quitar resaltado" ${active ? "" : "disabled"}>${icon("delete", {
     label: "Quitar resaltado",
   })}</button></div>`;
 }
@@ -510,6 +511,8 @@ function initChapterSwipe(): void {
     (e) => {
       if (!tracking) return;
       tracking = false;
+      // La selección custom de texto tiene su propio arrastre: no cambia de capítulo.
+      if (document.documentElement.classList.contains("hl-selecting")) return;
       const touch = e.changedTouches[0];
       if (!touch) return;
       const dx = touch.clientX - startX;
