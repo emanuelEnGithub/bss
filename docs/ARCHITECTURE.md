@@ -65,7 +65,7 @@ Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlinea
 
 Helpers: `subscribe(listener)` / `notifyState(key)`, `setCurrentView`, `setCurrentVersionId`, `setSelectedSegmentId`, `bumpSheetToken`, `storedVersionId`.
 
-Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`, `study-suite-theme`, `study-suite-fontsize`, `study-suite-version`. La caché IndexedDB `kv` se limpia desde Ajustes; las notas del vault se conservan. `?debug=1` activa Diagnóstico en el menú de Opciones.
+Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`, `study-suite-theme`, `study-suite-fontsize`, `study-suite-immersive-fontsize`, `study-suite-version`. La caché IndexedDB `kv` se limpia desde Ajustes; las notas del vault se conservan. `?debug=1` activa Diagnóstico en el menú de Opciones.
 
 ## Eventos del bus (`src/app/bus.ts`)
 
@@ -79,7 +79,7 @@ Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handl
 
 ## Acciones registradas (registry)
 
-- Lectura: `reading:open`, `reading:goToChapter`, `reading:navigate`, `reading:load`.
+- Lectura: `reading:open`, `reading:goToChapter`, `reading:navigate`, `reading:load`, `reading:immersive`.
 - Herramientas: `tools:open`, `tools:openTools`, `tools:readingMenu`, `tools:strongByCode`.
 - Buscador: `search:open`, `search:query` (abre Buscador con consulta y ejecuta la búsqueda).
 - Notas: `vault:open`, `vault:newNote`, `vault:openVerseNote`.
@@ -101,7 +101,7 @@ Usados por CSS, tests o smoke; NO renombrar:
 
 ## Mapa de features
 
-- `src/features/reading/`: capítulo/versículos, selección, crossrefs, Introducción, swipe entre versiones, selector de versión, selector de libro/capítulo, navegación y prefetch.
+- `src/features/reading/`: capítulo/versículos, selección, crossrefs, Introducción, swipe entre versiones, selector de versión, selector de libro/capítulo, navegación, prefetch y modo Lectura inmersiva (`immersive.ts` + `immersiveCore.ts` + `immersive.css`: capa `immersive` en el historial, toque/swipe capítulo/libro, zoom persistente y salida).
 - `src/features/search/`: input, paginación, highlight y salto a Lectura (worker en `src/workers/`).
 - `src/features/highlights/`: selección custom sin menú nativo (long-press ~400ms + arrastre, overlay `.sel`), MAS flotante propio (6 colores pastel incluido cian, Copiar texto + referencia, Buscar, Marcador y Cerrar; `max-width: calc(100vw - 24px)`) y resaltado por rangos de caracteres `{id, start, end, color}` en IndexedDB `highlights` (`core/highlights.ts` + `core/highlightStore.ts`, migración desde localStorage v2/legacy; versículo completo = `[0, text.length]`). Marcadores/notas de palabra en `core/wordNotes.ts` + almacén `word_notes`. CSS propio en `features/highlights/styles.css`.
 - `src/features/vault/`: UI de notas (`vaultView.ts`), hoja de notas y apertura de Strong desde el vault.

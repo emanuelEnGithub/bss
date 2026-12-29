@@ -329,10 +329,13 @@ await step("8c. Drawer y dock flotante: 5 iconos, selector central y cierre con 
   await page.click("#picker-layer .picker-close");
   await page.waitForFunction(() => !document.getElementById("picker-layer"));
   await page.click("#dock-immersive");
-  await page.waitForSelector("#bottom-sheet.open");
-  assert.match(await page.textContent("#bottom-sheet"), /Próximamente/);
-  await page.click("#bottom-sheet .sheet-close");
-  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
+  await page.waitForSelector("#immersive-layer");
+  await page.waitForSelector("#imm-text .imm-verse");
+  const normalVerses = await page.locator("#verses-container .verse").count();
+  assert.equal(await page.locator("#imm-text .imm-verse").count(), normalVerses);
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.getElementById("immersive-layer"));
+  await page.waitForSelector("#view-lectura.active #verses-container .verse");
 });
 
 await step("9. Notas: guardar por versículo, chip de versión y vista Notas", async () => {

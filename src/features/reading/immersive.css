@@ -1,0 +1,231 @@
+/* Modo Lectura inmersiva: solo texto bíblico a pantalla completa + capa mínima de UI. */
+
+body.immersive-active #view-lectura > .read-header,
+body.immersive-active #view-lectura > .read-subbar,
+body.immersive-active #view-lectura > .read-dock {
+  visibility: hidden;
+}
+
+.imm-root {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--md-surface-container-low);
+  color: var(--md-on-surface);
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.imm-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  padding: calc(58px + var(--safe-top)) 22px calc(104px + var(--safe-bottom));
+}
+
+.imm-text {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  font-family: var(--font-reading);
+  font-size: 20px;
+  line-height: 1.62;
+  letter-spacing: 0.005em;
+  color: var(--md-on-surface);
+  overflow-wrap: break-word;
+  word-break: normal;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.imm-verse {
+  margin: 0 0 0.85em;
+  font-size: 1em;
+}
+
+.imm-verse:last-child {
+  margin-bottom: 0;
+}
+
+.imm-verse-num {
+  display: inline-block;
+  margin-right: 0.42em;
+  font-family: var(--font-ui);
+  font-size: 0.56em;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--md-primary);
+  vertical-align: 0.42em;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.imm-error {
+  margin: 24px 0;
+  text-align: center;
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  color: var(--md-on-surface-variant);
+}
+
+/* Capa mínima de UI: se muestra/oculta con un toque en el centro. */
+
+.imm-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--motion-fast) var(--ease-standard), visibility 0s linear var(--motion-fast);
+}
+
+.imm-ui.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--motion-fast) var(--ease-standard), visibility 0s linear 0s;
+}
+
+.imm-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  padding: calc(14px + var(--safe-top)) 16px 0;
+  pointer-events: none;
+}
+
+.imm-ref {
+  padding: 6px 14px;
+  border-radius: var(--shape-pill);
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  max-width: calc(100vw - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.imm-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px calc(16px + var(--safe-bottom)) 16px;
+  pointer-events: none;
+}
+
+.imm-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: var(--shape-pill);
+  background: var(--md-surface-container);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+.imm-btn,
+.imm-exit {
+  appearance: none;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border-radius: var(--shape-pill);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.imm-btn {
+  background: transparent;
+  color: var(--md-on-surface);
+}
+
+.imm-btn:active:not(:disabled) {
+  background: var(--md-surface-container-high);
+}
+
+.imm-btn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.imm-btn svg,
+.imm-exit svg {
+  width: 24px;
+  height: 24px;
+}
+
+.imm-exit {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: auto;
+}
+
+.imm-exit:active {
+  background: var(--md-primary-container);
+  filter: brightness(1.12);
+}
+
+.imm-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(92px + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 3;
+  max-width: calc(100vw - 32px);
+  padding: 10px 18px;
+  border-radius: var(--shape-pill);
+  background: var(--md-surface-container-highest);
+  color: var(--md-on-surface);
+  font-family: var(--font-ui);
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.imm-toast[hidden] {
+  display: none;
+}
+
+@media (max-width: 360px) {
+  .imm-scroll {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+
+  .imm-bottom {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
