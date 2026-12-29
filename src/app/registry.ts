@@ -1,5 +1,5 @@
 import { escapeHtml } from "./data.ts";
-import { m3Menu } from "../ui/menu.ts";
+import { icon } from "../ui/icons.ts";
 
 /** Registro central de vistas, herramientas, acciones e inicializadores. */
 
@@ -20,14 +20,13 @@ export interface GlobalToolDef {
 export interface VerseToolDef {
   id: string;
   label: string;
-  ico?: string;
+  ico: string;
 }
 
 export type ActionFn = (...args: any[]) => any;
 
 const views = new Map<string, ViewDef>();
 const globalTools: GlobalToolDef[] = [];
-const verseActions: VerseToolDef[] = [];
 const verseTools: VerseToolDef[] = [];
 const actions = new Map<string, ActionFn>();
 const inits: (() => void)[] = [];
@@ -56,15 +55,6 @@ export function getGlobalTools(): GlobalToolDef[] {
   return globalTools.slice();
 }
 
-export function registerVerseAction(action: VerseToolDef): void {
-  assertUnique(verseActions, action.id, "Acción de versículo");
-  verseActions.push(action);
-}
-
-export function getVerseActions(): VerseToolDef[] {
-  return verseActions.slice();
-}
-
 export function registerVerseTool(tool: VerseToolDef): void {
   assertUnique(verseTools, tool.id, "Herramienta de versículo");
   verseTools.push(tool);
@@ -74,20 +64,20 @@ export function getVerseTools(): VerseToolDef[] {
   return verseTools.slice();
 }
 
-/** Menú `+` del versículo seleccionado, en el mismo orden en que se registraron las herramientas. */
-export function renderVerseMenu(segmentId: string): string {
-  const actions = verseActions.map((t) => ({
-    label: t.label,
-    iconName: t.ico || "chat_bubble",
-    attrs: { "data-tool": t.id, "data-segment-id": segmentId },
-  }));
-  const tools = verseTools.map((t, index) => ({
-    label: t.label,
-    iconName: t.ico || "tune",
-    attrs: { "data-tool": t.id, "data-segment-id": segmentId },
-    separatorBefore: index === 0 && actions.length > 0,
-  }));
-  return m3Menu([...actions, ...tools], { label: "Opciones del versículo" });
+/** Fila de herramientas del versículo: botones redondos solo con icono M3 (sin texto). */
+export function renderVerseToolbar(segmentId: string): string {
+  const sid = escapeHtml(segmentId);
+  const items = verseTools
+    .map(
+      (t) =>
+        `<button type="button" class="verse-tool-btn" data-action="tool" data-tool="${escapeHtml(
+          t.id
+        )}" data-segment-id="${sid}" aria-label="${escapeHtml(t.label)}" title="${escapeHtml(
+          t.label
+        )}">${icon(t.ico, { label: t.label })}</button>`
+    )
+    .join("");
+  return `<div class="verse-tools" role="group" aria-label="Herramientas del versículo">${items}</div>`;
 }
 
 export function registerAction(name: string, fn: ActionFn): void {

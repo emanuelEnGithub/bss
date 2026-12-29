@@ -10,6 +10,7 @@
  *   «Traducir todo el bloque» (caché en IndexedDB).
  */
 import { escapeHtml } from "../core/tools.ts";
+import { icon } from "./icons.ts";
 import { skeletonHtml } from "./skeleton.ts";
 import {
   loadCommentaryForVerse,
@@ -122,8 +123,14 @@ export async function openCommentariesSheet(host: SheetHost, ctx: VerseContext):
   let groups: CommentaryEraGroup[] = [];
   let blocks = new Map<string, CommentaryWorkView>();
 
+  const backBtn = `<button type="button" class="lex-back" data-action="back">${icon("arrow_back", { size: 18 })}<span>Volver</span></button>`;
+
   const handler = (e: Event) => {
     const target = e.target as Element;
+    if (target.closest("[data-action='back']")) {
+      host.close?.();
+      return;
+    }
     if (target.closest("[data-action='retry']")) {
       void openCommentariesSheet(host, ctx);
       return;
@@ -156,14 +163,14 @@ export async function openCommentariesSheet(host: SheetHost, ctx: VerseContext):
     if (blocks.size === 0) {
       host.setSheet(
         title,
-        `<div class="sheet-state"><p class="sheet-placeholder">No hay comentarios disponibles para este pasaje.</p></div>${renderPendingNotesHtml(
+        `${backBtn}<div class="sheet-state"><p class="sheet-placeholder">No hay comentarios disponibles para este pasaje.</p></div>${renderPendingNotesHtml(
           groups
         )}`,
         handler
       );
       return;
     }
-    host.setSheet(title, renderCommentariesHtml(groups, sources), handler);
+    host.setSheet(title, `${backBtn}${renderCommentariesHtml(groups, sources)}`, handler);
   } catch (err) {
     if (host.token() !== token) return;
     host.setSheet(

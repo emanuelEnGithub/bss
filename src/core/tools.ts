@@ -24,8 +24,6 @@ export function saveNote(segmentId: string, note: string, ctx?: VerseNoteContext
   scheduleVerseNoteSave(segmentId, note, ctx);
 }
 
-const MENU_TOOL_IDS = ["nota-verso", "similares", "comparar", "strong"];
-
 const TOOLS: ToolDef[] = [
   {
     id: "comentarios",
@@ -58,15 +56,6 @@ const TOOLS: ToolDef[] = [
       </div>`,
   },
   {
-    id: "similares",
-    label: "Versículos similares",
-    type: "sheet",
-    render: (segmentId) =>
-      `<p class="sheet-placeholder">Versículos similares pendientes para ${escapeHtml(
-        segmentId
-      )}.</p>`,
-  },
-  {
     id: "comparar",
     label: "Comparar versiones",
     type: "sheet",
@@ -80,26 +69,15 @@ const TOOLS: ToolDef[] = [
     label: "Strong",
     type: "sheet",
     render: (segmentId) =>
-      `<p class="sheet-placeholder">Índice Strong pendiente para ${escapeHtml(
-        segmentId
-      )}.</p>`,
+      `<p class="sheet-placeholder">Índice Strong pendiente para ${escapeHtml(segmentId)}.</p>`,
   },
 ];
 
-export { TOOLS, MENU_TOOL_IDS };
+export { TOOLS };
 
 export function toolById(id: string): ToolDef | undefined {
   return TOOLS.find((t) => t.id === id);
 }
 
-export function renderMenu(segmentId: string): string {
-  const items = MENU_TOOL_IDS
-    .map((id) => {
-      const t = toolById(id)!;
-      return `<button class="sheet-tool-btn" data-tool="${t.id}" data-segment-id="${segmentId}">${escapeHtml(
-        t.label
-      )}</button>`;
-    })
-    .join("");
-  return `<div class="sheet-tool-list">${items}</div>`;
-}
+// Referencia de tipo para evitar import sin uso si Segment se usa en el futuro.
+export type { Segment };

@@ -27,10 +27,10 @@ import { saveLastRead, recordActivity } from "../../app/prefs.ts";
 import { closeSheet, openSheetView } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import {
-  getVerseActions,
   registerAction,
   registerInit,
   registerView,
+  renderVerseToolbar,
   runAction,
 } from "../../app/registry.ts";
 import { emit, on } from "../../app/bus.ts";
@@ -49,9 +49,11 @@ function verseHlControls(s: Segment): string {
         HL_COLOR_LABELS[c] || c
       )}" style="--hl:${c}"></button>`
   ).join("");
-  return `<div class="verse-hl" role="group" aria-label="Resaltar versículo">${dots}<button type="button" class="chip verse-hl-remove" data-verse-hl-remove="1" data-segment-id="${
+  return `<div class="verse-hl" role="group" aria-label="Resaltar versículo">${dots}<button type="button" class="verse-tool-btn verse-hl-remove" data-verse-hl-remove="1" data-segment-id="${
     s.id
-  }" ${vh ? "" : "disabled"}>Quitar</button></div>`;
+  }" aria-label="Quitar resaltado" title="Quitar resaltado" ${vh ? "" : "disabled"}>${icon("delete", {
+    label: "Quitar resaltado",
+  })}</button></div>`;
 }
 
 function buildVersesHtml(segments: Segment[]): string {
@@ -60,27 +62,18 @@ function buildVersesHtml(segments: Segment[]): string {
     .sort((a, b) => a.number - b.number)
     .map((s) => {
       const selected = s.id === state.selectedSegmentId;
+      // La fila de iconos se mantiene en el DOM con altura reservada para evitar layout shift.
       return `
       <div class="verse ${selected ? "selected" : ""}" data-segment-id="${s.id}">
         <div class="verse-line">
           <span class="verse-number">${s.number}.</span>
           <p class="verse-text">${escapeHtml(s.text)}</p>
         </div>
-        ${
-          selected
-            ? `<div class="verse-xrefs" data-xrefs-verse="${s.number}"></div>
-        <div class="verse-actions">
-          ${getVerseActions().map(
-            (a) => `<button class="chip" data-action="tool" data-tool="${escapeHtml(a.id)}" data-segment-id="${s.id}">${escapeHtml(a.label)}</button>`
-          ).join("")}
+        <div class="verse-xrefs" data-xrefs-verse="${s.number}"${selected ? "" : " hidden"}></div>
+        <div class="verse-actions${selected ? "" : " is-idle"}"${selected ? "" : ' aria-hidden="true"'}>
+          ${renderVerseToolbar(s.id)}
           ${verseHlControls(s)}
-          <button class="chip chip-plus" data-action="tool" data-tool="menu" data-segment-id="${s.id}" aria-label="Más herramientas">${icon(
-            "add",
-            { label: "Más herramientas" }
-          )}</button>
-        </div>`
-            : ""
-        }
+        </div>
       </div>`;
     })
     .join("");
@@ -306,7 +299,7 @@ async function applySelectedCrossrefs(): Promise<void> {
   if (!refs.length) return;
   const box = container.querySelector(".verse.selected .verse-xrefs") as HTMLElement | null;
   if (!box) return;
-  box.innerHTML = `<button type="button" class="xref-toggle" data-action="xref-toggle" aria-expanded="false">Referencias cruzadas (${refs.length}) ${icon(
+  box.innerHTML = `<button type="button" class="xref-toggle" data-action="xref-toggle" aria-expanded="false" title="Referencias">Referencias (${refs.length}) ${icon(
     "expand_more"
   )}</button>
     <div class="xref-list" hidden>${refs
@@ -328,7 +321,7 @@ function onVersesClick(e: Event): void {
       else list.setAttribute("hidden", "");
       xrefToggle.setAttribute("aria-expanded", opening ? "true" : "false");
       xrefToggle.classList.toggle("is-open", opening);
-      xrefToggle.innerHTML = `Referencias cruzadas (${list.children.length}) ${icon(
+      xrefToggle.innerHTML = `Referencias (${list.children.length}) ${icon(
         opening ? "expand_less" : "expand_more"
       )}`;
     }

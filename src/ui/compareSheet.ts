@@ -4,6 +4,7 @@
  * Si una versión no tiene el capítulo, se muestra un aviso y no se diffea nada.
  */
 import { escapeHtml } from "../core/tools.ts";
+import { icon } from "./icons.ts";
 import { diffWords, type DiffPart } from "../core/diff.ts";
 import { loadVersions, loadVersionChapter, type VersionInfo } from "../core/versionLoader.ts";
 import type { Segment } from "../core/types.ts";
@@ -84,8 +85,14 @@ export async function openCompareSheet(
   let picking: "a" | "b" | null = null;
   let token = 0;
 
+  const closeBtn = `<button type="button" class="lex-back" data-cmp-close>${icon("arrow_back", { size: 18 })}<span>Volver</span></button>`;
+
   const handler = (e: Event): void => {
     const target = e.target as Element;
+    if (target.closest("[data-cmp-close]")) {
+      host.close?.();
+      return;
+    }
     if (target.closest("[data-cmp-back]")) {
       picking = null;
       void render();
@@ -111,7 +118,7 @@ export async function openCompareSheet(
   const fail = (message: string): void => {
     host.setSheet(
       title,
-      `<div class="sheet-state sheet-error"><p>${escapeHtml(message)}</p></div>`,
+      `${closeBtn}<div class="sheet-state sheet-error"><p>${escapeHtml(message)}</p></div>`,
       handler
     );
   };
@@ -204,7 +211,7 @@ export async function openCompareSheet(
       })
       .join("");
 
-    host.setSheet(title, `${head}<div class="cmp-list">${rows}</div>`, handler);
+    host.setSheet(title, `${closeBtn}${head}<div class="cmp-list">${rows}</div>`, handler);
   }
 
   void render();

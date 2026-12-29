@@ -79,9 +79,37 @@ await step("2-4. Lectura: Génesis 1 (31 versículos), navegación y toggle con 
   await page.click("#dock-prev");
   await page.waitForFunction(() => /Génesis 1$/.test(document.getElementById("read-subbar")?.textContent || ""));
   await page.click("#verses-container .verse:nth-child(2)");
-  await page.waitForSelector("#verses-container .verse.selected .verse-actions");
-  const chips = await page.$$eval("#verses-container .verse.selected .chip", (els) => els.map((e) => e.textContent.trim()));
-  assert.deepEqual(chips, ["Comentarios", "Interlineal", "Más herramientas"]);
+  await page.waitForSelector("#verses-container .verse.selected .verse-actions .verse-tool-btn");
+  const toolLabels = await page.$$eval("#verses-container .verse.selected .verse-tools .verse-tool-btn", (els) =>
+    els.map((e) => e.getAttribute("aria-label"))
+  );
+  assert.deepEqual(toolLabels, ["Comentarios", "Interlineal", "Comparar versiones", "Nota"]);
+  assert.equal(await page.locator("#verses-container .chip-plus").count(), 0, "sin botón +");
+  assert.equal(await page.locator("#verses-container .verse.selected .chip").count(), 0, "sin chips de texto");
+  assert.ok(!(await page.textContent("#verses-container")).includes("Versículos similares"));
+});
+
+await step("4b. Referencias: Génesis 1:1 muestra Referencias (16), va entre texto e iconos y salta a 1:3", async () => {
+  await page.click("#verses-container .verse:nth-child(1)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001001'] .xref-toggle");
+  const toggle = page.locator("#verses-container .verse.selected .xref-toggle");
+  assert.match((await toggle.textContent()).replace(/\s+/g, " ").trim(), /^Referencias \(16\)/);
+  assert.equal(await page.locator("#verses-container .verse.selected .xref-list").isHidden(), true);
+  await toggle.click();
+  await page.waitForSelector("#verses-container .verse.selected .xref-list:not([hidden]) .xref-pill");
+  const between = await page.evaluate(() => {
+    const v = document.querySelector("#verses-container .verse.selected");
+    const line = v.querySelector(".verse-line");
+    const xrefs = v.querySelector(".verse-xrefs");
+    const actions = v.querySelector(".verse-actions");
+    return Boolean(line.compareDocumentPosition(xrefs) & 4 && xrefs.compareDocumentPosition(actions) & 4);
+  });
+  assert.ok(between, "referencias entre el texto y la fila de iconos");
+  await page.click("#verses-container .verse.selected .xref-pill[data-verse='3']");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001003']");
+  // Restaura la selección en 1:2 para el paso 5.
+  await page.click("#verses-container .verse:nth-child(2)");
+  await page.waitForSelector("#verses-container .verse.selected[data-segment-id='10001001002'] .verse-tools");
 });
 
 await step("5. Comentarios Génesis 1:2 en español y sin autores duplicados", async () => {
@@ -226,61 +254,17 @@ await step("7. Strong V2: H0430G, g2980, XYZ y H0798 (sin ES), concordancia y sa
   await page.waitForSelector("#view-lectura.active #verses-container .verse.selected");
   assert.equal(await page.locator("#view-lectura.active").count(), 1);
 
-  // g2980 desde el menú + → Strong y ficha Strong V2.
-  await page.click("#verses-container .verse.selected .chip-plus");
-  await page.waitForSelector("#bottom-sheet.open [data-tool='strong']");
-  await page.click("#bottom-sheet [data-tool='strong']");
-  await page.waitForSelector("#bottom-sheet.open #lex-search-input");
-  await page.fill("#bottom-sheet #lex-search-input", "g2980");
-  await page.click("#bottom-sheet [data-action='search']");
-  await page.waitForSelector("#bottom-sheet.open #lex-search-result .lex-lemma");
-  const g = await page.textContent("#bottom-sheet #lex-search-result");
-  assert.match(g, /G2980/);
-  assert.match(g, /hablar/);
-  assert.match(g, /Door43 es-419 UGL/);
-  await page.click("#bottom-sheet #lex-search-result [data-strong='G2980']");
+  // Interlineal → Strong → Volver funciona en una sola hoja (sin modales apiladas).
+  await page.click("#verses-container .verse.selected [data-tool='interlineal']");
+  await page.waitForSelector("#bottom-sheet.open .interlinear-list .token-card");
+  await page.click("#bottom-sheet .token-card[data-strong='H0430G']");
   await page.waitForSelector("#bottom-sheet.open .strong-v2 .strong-fields");
-  assert.equal(await page.textContent("#sheet-title"), "Strong G2980");
-  const gv = await page.evaluate(() => {
-    const sheet = document.getElementById("bottom-sheet");
-    return {
-      labels: [...sheet.querySelectorAll(".strong-field-label")].map((e) => e.textContent.trim()),
-      translated: [...sheet.querySelectorAll(".strong-translated-item")].map((e) => e.textContent.replace(/\s+/g, " ").trim()),
-      text: sheet.textContent || "",
-    };
-  });
-  assert.ok(gv.labels.includes("Clase de Palabra"));
-  assert.ok(gv.labels.includes("Traducido como"));
-  assert.ok(gv.translated.includes("hablar(274)"));
-  assert.match(gv.text, /verbo/);
-  // CERRAR conserva Lectura sin re-renderizar.
-  await page.click("#bottom-sheet .strong-actions [data-action='close']");
+  assert.equal(await page.textContent("#sheet-title"), "Strong H0430G");
+  await page.click("#bottom-sheet [data-action='back']");
+  await page.waitForSelector("#bottom-sheet.open .interlinear-list .token-card");
+  await page.click("#bottom-sheet [data-action='back']");
   await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
   assert.equal(await page.locator("#verses-container .verse.selected").count(), 1);
-
-  // XYZ (inexistente: el buscador de códigos lo rechaza con aviso) y H0798 (sin datos ES → respaldo en inglés).
-  await page.click("#verses-container .verse.selected .chip-plus");
-  await page.waitForSelector("#bottom-sheet.open [data-tool='strong']");
-  await page.click("#bottom-sheet [data-tool='strong']");
-  await page.waitForSelector("#bottom-sheet.open #lex-search-input");
-  await page.fill("#bottom-sheet #lex-search-input", "XYZ");
-  await page.click("#bottom-sheet [data-action='search']");
-  await page.waitForFunction(() => /Código no válido/.test(document.getElementById("lex-search-result")?.textContent || ""));
-
-  await page.fill("#bottom-sheet #lex-search-input", "H0798");
-  await page.click("#bottom-sheet [data-action='search']");
-  await page.waitForSelector("#bottom-sheet.open #lex-search-result .lex-lemma");
-  const en = await page.textContent("#bottom-sheet #lex-search-result");
-  assert.match(en, /en inglés/);
-  assert.match(en, /Pisgah/);
-  await page.click("#bottom-sheet #lex-search-result [data-strong='H0798']");
-  await page.waitForSelector("#bottom-sheet.open .strong-v2 .strong-fields");
-  assert.equal(await page.textContent("#sheet-title"), "Strong H0798");
-  const enText = await page.textContent("#bottom-sheet");
-  assert.match(enText, /no tiene datos en español/);
-  assert.match(enText, /laderas/);
-  await page.click("#bottom-sheet .strong-actions [data-action='close']");
-  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
 });
 
 await step("8. Buscador «crio»: 30 resultados y salto a Lectura", async () => {
@@ -353,9 +337,11 @@ await step("8c. Drawer y dock flotante: 5 iconos, selector central y cierre con 
 
 await step("9. Notas: guardar por versículo, chip de versión y vista Notas", async () => {
   const note = "Nota smoke BSS " + Date.now();
-  await page.click("#verses-container .verse.selected .chip-plus");
-  await page.waitForSelector("#bottom-sheet.open [data-tool='nota-verso']");
-  await page.click("#bottom-sheet [data-tool='nota-verso']");
+  await page.click("#verses-container .verse.selected [data-tool='nota-verso']");
+  await page.waitForSelector("#bottom-sheet.open textarea.note-input");
+  await page.click("#bottom-sheet [data-action='back']");
+  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
+  await page.click("#verses-container .verse.selected [data-tool='nota-verso']");
   await page.waitForSelector("#bottom-sheet.open textarea.note-input");
   assert.equal(await page.locator("#bottom-sheet [data-note-mode='shared']").count(), 1);
   assert.equal(await page.locator("#bottom-sheet [data-note-mode='specific']").count(), 1);

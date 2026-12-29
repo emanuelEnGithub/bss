@@ -870,8 +870,8 @@ mark.phrase-mark[data-color="purple"] {
   appearance: none;
   border: 1px solid rgba(0, 0, 0, 0.22);
   border-radius: 50%;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   flex: 0 0 auto;
   background: var(--hl, #facc15);
@@ -995,14 +995,54 @@ mark.phrase-mark[data-color="purple"] {
 
 .verse-actions {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
   overflow-x: auto;
-  padding: 8px 0 2px 28px;
+  padding: 4px 0 4px 28px;
   scrollbar-width: none;
 }
 
 .verse-actions::-webkit-scrollbar {
   display: none;
+}
+
+/* Fila reservada en versículos no seleccionados: visible: hidden evita layout shift. */
+.verse-actions.is-idle {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.verse-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.verse-tool-btn {
+  appearance: none;
+  border: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  flex: 0 0 auto;
+  border-radius: var(--shape-pill);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.verse-tool-btn:active {
+  filter: brightness(0.92);
+}
+
+.verse-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .chip {
@@ -1024,12 +1064,11 @@ mark.phrase-mark[data-color="purple"] {
   overflow: hidden;
 }
 
-.chip-plus {
-  width: 36px;
-  padding: 0;
-  background: var(--md-primary);
-  color: var(--md-on-primary);
-  font-size: 1.1rem;
+.sheet-tool-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 4px;
 }
 
 .reading-error {
@@ -2016,7 +2055,8 @@ mark.phrase-mark[data-color="purple"] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 44px;
+  min-height: 48px;
+  min-width: 48px;
   padding: 0 14px 0 10px;
   border: none;
   border-radius: var(--shape-pill);
@@ -3171,6 +3211,7 @@ button.note-item {
   padding: 4px 0 0 28px;
 }
 
+.verse-xrefs[hidden],
 .verse-xrefs:empty {
   display: none;
 }
@@ -3182,7 +3223,11 @@ button.note-item {
   color: var(--md-primary);
   font-size: 0.78rem;
   font-weight: 600;
-  padding: 4px 0;
+  min-height: 48px;
+  padding: 0 4px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   cursor: pointer;
 }
 
@@ -3201,9 +3246,12 @@ button.note-item {
   appearance: none;
   border: none;
   border-radius: var(--shape-pill);
-  padding: 6px 10px;
+  min-height: 48px;
+  padding: 0 14px;
   font-size: 0.75rem;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
   background: var(--md-secondary-container);
   color: var(--md-on-secondary-container);
   cursor: pointer;

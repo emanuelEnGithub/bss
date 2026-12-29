@@ -3,6 +3,7 @@
  * Reciben un SheetHost desde la app (src/app/sheet.ts) para pintar el contenido en la hoja inferior existente.
  */
 import { escapeHtml } from "../core/tools.ts";
+import { icon } from "./icons.ts";
 import { skeletonHtml } from "./skeleton.ts";
 import {
   canonicalStrongCode,
@@ -40,8 +41,7 @@ export interface SheetHost {
   close?: () => void;
 }
 
-const ICON_BACK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 5l-7 7 7 7" /></svg>`;
-const ICON_SEARCH = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></svg>`;
+const ICON_SEARCH = icon("search", { size: 18 });
 
 const HEBREW_RE = /[\u0590-\u05FF]/;
 
@@ -52,7 +52,7 @@ function langAttrs(text: string): { cls: string; attr: string } {
 }
 
 function backButtonHtml(label: string): string {
-  return `<button type="button" class="lex-back" data-action="back">${ICON_BACK}<span>${escapeHtml(label)}</span></button>`;
+  return `<button type="button" class="lex-back" data-action="back">${icon("arrow_back", { size: 18 })}<span>${escapeHtml(label)}</span></button>`;
 }
 
 function errorHtml(message: string, extra = ""): string {
@@ -77,8 +77,10 @@ export async function openInterlinearSheet(host: SheetHost, ctx: VerseContext): 
     if (!verse || verse.words.length === 0) {
       host.setSheet(
         title,
-        `<div class="sheet-state"><p class="sheet-placeholder">Interlineal no disponible para este versículo.</p></div>`,
-        () => {}
+        `<div class="lexicon-detail">${backButtonHtml("Volver")}<div class="sheet-state"><p class="sheet-placeholder">Interlineal no disponible para este versículo.</p></div></div>`,
+        (e) => {
+          if ((e.target as Element).closest("[data-action='back']")) host.close?.();
+        }
       );
       return;
     }
@@ -87,11 +89,14 @@ export async function openInterlinearSheet(host: SheetHost, ctx: VerseContext): 
     if (host.token() !== token) return;
     host.setSheet(
       title,
-      errorHtml(
+      `<div class="lexicon-detail">${backButtonHtml("Volver")}${errorHtml(
         "No se pudo cargar el interlineal.",
         `<button type="button" class="action-pill action-primary" data-action="retry">Reintentar</button>`
-      ),
-      retryHandler
+      )}</div>`,
+      (e) => {
+        if ((e.target as Element).closest("[data-action='back']")) host.close?.();
+        else retryHandler(e);
+      }
     );
   }
 }
@@ -99,11 +104,15 @@ export async function openInterlinearSheet(host: SheetHost, ctx: VerseContext): 
 function showInterlinearTokens(host: SheetHost, ctx: VerseContext, verse: InterlinearVerse) {
   const title = `Interlineal — ${ctx.ref}`;
   const handler = (e: Event) => {
+    if ((e.target as Element).closest("[data-action='back']")) {
+      host.close?.();
+      return;
+    }
     const el = (e.target as Element).closest("[data-strong]");
     const code = el?.getAttribute("data-strong");
     if (code) showStrongDetail(host, code, () => showInterlinearTokens(host, ctx, verse));
   };
-  host.setSheet(title, tokensHtml(verse), handler);
+  host.setSheet(title, `<div class="lexicon-detail interlinear-detail">${backButtonHtml("Volver")}${tokensHtml(verse)}</div>`, handler);
 }
 
 function glossHtml(gloss: string, lang?: "es" | "en"): string {
