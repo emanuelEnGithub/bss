@@ -65,7 +65,7 @@ Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlinea
 
 Helpers: `subscribe(listener)` / `notifyState(key)`, `setCurrentView`, `setCurrentVersionId`, `setSelectedSegmentId`, `bumpSheetToken`, `storedVersionId`.
 
-Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`, `study-suite-theme`, `study-suite-fontsize`, `study-suite-version`. La caché IndexedDB `kv` se limpia desde Ajustes; las notas del vault se conservan. `?debug=1` activa Diagnóstico en el menú de Opciones.
+Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`, `study-suite-theme`, `study-suite-fontsize`, `study-suite-immersive-fontsize`, `study-suite-version`. La caché IndexedDB `kv` se limpia desde Ajustes; las notas del vault se conservan. `?debug=1` activa Diagnóstico en el menú de Opciones.
 
 ## Eventos del bus (`src/app/bus.ts`)
 
@@ -79,7 +79,7 @@ Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handl
 
 ## Acciones registradas (registry)
 
-- Lectura: `reading:open`, `reading:goToChapter`, `reading:navigate`, `reading:load`.
+- Lectura: `reading:open`, `reading:goToChapter`, `reading:navigate`, `reading:load`, `reading:immersive`.
 - Herramientas: `tools:open`, `tools:openTools`, `tools:readingMenu`, `tools:strongByCode`.
 - Buscador: `search:open`.
 - Notas: `vault:open`, `vault:newNote`, `vault:openVerseNote`.
@@ -101,7 +101,7 @@ Usados por CSS, tests o smoke; NO renombrar:
 
 ## Mapa de features
 
-- `src/features/reading/`: capítulo/versículos, selección, crossrefs, Introducción, swipe entre versiones, selector de versión, selector de libro/capítulo, navegación y prefetch.
+- `src/features/reading/`: capítulo/versículos, selección, crossrefs, Introducción, swipe entre versiones, selector de versión, selector de libro/capítulo, navegación, prefetch y modo Lectura inmersiva (`immersive.ts` + `immersiveCore.ts` + `immersive.css`: capa `immersive` en el historial, toque/swipe capítulo/libro, zoom persistente y salida).
 - `src/features/search/`: input, paginación, highlight y salto a Lectura (worker en `src/workers/`).
 - `src/features/highlights/`: selección nativa, MAS (6 colores, Copiar texto + referencia, Citar en Markdown, Quitar específico) y resaltados múltiples por versículo (uno de versículo y varios de frase) en `core/highlights.ts` + `core/highlightStore.ts`. En Android WebView el menú nativo de selección puede seguir apareciendo: no se fuerza su bloqueo; el MAS es fijo abajo centrado (`max-width: calc(100vw - 24px)`) para no solaparse.
 - `src/features/vault/`: UI de notas (`vaultView.ts`), hoja de notas y apertura de Strong desde el vault.

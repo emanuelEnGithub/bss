@@ -8,6 +8,7 @@ import { loadHighlightsFor } from "../../core/highlightStore.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
 import { openPicker } from "./picker.ts";
+import { openImmersive } from "./immersive.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
 import {
   escapeHtml,
@@ -528,20 +529,6 @@ function initChapterSwipe(): void {
   });
 }
 
-/* ---------- Lectura inmersiva (placeholder, se implementa en Etapa 5) ---------- */
-
-function openImmersivePlaceholder(): void {
-  openSheetView(
-    "Lectura inmersiva",
-    `<p class="sheet-placeholder">Próximamente: lectura inmersiva.</p>`,
-    {
-      click: (e) => {
-        if ((e.target as Element).closest("[data-action='close']")) closeSheet();
-      },
-    }
-  );
-}
-
 async function navigateToVerse(file: string, chapter: number, target: string | number | null): Promise<void> {
   await openInReading(file, chapter, target);
 }
@@ -561,7 +548,7 @@ export function register(): void {
     navigateToVerse(file, chapter, target)
   );
   registerAction("reading:load", () => cargarLectura());
-  registerAction("reading:immersive", () => openImmersivePlaceholder());
+  registerAction("reading:immersive", () => openImmersive({ goToChapter }));
   registerInit(initReading);
   on("versions:loaded", () => {
     const entry = state.selectedBookFile ? bookEntry(state.selectedBookFile) : undefined;
