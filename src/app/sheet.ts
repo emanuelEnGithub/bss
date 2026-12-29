@@ -65,6 +65,9 @@ export function closeSheet(): void {
   if (!isReplayingBack()) closeLayerFromUi("sheet");
 }
 
+// El atrás del sistema/navegador cierra la hoja abierta.
+registerLayerCloser("sheet", () => closeSheet());
+
 function showPassageUnavailable(): void {
   openSheetView(
     "Pasaje no disponible",
