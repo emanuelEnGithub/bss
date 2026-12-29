@@ -22,6 +22,8 @@ import {
   complexityLabel,
   ensureVersions,
   loadChapter,
+  passageUnavailableMessage,
+  resolveSegmentIdByNumber,
 } from "../../app/data.ts";
 import { saveLastRead, recordActivity } from "../../app/prefs.ts";
 import { closeSheet, openSheetView } from "../../app/sheet.ts";
@@ -203,8 +205,8 @@ async function goToChapter(
       if (byIdHint) resolvedSegmentId = byIdHint.id;
     }
     if (!resolvedSegmentId && targetVerse !== null) {
-      const byVerse = segments.find((s) => s.number === targetVerse);
-      if (byVerse) resolvedSegmentId = byVerse.id;
+      // El id cambia entre versiones (BES, RV1865, Oso, VBL, BLM): se resuelve por número.
+      resolvedSegmentId = await resolveSegmentIdByNumber(file, chapter, targetVerse, versionAtStart);
     }
     state.selectedSegmentId = resolvedSegmentId;
     const introHtml = intro
@@ -226,6 +228,18 @@ async function goToChapter(
       if (!state.chapterCache.has(key)) {
         loadChapter(next.file, next.chapter, versionAtStart).catch(() => {});
       }
+    }
+
+    if (targetVerse !== null && !resolvedSegmentId) {
+      openSheetView(
+        "Pasaje no disponible",
+        `<p class="sheet-placeholder">${escapeHtml(passageUnavailableMessage(versionAtStart))}</p>`,
+        {
+          click: (e) => {
+            if ((e.target as Element).closest("[data-action='close']")) closeSheet();
+          },
+        }
+      );
     }
 
     const canvas = byId("reading-canvas");
@@ -642,8 +656,8 @@ function openChaptersPanel(anchor: HTMLElement, file: string): void {
   });
 }
 
-async function navigateToVerse(file: string, chapter: number, segId: string | null): Promise<void> {
-  await openInReading(file, chapter, segId);
+async function navigateToVerse(file: string, chapter: number, target: string | number | null): Promise<void> {
+  await openInReading(file, chapter, target);
 }
 export function register(): void {
   registerView({ id: "lectura" });
@@ -657,8 +671,8 @@ export function register(): void {
     (file: string, chapter: number, target: string | number | null = null) =>
       goToChapter(file, chapter, target)
   );
-  registerAction("reading:navigate", (file: string, chapter: number, segId: string | null) =>
-    navigateToVerse(file, chapter, segId)
+  registerAction("reading:navigate", (file: string, chapter: number, target: string | number | null) =>
+    navigateToVerse(file, chapter, target)
   );
   registerAction("reading:load", () => cargarLectura());
   registerInit(initReading);

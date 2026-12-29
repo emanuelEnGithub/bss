@@ -121,7 +121,8 @@ async function openRandomVerse(): Promise<void> {
     const segments = await loadChapter(book.file, chapter);
     const seg = segments[Math.floor(Math.random() * segments.length)];
     showView("lectura");
-    await runAction("reading:goToChapter", book.file, chapter, seg ? seg.id : null);
+    // Número de versículo (no id): los ids cambian entre versiones.
+    await runAction("reading:goToChapter", book.file, chapter, seg ? seg.number : null);
   } catch (err) {
     console.error(err);
     showToastSheet("Texto aleatorio", `<p class="sheet-placeholder">No se pudo abrir un texto aleatorio: ${escapeHtml(String((err as Error).message || err))}</p>`);
@@ -145,7 +146,7 @@ function initHome(): void {
   byId("hero-read-btn")?.addEventListener("click", () => {
     const v = heroVerse();
     const parsed = parseIndexReference(v.id);
-    void runAction("reading:open", v.file, v.chapter, parsed?.verse ?? v.id);
+    void runAction("reading:open", v.file, v.chapter, parsed?.verse ?? null);
   });
 }
 

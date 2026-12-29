@@ -99,8 +99,40 @@ export function versionInfo(id: string = state.currentVersionId): VersionInfo | 
   return state.versions.find((v) => v.id === id);
 }
 
-export function versionLabel(): string {
-  return versionInfo()?.shortName || "RV1909";
+export function versionLabel(versionId: string = state.currentVersionId): string {
+  return versionInfo(versionId)?.shortName || "RV1909";
+}
+
+/** Aviso claro cuando la versión actual no trae el pasaje pedido. */
+export function passageUnavailableMessage(versionId: string = state.currentVersionId): string {
+  return `Este pasaje no está disponible en ${versionLabel(versionId)}`;
+}
+
+/** Busca el id de segmento por número de versículo dentro de un capítulo ya cargado. */
+export function findSegmentIdByNumber(segments: Segment[], verse: number): string | null {
+  if (!Number.isFinite(verse) || verse < 1) return null;
+  return segments.find((s) => s.number === verse)?.id ?? null;
+}
+
+/**
+ * Id real de segmento para un número de versículo en la versión pedida (con caché de capítulo).
+ * Los ids cambian entre versiones (RV1909 solo cifras, BES/RV1865/Oso/VBL/BLM con prefijo),
+ * así que nunca se debe asumir el id de otra versión.
+ */
+export async function resolveSegmentIdByNumber(
+  bookFile: string,
+  chapter: number,
+  verse: number,
+  versionId: string = state.currentVersionId,
+  loader: (file: string, chapter: number, versionId: string) => Promise<Segment[]> = loadChapter
+): Promise<string | null> {
+  if (!Number.isFinite(verse) || verse < 1) return null;
+  try {
+    const segments = await loader(bookFile, chapter, versionId);
+    return findSegmentIdByNumber(segments, verse);
+  } catch {
+    return null;
+  }
 }
 
 export function complexityLabel(complexity: string): string {

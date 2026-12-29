@@ -1,6 +1,14 @@
-import { scheduleVerseNoteSave, flushVault } from "../core/vault/store.ts";
+import { scheduleVerseNoteSave, flushVault, getVerseNoteText } from "../core/vault/store.ts";
 import type { SheetHost } from "../ui/interlinearSheet.ts";
-import { byId, bookEntry, loadChapter, verseNoteContext } from "./data.ts";
+import {
+  byId,
+  bookEntry,
+  escapeHtml,
+  passageUnavailableMessage,
+  resolveSegmentIdByNumber,
+  verseNoteContext,
+} from "./data.ts";
+import { closeLayerFromUi, isReplayingBack, layerStack, pushLayer, registerLayerCloser } from "./history.ts";
 import { runAction } from "./registry.ts";
 import { bumpSheetToken, state } from "./state.ts";
 
@@ -31,16 +39,22 @@ export function openSheetView(title: string, html: string, handlers?: SheetHandl
   sheet.classList.remove("sheet-full");
   sheet.classList.add("open");
   sheet.setAttribute("aria-hidden", "false");
+  // Reabrir el mismo host (cambio de contenido) no apila otra capa de historial.
+  if (layerStack.peek()?.layer !== "sheet") pushLayer("sheet", title);
 }
 
 export function closeSheet(): void {
   bumpSheetToken();
   // Vuelca ya lo escrito en la nota del versículo (aunque no se haya cumplido el debounce).
+  // Un textarea sin cambios no guarda nada: un versículo sin nota no crea una nota vacía.
   byId("sheet-body")
     ?.querySelectorAll<HTMLTextAreaElement>("textarea[data-segment-id]")
     .forEach((ta) => {
       const segId = ta.getAttribute("data-segment-id");
-      if (segId) scheduleVerseNoteSave(segId, ta.value, verseNoteContext(segId));
+      if (!segId) return;
+      const ctx = verseNoteContext(segId);
+      if (ta.value === getVerseNoteText(segId, ctx)) return;
+      scheduleVerseNoteSave(segId, ta.value, ctx);
     });
   void flushVault();
   const sheet = byId("bottom-sheet");
@@ -48,14 +62,31 @@ export function closeSheet(): void {
   sheet.classList.remove("sheet-full");
   sheet.classList.remove("open");
   sheet.setAttribute("aria-hidden", "true");
+  if (!isReplayingBack()) closeLayerFromUi("sheet");
+}
+
+function showPassageUnavailable(): void {
+  openSheetView(
+    "Pasaje no disponible",
+    `<p class="sheet-placeholder">${escapeHtml(passageUnavailableMessage())}</p>`,
+    {
+      click: (e) => {
+        if ((e.target as Element).closest("[data-action='close']")) closeSheet();
+      },
+    }
+  );
 }
 
 async function openVerseFromConcordance(file: string, chapter: number, verse: number): Promise<void> {
   try {
-    const segments = await loadChapter(file, chapter);
-    const seg = segments.find((s) => s.number === verse);
+    // Se salta por número: el id de segmento cambia entre versiones.
+    const segId = await resolveSegmentIdByNumber(file, chapter, verse);
     closeSheet();
-    await runAction("reading:open", file, chapter, seg ? seg.id : null);
+    if (!segId) {
+      showPassageUnavailable();
+      return;
+    }
+    await runAction("reading:open", file, chapter, verse);
   } catch (err) {
     console.error(err);
   }

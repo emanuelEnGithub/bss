@@ -3,6 +3,7 @@ import {
   createVaultNote,
   ensureVaultLoaded,
   flushVault,
+  getVerseNoteText,
   getVerseNotes,
   listVaultNotes,
   saveVaultNoteNow,
@@ -36,23 +37,29 @@ async function openVerseNoteInVault(segmentId: string): Promise<void> {
   await ensureVaultLoaded();
   const ta = byId("sheet-body")?.querySelector<HTMLTextAreaElement>("textarea[data-segment-id]");
   const ctx = verseNoteContext(segmentId);
-  if (ta) scheduleVerseNoteSave(segmentId, ta.value, ctx);
-  await flushVault();
-  const { shared, specific, verseKey } = getVerseNotes(segmentId, ctx);
-  let note = specific || shared;
-  if (!note) {
-    const ref = refFromSegmentId(segmentId);
-    note = verseKey
-      ? await saveVaultNoteNow({
-          id: sharedVerseNoteId(verseKey),
-          verseKey,
-          versionId: null,
-          title: ref || segmentId,
-          ref: ref || undefined,
-          bodyMd: ta?.value || "",
-        })
-      : await createVaultNote({ title: ref || segmentId, ref: ref || undefined, bodyMd: ta?.value || "" });
+  // Solo se vuelca texto cambiado. Un textarea vacío no borra la nota existente ni crea una nota vacía.
+  const draft = ta && ta.value !== getVerseNoteText(segmentId, ctx) ? ta.value : null;
+  if (draft !== null) {
+    scheduleVerseNoteSave(segmentId, draft, ctx);
+    await flushVault();
   }
+  const { shared, specific, verseKey } = getVerseNotes(segmentId, ctx);
+  const existing = specific || shared;
+  if (existing) {
+    openNotesView(existing.id);
+    return;
+  }
+  const ref = refFromSegmentId(segmentId);
+  const note = verseKey
+    ? await saveVaultNoteNow({
+        id: sharedVerseNoteId(verseKey),
+        verseKey,
+        versionId: null,
+        title: ref || segmentId,
+        ref: ref || undefined,
+        bodyMd: draft ?? "",
+      })
+    : await createVaultNote({ title: ref || segmentId, ref: ref || undefined, bodyMd: draft ?? "" });
   openNotesView(note.id);
 }
 

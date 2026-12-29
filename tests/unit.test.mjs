@@ -653,3 +653,77 @@ test("resaltados de frase: normaliza offsets, quita solapes y parte el texto", (
     { text: "def", color: null },
   ]);
 });
+
+/* ---------- Capy M1: salto por número de versículo entre versiones ---------- */
+import { findSegmentIdByNumber, resolveSegmentIdByNumber } from "../src/app/data.ts";
+import { LayerStack } from "../src/app/history.ts";
+
+const rvSegments = [
+  { id: "10001001001", ref: "Génesis 1:1", text: "En el principio", number: 1 },
+  { id: "10001001002", ref: "Génesis 1:2", text: "Y la tierra", number: 2 },
+];
+const besSegments = [
+  { id: "bes-01-1-1", ref: "Génesis 1:1", text: "En el principio", number: 1 },
+  { id: "bes-01-1-2", ref: "Génesis 1:2", text: "La tierra", number: 2 },
+];
+
+test("M1: el id de segmento cambia entre RV1909 y BES y se resuelve por número", async () => {
+  assert.equal(findSegmentIdByNumber(rvSegments, 1), "10001001001");
+  assert.equal(findSegmentIdByNumber(besSegments, 1), "bes-01-1-1");
+  assert.notEqual(findSegmentIdByNumber(rvSegments, 1), findSegmentIdByNumber(besSegments, 1));
+  // El id RV1909 no existe en BES: nunca se debe usar para seleccionar.
+  assert.equal(findSegmentIdByNumber(besSegments, 99), null);
+  assert.equal(findSegmentIdByNumber(rvSegments, 0), null);
+
+  const loader = async (_file, _chapter, versionId) => (versionId === "bes" ? besSegments : rvSegments);
+  assert.equal(await resolveSegmentIdByNumber("01", 1, 1, "rv1909", loader), "10001001001");
+  assert.equal(await resolveSegmentIdByNumber("01", 1, 1, "bes", loader), "bes-01-1-1");
+  assert.equal(await resolveSegmentIdByNumber("01", 1, 7, "bes", loader), null);
+});
+
+test("M1: versión sin el libro (carga fallida) devuelve null sin lanzar", async () => {
+  const failing = async () => {
+    throw new Error("404");
+  };
+  assert.equal(await resolveSegmentIdByNumber("01", 1, 1, "bes", failing), null);
+});
+
+test("M1: concordancia, crossref y wikilink saltan por número en BES", async () => {
+  const loader = async () => besSegments;
+  // Concordancia / crossref: (libro, capítulo, versículo) → id real de la versión.
+  assert.equal(await resolveSegmentIdByNumber("01", 1, 2, "bes", loader), "bes-01-1-2");
+  // Wikilink [[Gn 1:1]] → parseRefTarget → salto por número.
+  const ref = parseRefTarget("Gn 1:1");
+  assert.ok(ref);
+  assert.equal(ref.book.file, "01");
+  assert.equal(ref.chapter, 1);
+  assert.equal(ref.verse, 1);
+  assert.equal(await resolveSegmentIdByNumber(ref.book.file, ref.chapter, ref.verse, "bes", loader), "bes-01-1-1");
+});
+
+/* ---------- H-01: pila de capas para el botón atrás ---------- */
+test("H-01: la pila apila, mira y saca capas en orden LIFO", () => {
+  const stack = new LayerStack();
+  assert.equal(stack.size(), 0);
+  assert.equal(stack.peek(), null);
+  assert.equal(stack.pop(), null);
+
+  stack.push({ layer: "view", id: "home" });
+  stack.push({ layer: "sheet", id: "Herramientas" });
+  stack.push({ layer: "dropdown", id: "Elegir libro" });
+  assert.equal(stack.size(), 3);
+  assert.deepEqual(stack.peek(), { layer: "dropdown", id: "Elegir libro" });
+
+  assert.deepEqual(stack.pop(), { layer: "dropdown", id: "Elegir libro" });
+  assert.equal(stack.size(), 2);
+
+  // Cierre por ✕/Escape/tap fuera: quita solo la capa indicada.
+  assert.deepEqual(stack.removeTop("view"), { layer: "view", id: "home" });
+  assert.equal(stack.size(), 1);
+  assert.equal(stack.removeTop("view"), null);
+  assert.deepEqual(stack.peek(), { layer: "sheet", id: "Herramientas" });
+
+  stack.clear();
+  assert.equal(stack.size(), 0);
+  assert.equal(stack.peek(), null);
+});

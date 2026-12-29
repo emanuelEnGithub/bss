@@ -57,7 +57,7 @@ function renderSearchResults(): void {
   const shown = state.searchResults.slice(0, state.searchVisibleCount);
   let html = shown
     .map(
-      (r) => `<button type="button" class="m3-card search-result" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-segment="${r.id}">
+      (r) => `<button type="button" class="m3-card search-result" data-file="${r.bookFile}" data-chapter="${r.chapter}" data-verse="${r.number}">
       <span class="search-ref">${escapeHtml(r.ref)}</span>
       <span class="search-text">${highlightMatch(r.text, state.searchQuery)}</span>
     </button>`
@@ -82,9 +82,10 @@ function onSearchResultsClick(e: MouseEvent): void {
   if (!card) return;
   const file = card.getAttribute("data-file");
   const chapter = parseInt(card.getAttribute("data-chapter") || "", 10);
-  const segId = card.getAttribute("data-segment");
+  const verse = parseInt(card.getAttribute("data-verse") || "", 10);
   if (file && Number.isFinite(chapter)) {
-    void runAction("reading:navigate", file, chapter, segId || null);
+    // Se salta por número de versículo: el id guardado es de RV1909.
+    void runAction("reading:navigate", file, chapter, Number.isFinite(verse) ? verse : null);
   }
 }
 

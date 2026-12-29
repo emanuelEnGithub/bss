@@ -754,7 +754,7 @@ function showTriggerSheet(seq: number, match: TriggerMatch, items: TriggerSugges
       )
       .join("");
   }
-  pop.innerHTML = `<div class="trigger-head"><span class="trigger-head-title">${hint}</span><button type="button" class="trigger-close" data-trigger-close aria-label="Cerrar sugerencias">✕</button></div>
+  pop.innerHTML = `<div class="trigger-head"><span class="trigger-head-title">${hint}</span><button type="button" class="trigger-close" data-trigger-close aria-label="Cerrar sugerencias">${icon("close")}</button></div>
     <div class="trigger-list" role="listbox">${body}</div>`;
   pop.hidden = false;
   positionTriggerPopover();

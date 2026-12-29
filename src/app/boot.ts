@@ -4,6 +4,7 @@ import { ensureBooks, ensureVersions } from "./data.ts";
 import { registerModules } from "./modules.ts";
 import { initFont, initTheme } from "./prefs.ts";
 import { runAction, runInits } from "./registry.ts";
+import { initHistory } from "./history.ts";
 import { initSheetChrome } from "./sheet.ts";
 import { state } from "./state.ts";
 import { ensureIconSprite } from "../ui/icons.ts";
@@ -13,6 +14,7 @@ export function initApp(): void {
   initTheme();
   initFont();
   initSheetChrome();
+  initHistory();
   registerModules();
   runInits();
 

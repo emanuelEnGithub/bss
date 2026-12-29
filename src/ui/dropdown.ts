@@ -1,5 +1,6 @@
 /** Panel desplegable anclado a un trigger, con scroll propio y cierre por fuera/Escape. */
 import { icon } from "./icons.ts";
+import { closeLayerFromUi, isReplayingBack, layerStack, pushLayer, registerLayerCloser } from "../app/history.ts";
 
 export interface DropdownRequest {
   /** Elemento bajo el que se ancla el panel (normalmente el grupo .split-pill). */
@@ -27,7 +28,7 @@ export function isDropdownOpen(): boolean {
 
 let cleanupCurrent: (() => void) | null = null;
 
-export function closeDropdown(): void {
+function closeDropdownDom(): void {
   cleanupCurrent?.();
   cleanupCurrent = null;
   const layer = document.getElementById("dd-layer");
@@ -36,11 +37,24 @@ export function closeDropdown(): void {
   layer.remove();
 }
 
+export function closeDropdown(): void {
+  const hadLayer = !!document.getElementById("dd-layer");
+  closeDropdownDom();
+  if (hadLayer && !isReplayingBack()) closeLayerFromUi("dropdown");
+}
+
+registerLayerCloser("dropdown", () => closeDropdown());
+
 /** Anula el gesto táctil del panel para que no llegue al swipe de Lectura. */
 const TOUCH_EVENTS = ["touchstart", "touchmove", "touchend"] as const;
 
 export function openDropdown(req: DropdownRequest): void {
-  closeDropdown();
+  const hadLayer = !!document.getElementById("dd-layer");
+  closeDropdownDom();
+  if (hadLayer) {
+    // Cambiar de panel no apila otra capa: se reutiliza la entrada del historial.
+    layerStack.removeTop("dropdown");
+  }
   const { anchor, title, body } = req;
   const layer = document.createElement("div");
   layer.id = "dd-layer";
@@ -79,6 +93,8 @@ export function openDropdown(req: DropdownRequest): void {
   }
 
   setExpanded(anchor, true);
+
+  pushLayer("dropdown", title);
 
   layer.addEventListener("click", (e) => {
     const target = e.target as Element;
