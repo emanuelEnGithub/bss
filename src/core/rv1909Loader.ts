@@ -28,6 +28,12 @@ export interface RVBook {
   chapters: Chapter[];
 }
 
+/** Vacía las cachés en memoria del índice y de capítulos RV1909. */
+export function clearRV1909Cache(): void {
+  indexMemory = null;
+  chapterMemory.clear();
+}
+
 /**
  * Extrae el nombre del libro de una referencia tipo "Génesis 1:1" → "Génesis".
  */

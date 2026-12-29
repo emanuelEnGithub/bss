@@ -29,6 +29,11 @@ const IDB_KEY = "intros:books:v2";
 let memory: Record<string, BookIntro> | null = null;
 let inflight: Promise<Record<string, BookIntro>> | null = null;
 
+/** Vacía la caché en memoria de introducciones de libros. */
+export function clearBookIntrosCache(): void {
+  memory = null;
+}
+
 export async function loadBookIntros(): Promise<Record<string, BookIntro>> {
   if (memory) return memory;
   if (inflight) return inflight;
