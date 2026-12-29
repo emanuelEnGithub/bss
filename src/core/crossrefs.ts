@@ -20,6 +20,11 @@ const BASE = "/data/crossrefs";
 const memory = new Map<string, ChapterCrossrefs>();
 const inflight = new Map<string, Promise<ChapterCrossrefs>>();
 
+/** Vacía la caché en memoria de referencias cruzadas. */
+export function clearCrossrefsCache(): void {
+  memory.clear();
+}
+
 export async function loadCrossrefs(bookFile: string, chapter: number): Promise<ChapterCrossrefs> {
   const key = `${bookFile}_${chapter}`;
   const cached = memory.get(key);

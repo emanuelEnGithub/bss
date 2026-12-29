@@ -45,6 +45,11 @@ const RV1909_INFO: VersionInfo = {
 
 let manifestMemory: VersionInfo[] | null = null;
 
+/** Vacía la caché en memoria del manifiesto de versiones. */
+export function clearVersionCache(): void {
+  manifestMemory = null;
+}
+
 /** Lista de versiones: RV1909 + manifest.json, ordenada por año. */
 export async function loadVersions(): Promise<VersionInfo[]> {
   if (manifestMemory) return manifestMemory;

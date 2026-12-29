@@ -96,6 +96,16 @@ let concordanceManifestInflight: Promise<ConcordanceManifest | null> | null = nu
 const concordanceShardCache = new Map<string, Record<string, [string, string][]> | null>();
 const concordanceShardInflight = new Map<string, Promise<Record<string, [string, string][]> | null>>();
 
+/** Vacía todas las cachés en memoria del interlineal, léxico Strong y concordancia. */
+export function clearInterlinearCache(): void {
+  chapterCache.clear();
+  shardCache.clear();
+  manifestCache.clear();
+  glossesEsCache = null;
+  concordanceManifestCache = undefined;
+  concordanceShardCache.clear();
+}
+
 /* ---------- Strong ---------- */
 
 /**

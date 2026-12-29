@@ -98,6 +98,12 @@ let indexInflight: Promise<CommentaryIndex> | null = null;
 const chapterMemory = new Map<string, CommentaryEntry[]>();
 const chapterInflight = new Map<string, Promise<CommentaryEntry[]>>();
 
+/** Vacía las cachés en memoria del índice y de capítulos de comentarios. */
+export function clearCommentariesCache(): void {
+  indexMemory = null;
+  chapterMemory.clear();
+}
+
 /* ---------- Fetch con timeout ---------- */
 
 async function fetchWithTimeout(url: string, signal?: AbortSignal): Promise<Response> {

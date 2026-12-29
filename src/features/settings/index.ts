@@ -1,8 +1,14 @@
 import { clearSearchCache } from "../../core/search/lexical.ts";
 import { idbClearKv } from "../../core/cache/idb.ts";
+import { clearRV1909Cache } from "../../core/rv1909Loader.ts";
+import { clearVersionCache } from "../../core/versionLoader.ts";
+import { clearCrossrefsCache } from "../../core/crossrefs.ts";
+import { clearBookIntrosCache } from "../../core/bookIntros.ts";
+import { clearInterlinearCache } from "../../core/interlinear.ts";
+import { clearCommentariesCache } from "../../core/commentaries.ts";
 import { listVaultNotes } from "../../core/vault/store.ts";
 import { state } from "../../app/state.ts";
-import { escapeHtml, isDebug, byId } from "../../app/data.ts";
+import { escapeHtml, isDebug, byId, chapterKey } from "../../app/data.ts";
 import { currentTheme, setTheme, changeFontSize, lastReadLabel } from "../../app/prefs.ts";
 import { openSheetView } from "../../app/sheet.ts";
 import { icon } from "../../ui/icons.ts";
@@ -33,10 +39,27 @@ function openDiagSheet(): void {
 async function clearCaches(): Promise<string> {
   const memCount = state.chapterCache.size;
   state.chapterCache.clear();
+  clearRV1909Cache();
+  clearVersionCache();
+  clearCrossrefsCache();
+  clearBookIntrosCache();
+  clearInterlinearCache();
+  clearCommentariesCache();
   clearSearchCache();
   // Solo se vacía la caché `kv`: las notas del vault (IndexedDB) no se borran.
   const kvCleared = await idbClearKv();
-  return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
+
+  // Recarga el capítulo visible para que las herramientas del versículo sigan teniendo contexto.
+  let reloaded = false;
+  const file = state.selectedBookFile;
+  const chapter = state.selectedChapter;
+  if (file && chapter !== null) {
+    await runAction<Promise<void>>("reading:goToChapter", file, chapter, state.selectedSegmentId);
+    reloaded = state.chapterCache.has(chapterKey(file, chapter));
+  }
+
+  const base = `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
+  return reloaded ? `${base} Capítulo actual recargado.` : base;
 }
 
 function openSettingsSheet(): void {
