@@ -29,7 +29,10 @@ export interface PhraseMark {
   color: string;
 }
 
-export const HL_COLORS = ["yellow", "green", "blue", "pink", "orange", "purple"] as const;
+export const HL_COLORS = ["yellow", "green", "blue", "pink", "orange", "cyan"] as const;
+
+/** Color heredado de versiones anteriores: se acepta al leer y migrar. */
+export const LEGACY_HL_COLORS = ["purple"] as const;
 
 export const HL_COLOR_LABELS: Record<string, string> = {
   yellow: "Amarillo",
@@ -37,11 +40,15 @@ export const HL_COLOR_LABELS: Record<string, string> = {
   blue: "Azul",
   pink: "Rosa",
   orange: "Naranja",
-  purple: "Morado",
+  cyan: "Cian",
+  purple: "Lila",
 };
 
 export function isHlColor(value: unknown): value is string {
-  return typeof value === "string" && (HL_COLORS as readonly string[]).includes(value);
+  return (
+    typeof value === "string" &&
+    ((HL_COLORS as readonly string[]).includes(value) || (LEGACY_HL_COLORS as readonly string[]).includes(value))
+  );
 }
 
 let idSeq = 0;
@@ -235,7 +242,7 @@ export interface MarkSlice {
 /** Ordena, recorta y elimina marcas inválidas o solapadas (gana la primera). */
 export function normalizeMarks(marks: readonly PhraseMark[], length: number): PhraseMark[] {
   const clean = marks
-    .filter((m) => Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start && HL_COLORS.includes(m.color as (typeof HL_COLORS)[number]))
+    .filter((m) => Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start && isHlColor(m.color))
     .map((m) => ({ start: Math.max(0, Math.floor(m.start)), end: Math.min(length, Math.floor(m.end)), color: m.color }))
     .filter((m) => m.end > m.start)
     .sort((a, b) => a.start - b.start || a.end - b.end);
@@ -276,4 +283,322 @@ export function splitMarks(text: string, marks: readonly PhraseMark[]): MarkSlic
   }
   if (cursor < text.length) slices.push({ text: text.slice(cursor), color: null });
   return slices;
+}
+
+/* ---------- Resaltado por rangos de caracteres (modelo nuevo) ---------- */
+
+export interface HighlightRange {
+  id: string;
+  start: number;
+  end: number;
+  color: string;
+}
+
+export interface RangeInput {
+  start: number;
+  end: number;
+}
+
+function clampRange(range: RangeInput | null | undefined, length = Number.POSITIVE_INFINITY): RangeInput | null {
+  if (!range || !Number.isFinite(range.start) || !Number.isFinite(range.end)) return null;
+  const max = Number.isFinite(length) ? Math.max(0, Math.floor(length)) : Number.POSITIVE_INFINITY;
+  const start = Math.max(0, Math.floor(range.start));
+  const end = Math.min(max, Math.floor(range.end));
+  if (end <= start) return null;
+  return { start, end };
+}
+
+/**
+ * Limpia una lista de intervalos: valida color/offsets, ordena, recorta al largo
+ * del texto, elimina solapes (gana el primero) y fusiona intervalos contiguos del
+ * mismo color.
+ */
+export function normalizeRanges(
+  items: readonly HighlightRange[] | unknown,
+  length = Number.POSITIVE_INFINITY
+): HighlightRange[] {
+  if (!Array.isArray(items)) return [];
+  const max = Number.isFinite(length) ? Math.max(0, Math.floor(length)) : Number.POSITIVE_INFINITY;
+  const clean: HighlightRange[] = [];
+  items.forEach((raw, idx) => {
+    if (!raw || typeof raw !== "object") return;
+    const r = raw as Partial<HighlightRange>;
+    if (!isHlColor(r.color)) return;
+    if (!Number.isFinite(r.start) || !Number.isFinite(r.end)) return;
+    const start = Math.max(0, Math.floor(r.start as number));
+    const end = Math.min(max, Math.floor(r.end as number));
+    if (end <= start) return;
+    const id = typeof r.id === "string" && r.id ? r.id : `hl-auto-${idx}`;
+    clean.push({ id, start, end, color: r.color });
+  });
+  clean.sort((a, b) => a.start - b.start || a.end - b.end);
+  const out: HighlightRange[] = [];
+  for (const r of clean) {
+    const last = out[out.length - 1];
+    if (!last) {
+      out.push({ ...r });
+      continue;
+    }
+    if (r.start < last.end) {
+      // Solape: gana el intervalo anterior; el posterior se recorta o se descarta.
+      if (r.end <= last.end) continue;
+      if (r.color === last.color) {
+        last.end = r.end;
+        continue;
+      }
+      out.push({ ...r, start: last.end });
+      continue;
+    }
+    if (r.start === last.end && r.color === last.color) {
+      last.end = r.end;
+      continue;
+    }
+    out.push({ ...r });
+  }
+  return out;
+}
+
+/**
+ * Resta [start, end) de todos los intervalos existentes, dividiendo los que
+ * quedan partidos en dos. Ejemplo: [0,7] verde menos [0,5) deja [5,7] verde.
+ */
+export function subtractRange(
+  ranges: readonly HighlightRange[],
+  range: RangeInput,
+  length = Number.POSITIVE_INFINITY
+): HighlightRange[] {
+  const clean = normalizeRanges(ranges, length);
+  const cut = clampRange(range, length);
+  if (!cut) return clean;
+  const out: HighlightRange[] = [];
+  for (const r of clean) {
+    if (r.end <= cut.start || r.start >= cut.end) {
+      out.push({ ...r });
+      continue;
+    }
+    const left = r.start < cut.start ? { ...r, end: cut.start } : null;
+    const right = r.end > cut.end ? { ...r, start: cut.end } : null;
+    if (left && right) {
+      out.push(left);
+      out.push({ ...right, id: newHighlightId() });
+    } else if (left) {
+      out.push(left);
+    } else if (right) {
+      out.push(right);
+    }
+  }
+  return normalizeRanges(out, length);
+}
+
+/** Quita cualquier resaltado dentro de [start, end) dividiendo los intervalos solapados. */
+export function removeHighlight(
+  ranges: readonly HighlightRange[],
+  range: RangeInput,
+  length = Number.POSITIVE_INFINITY
+): HighlightRange[] {
+  return subtractRange(ranges, range, length);
+}
+
+/**
+ * Aplica un color al rango: resta el rango de los intervalos existentes (los del
+ * mismo color se recortan y se fusionan de nuevo; los de otro color se sustituyen
+ * o se parten alrededor) y coloca el nuevo intervalo fusionando contiguos.
+ */
+export function applyHighlight(
+  ranges: readonly HighlightRange[],
+  range: RangeInput,
+  color: string,
+  length = Number.POSITIVE_INFINITY,
+  id?: string
+): HighlightRange[] {
+  const clean = normalizeRanges(ranges, length);
+  if (!isHlColor(color)) return clean;
+  const target = clampRange(range, length);
+  if (!target) return clean;
+  const rest = subtractRange(clean, target, length);
+  const mark: HighlightRange = {
+    id: id || newHighlightId(),
+    start: target.start,
+    end: target.end,
+    color,
+  };
+  return normalizeRanges([...rest, mark], length);
+}
+
+/** Color que cubre por completo el rango (sin huecos ni otro color), o null. */
+export function colorForRange(
+  ranges: readonly HighlightRange[],
+  range: RangeInput,
+  length = Number.POSITIVE_INFINITY
+): string | null {
+  const clean = normalizeRanges(ranges, length);
+  const target = clampRange(range, length);
+  if (!target) return null;
+  let cursor = target.start;
+  let found: string | null = null;
+  for (const r of clean) {
+    if (r.end <= cursor) continue;
+    if (r.start > cursor) return null;
+    if (found === null) found = r.color;
+    else if (found !== r.color) return null;
+    cursor = Math.min(r.end, target.end);
+    if (cursor >= target.end) return found;
+  }
+  return null;
+}
+
+/**
+ * Alterna un color sobre el rango: si toda la selección ya tiene ese color, lo
+ * quita; si no, lo aplica (sustituyendo otros colores dentro de la selección).
+ */
+export function toggleColor(
+  ranges: readonly HighlightRange[],
+  range: RangeInput,
+  color: string,
+  length = Number.POSITIVE_INFINITY,
+  id?: string
+): HighlightRange[] {
+  const clean = normalizeRanges(ranges, length);
+  if (!isHlColor(color)) return clean;
+  const target = clampRange(range, length);
+  if (!target) return clean;
+  if (colorForRange(clean, target, length) === color) return subtractRange(clean, target, length);
+  return applyHighlight(clean, target, color, length, id);
+}
+
+/* ---------- Palabras, migración y render de rangos ---------- */
+
+const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
+
+export function isWordChar(ch: string): boolean {
+  return !!ch && WORD_CHAR_RE.test(ch);
+}
+
+/**
+ * Devuelve los límites de la palabra que rodea/contiene la posición `offset`
+ * (frontera de carácter 0..text.length). Si la posición cae en un espacio o
+ * signo, elige la palabra más cercana.
+ */
+export function wordRangeAt(text: string, offset: number): { start: number; end: number } {
+  const len = text.length;
+  if (!len) return { start: 0, end: 0 };
+  const safeOffset = Math.max(0, Math.min(len, Math.floor(offset)));
+  let idx = Math.min(len - 1, safeOffset);
+  if (!isWordChar(text[idx])) {
+    if (idx > 0 && isWordChar(text[idx - 1])) {
+      idx -= 1;
+    } else {
+      let right = idx;
+      while (right < len && !isWordChar(text[right])) right += 1;
+      if (right < len) {
+        idx = right;
+      } else {
+        let left = idx;
+        while (left >= 0 && !isWordChar(text[left])) left -= 1;
+        if (left < 0) return { start: safeOffset, end: safeOffset };
+        idx = left;
+      }
+    }
+  }
+  let start = idx;
+  while (start > 0 && isWordChar(text[start - 1])) start -= 1;
+  let end = idx + 1;
+  while (end < len && isWordChar(text[end])) end += 1;
+  return { start, end };
+}
+
+/**
+ * Migra el modelo antiguo (versículo completo + frases) a rangos no solapados:
+ * el versículo completo pasa a ser [0, length] y cada frase se aplica encima,
+ * partiendo el rango del versículo cuando el color es distinto.
+ */
+export function highlightsToRanges(
+  marks: readonly Highlight[],
+  length = Number.POSITIVE_INFINITY
+): HighlightRange[] {
+  const clean = normalizeHighlights(marks, length);
+  let ranges: HighlightRange[] = [];
+  const verse = clean.find((h) => h.scope === "verse");
+  if (verse) {
+    const end = Number.isFinite(length) ? Math.floor(length) : Math.floor(verse.end ?? 0);
+    if (end > 0) ranges = [{ id: verse.id, start: 0, end, color: verse.color }];
+  }
+  for (const h of clean) {
+    if (h.scope !== "phrase") continue;
+    ranges = applyHighlight(
+      ranges,
+      { start: h.start as number, end: h.end as number },
+      h.color,
+      length,
+      h.id
+    );
+  }
+  return normalizeRanges(ranges, length);
+}
+
+/** Convierte rangos al modelo antiguo de frases (compatibilidad de lectura). */
+export function rangesToHighlights(ranges: readonly HighlightRange[]): Highlight[] {
+  return normalizeRanges(ranges).map((r) => ({
+    id: r.id,
+    scope: "phrase",
+    start: r.start,
+    end: r.end,
+    color: r.color,
+  }));
+}
+
+function escapeHighlightHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderSelectionChunk(text: string, start: number, end: number, sel: RangeInput | null): string {
+  if (end <= start) return "";
+  if (!sel || end <= sel.start || start >= sel.end) return escapeHighlightHtml(text.slice(start, end));
+  const points = new Set<number>([start, end]);
+  if (sel.start > start && sel.start < end) points.add(sel.start);
+  if (sel.end > start && sel.end < end) points.add(sel.end);
+  const sorted = [...points].sort((a, b) => a - b);
+  let html = "";
+  for (let i = 0; i < sorted.length - 1; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    const chunk = escapeHighlightHtml(text.slice(a, b));
+    if (a >= sel.start && b <= sel.end) html += `<span class="sel">${chunk}</span>`;
+    else html += chunk;
+  }
+  return html;
+}
+
+/**
+ * Renderiza el texto del versículo envolviendo exactamente cada rango en
+ * `<span class="hl hl-{color}">`. Si hay selección, los tramos seleccionados se
+ * envuelven en `<span class="sel">` (anidados dentro del resaltado si coincide).
+ */
+export function renderHighlightHtml(
+  text: string,
+  ranges: readonly HighlightRange[],
+  selection?: RangeInput | null,
+  length = text.length
+): string {
+  const clean = normalizeRanges(ranges, length);
+  const sel = clampRange(selection ?? null, length);
+  let html = "";
+  let cursor = 0;
+  for (const r of clean) {
+    if (r.start > cursor) {
+      html += renderSelectionChunk(text, cursor, r.start, sel);
+    }
+    const inner = renderSelectionChunk(text, r.start, r.end, sel);
+    html += `<span class="hl hl-${r.color}">${inner}</span>`;
+    cursor = r.end;
+  }
+  if (cursor < text.length) {
+    html += renderSelectionChunk(text, cursor, text.length, sel);
+  }
+  return html;
 }
