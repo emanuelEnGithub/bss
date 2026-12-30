@@ -1,12 +1,5 @@
-import {
-  state,
-  LAST_KEY,
-  ACTIVITY_KEY,
-  THEME_KEY,
-  FONT_KEY,
-  FONT_MIN,
-  FONT_MAX,
-} from "./state.ts";
+import { state, LAST_KEY, ACTIVITY_KEY, FONT_MIN, FONT_MAX } from "./state.ts";
+import { preferences } from "../core/preferences.ts";
 
 /** Persistencia local: última lectura, actividad, tema y tamaño de letra. */
 
@@ -68,22 +61,42 @@ export function recordActivity(): void {
   } catch {}
 }
 
-export function initTheme(): void {
-  const t = localStorage.getItem(THEME_KEY);
-  if (t === "light" || t === "dark") {
-    document.documentElement.setAttribute("data-theme", t);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", t === "light" ? "#fbf8ff" : "#111318");
+function systemPrefersLight(): boolean {
+  try {
+    return typeof matchMedia !== "undefined" && matchMedia("(prefers-color-scheme: light)").matches;
+  } catch {
+    return false;
   }
 }
 
-export function setTheme(theme: "dark" | "light"): void {
-  try {
-    localStorage.setItem(THEME_KEY, theme);
-  } catch {}
-  document.documentElement.setAttribute("data-theme", theme);
+export function resolvedTheme(): "dark" | "light" {
+  const pref = preferences.get("appearance.theme");
+  if (pref === "light") return "light";
+  if (pref === "system") return systemPrefersLight() ? "light" : "dark";
+  return "dark";
+}
+
+export function applyThemePreference(): void {
+  const t = resolvedTheme();
+  document.documentElement.setAttribute("data-theme", t);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", theme === "light" ? "#fbf8ff" : "#111318");
+  if (meta) meta.setAttribute("content", t === "light" ? "#fbf8ff" : "#111318");
+}
+
+export function initTheme(): void {
+  applyThemePreference();
+  try {
+    if (typeof matchMedia === "undefined") return;
+    const mql = matchMedia("(prefers-color-scheme: light)");
+    mql.addEventListener("change", () => {
+      if (preferences.get("appearance.theme") === "system") applyThemePreference();
+    });
+  } catch {}
+}
+
+export function setTheme(theme: "dark" | "light" | "system"): void {
+  preferences.set("appearance.theme", theme);
+  applyThemePreference();
 }
 
 export function currentTheme(): "dark" | "light" {
@@ -96,13 +109,11 @@ export function applyFontSize(px: number): void {
 }
 
 export function initFont(): void {
-  const stored = parseInt(localStorage.getItem(FONT_KEY) || "", 10);
-  applyFontSize(Number.isFinite(stored) ? stored : 17);
+  applyFontSize(preferences.get("accessibility.readingFontSize"));
 }
 
 export function changeFontSize(delta: number): void {
-  applyFontSize(state.fontSize + delta);
-  try {
-    localStorage.setItem(FONT_KEY, String(state.fontSize));
-  } catch {}
+  const target = Math.max(FONT_MIN, Math.min(FONT_MAX, Math.round(state.fontSize + delta)));
+  preferences.set("accessibility.readingFontSize", target);
+  applyFontSize(target);
 }

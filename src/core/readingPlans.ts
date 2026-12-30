@@ -240,10 +240,10 @@ export function formatDayWithWeekday(key: string): string {
  * del día o null en los huecos de relleno al principio/final del mes.
  * `month` es 0-11 (convención de `Date`).
  */
-export function monthMatrix(year: number, month: number): (string | null)[][] {
+export function monthMatrix(year: number, month: number, firstDayOfWeek: 0 | 1 = 1): (string | null)[][] {
   const first = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const lead = (first.getDay() + 6) % 7; // lunes = 0
+  const lead = (first.getDay() - firstDayOfWeek + 7) % 7;
   const cells: (string | null)[] = [];
   for (let i = 0; i < lead; i += 1) cells.push(null);
   for (let day = 1; day <= daysInMonth; day += 1) cells.push(dayKey(new Date(year, month, day)));
@@ -776,7 +776,8 @@ export function getMonthView(
   year: number,
   month: number,
   activityByDate: Record<string, ActivityDay> = {},
-  today: string = todayKey()
+  today: string = todayKey(),
+  firstDayOfWeek: 0 | 1 = 1
 ): MonthView {
   const planMap = new Map(plans.map((p) => [p.id, p]));
   const itemsByDate = new Map<string, ReadingPlanItem[]>();
@@ -788,7 +789,7 @@ export function getMonthView(
   }
   let planDays = 0;
   let activityDays = 0;
-  const weeks = monthMatrix(year, month).map((week) =>
+  const weeks = monthMatrix(year, month, firstDayOfWeek).map((week) =>
     week.map((key): MonthDay | null => {
       if (!key) return null;
       const dayItems = sortPlanItems(itemsByDate.get(key) || []);

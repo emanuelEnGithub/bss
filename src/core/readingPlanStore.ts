@@ -506,14 +506,15 @@ export async function getMonthViewFor(
   year: number,
   month: number,
   planId?: string,
-  today: string = todayKey()
+  today: string = todayKey(),
+  firstDayOfWeek: 0 | 1 = 1
 ): Promise<MonthView> {
   await ensureReadingPlansLoaded();
   const plans = planId ? (planCache.has(planId) ? [planCache.get(planId) as ReadingPlan] : []) : listPlans();
   const ids = new Set(plans.map((p) => p.id));
   const items = [...itemCache.values()].filter((i) => ids.has(i.planId));
   const activityByDate = await loadActivityByDate();
-  return getMonthView(plans, items, year, month, activityByDate, today);
+  return getMonthView(plans, items, year, month, activityByDate, today, firstDayOfWeek);
 }
 
 /* ---------- Resumen para Home ---------- */

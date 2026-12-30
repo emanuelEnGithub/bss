@@ -59,6 +59,7 @@ import {
   openReadingSheet,
 } from "./sheets.ts";
 import { dayStatusLabel, formatDateRange, planStatusLabel } from "./format.ts";
+import { preferences } from "../../core/preferences.ts";
 
 export interface PlansOpenOptions {
   planId?: string;
@@ -414,7 +415,7 @@ function renderDetailView(plan: ReadingPlan, section: PlanSection): string {
 /* ---------- Calendario ---------- */
 
 function calendarGridHtml(view: MonthView): string {
-  const weekdays = ["L", "M", "X", "J", "S", "D"];
+  const weekdays = preferences.get("plans.firstDayOfWeek") === 0 ? ["D", "L", "M", "X", "J", "V", "S"] : ["L", "M", "X", "J", "V", "S", "D"];
   const head = `<div class="cal-weekdays" aria-hidden="true">${weekdays
     .map((d) => `<span class="cal-weekday">${d}</span>`)
     .join("")}</div>`;
@@ -440,7 +441,7 @@ async function hydrateCalendar(planId: string, token: number): Promise<void> {
   const { year, month } = calMonth;
   const myToken = ++calendarToken;
   try {
-    const view = await getMonthViewFor(year, month, planId);
+    const view = await getMonthViewFor(year, month, planId, undefined, preferences.get("plans.firstDayOfWeek"));
     if (token !== renderToken || myToken !== calendarToken || state.currentView !== "planes") return;
     const body = byId("cal-body");
     if (!body) return;

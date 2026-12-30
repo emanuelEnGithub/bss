@@ -7,6 +7,7 @@ import {
   type PlanStatus,
   type ReadingPlan,
 } from "../../core/readingPlans.ts";
+import { preferences } from "../../core/preferences.ts";
 
 export function planStatusLabel(status: PlanStatus): string {
   if (status === "paused") return "En pausa";
@@ -30,6 +31,9 @@ export function formatDateRange(plan: ReadingPlan): string {
   const end = planEndDate(plan);
   const a = parseDayKey(plan.startDate);
   const b = parseDayKey(end);
+  if (preferences.get("app.dateFormat") === "iso") {
+    return `${plan.startDate} – ${end} · ${plural(plan.durationDays, "día", "días")}`;
+  }
   const from = a ? `${formatDayShort(plan.startDate)} ${a.getFullYear()}` : plan.startDate;
   const to = b ? `${formatDayShort(end)} ${b.getFullYear()}` : end;
   return `${from} – ${to} · ${plural(plan.durationDays, "día", "días")}`;

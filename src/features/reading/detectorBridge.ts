@@ -13,6 +13,7 @@
  *   y el detector no está INACTIVE; el intervalo se limpia al ocultar/cerrar.
  */
 import {
+  configureReadingDetector,
   countWords,
   createReadingDetector,
   getDetectorConfig,
@@ -32,6 +33,7 @@ import { emit, on } from "../../app/bus.ts";
 import { byId } from "../../app/data.ts";
 import { registerAction, registerInit } from "../../app/registry.ts";
 import { state } from "../../app/state.ts";
+import { preferences } from "../../core/preferences.ts";
 
 let detector: ReadingDetector | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -48,6 +50,7 @@ let io: IntersectionObserver | null = null;
 const ratios = new WeakMap<Element, number>();
 let lastScrollTop = 0;
 let initialized = false;
+let detectorEnabled = true;
 
 let rebindTimer: ReturnType<typeof setTimeout> | null = null;
 let flagTimer: ReturnType<typeof setTimeout> | null = null;
@@ -101,8 +104,35 @@ function effectiveVisible(): boolean {
 }
 
 function updateTimer(snap: DetectorSnapshot): void {
-  if (effectiveVisible() && snap.state !== "INACTIVE") startTimer();
+  if (detectorEnabled && effectiveVisible() && snap.state !== "INACTIVE") startTimer();
   else stopTimer();
+}
+
+function applyDetectorPrefs(): void {
+  detectorEnabled = preferences.get("reading.detectorEnabled");
+  configureReadingDetector({
+    windowMs: preferences.get("reading.detectorWindowSec") * 1000,
+    minExposureMs: preferences.get("reading.detectorMinExposureMs"),
+    inactivityMs: preferences.get("reading.detectorInactivitySec") * 1000,
+  });
+}
+
+function reactToDetectorPrefs(): void {
+  applyDetectorPrefs();
+  if (!detector) return;
+  const now = nowMs();
+  if (!detectorEnabled) {
+    const closed = detector.endSession(now, { manual: true });
+    if (closed) persistClosed(closed);
+    const snap = detector.onView("__disabled__", now);
+    sync(snap, now, { flushOnTransition: false });
+    stopTimer();
+    return;
+  }
+  detector.onVisibility(effectiveVisible(), now);
+  const snap = detector.onView(state.currentView || "home", now);
+  sync(snap, now, { flushOnTransition: false });
+  updateTimer(snap);
 }
 
 function flushNow(now: number = nowMs(), notify = true): void {
@@ -240,6 +270,10 @@ function collectVisible(): VisibleVerse[] {
 
 function tickOnce(): void {
   if (!detector) return;
+  if (!detectorEnabled) {
+    stopTimer();
+    return;
+  }
   if (!effectiveVisible()) {
     stopTimer();
     return;
@@ -259,7 +293,7 @@ function tickOnce(): void {
 }
 
 function onVisibilityChange(): void {
-  if (!detector) return;
+  if (!detector || !detectorEnabled) return;
   const now = nowMs();
   documentVisible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
   const visible = effectiveVisible();
@@ -283,7 +317,7 @@ function onPageHide(): void {
 }
 
 function onInteractionEvent(): void {
-  if (!detector) return;
+  if (!detector || !detectorEnabled) return;
   const now = nowMs();
   const snap = detector.onInteraction(now);
   sync(snap, now);
@@ -291,7 +325,7 @@ function onInteractionEvent(): void {
 
 function onScrollEvent(): void {
   const canvas = byId("reading-canvas");
-  if (!canvas || !detector) return;
+  if (!canvas || !detector || !detectorEnabled) return;
   const top = canvas.scrollTop;
   const delta = top - lastScrollTop;
   lastScrollTop = top;
@@ -302,7 +336,7 @@ function onScrollEvent(): void {
 }
 
 function onChapterLoaded(payload: unknown): void {
-  if (!detector) return;
+  if (!detector || !detectorEnabled) return;
   const now = nowMs();
   const p = (payload || {}) as { file?: string; chapter?: number; versionId?: string };
   if (p.file && typeof p.chapter === "number") {
@@ -317,7 +351,7 @@ function onChapterLoaded(payload: unknown): void {
 }
 
 function onViewChanged(payload: unknown): void {
-  if (!detector) return;
+  if (!detector || !detectorEnabled) return;
   const now = nowMs();
   const p = (payload || {}) as { from?: string; to?: string };
   const to = p.to || state.currentView || "home";
@@ -378,14 +412,23 @@ async function initDetectorBridge(): Promise<void> {
     for (const session of recovered) {
       emit("reading:session-updated", { sessionId: session.id, open: false });
     }
+    applyDetectorPrefs();
     detector = createReadingDetector({ now: () => Date.now() });
     const open = getOpenSession();
     if (open) detector.resumeSession(open, now);
 
     documentVisible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
     windowFocused = true;
-    const initialView = state.currentView || "home";
+    const initialView = detectorEnabled ? state.currentView || "home" : "__disabled__";
     detector.onView(initialView, now);
+    for (const key of [
+      "reading.detectorEnabled",
+      "reading.detectorWindowSec",
+      "reading.detectorMinExposureMs",
+      "reading.detectorInactivitySec",
+    ] as const) {
+      preferences.subscribe(key, () => reactToDetectorPrefs());
+    }
     if (!documentVisible) detector.onVisibility(false, now);
     if (state.selectedBookFile && state.selectedChapter !== null) {
       currentChapter = { bookFile: state.selectedBookFile, chapter: state.selectedChapter, versionId: state.currentVersionId };
