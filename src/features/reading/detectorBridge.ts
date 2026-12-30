@@ -16,6 +16,7 @@ import {
   countWords,
   createReadingDetector,
   getDetectorConfig,
+  isStudyToolActive,
   type ChapterInfo,
   type DetectorSnapshot,
   type ReadingDetector,
@@ -191,16 +192,19 @@ function scheduleStudyFlags(): void {
   }, 30);
 }
 
+/**
+ * Criterio lectura vs estudio del puente:
+ * - La lectura normal (incluida la inmersiva) y el versículo seleccionado con su
+ *   barra de acciones son LECTURA.
+ * - Solo las herramientas de estudio activas (hoja de herramienta abierta,
+ *   selección de texto/MAS en uso) son STUDYING; vault y buscador los marca el
+ *   motor por vista.
+ */
 function computeStudyActive(): boolean {
   const sheetOpen = !!byId("bottom-sheet")?.classList.contains("open");
-  const selection =
-    !!document.querySelector("#verses-container .verse.selected") ||
-    !!document.querySelector("#verses-container .sel") ||
-    !!document.querySelector("#verses-container .verse-actions");
+  const textSelection = !!document.querySelector("#verses-container .sel");
   const selecting = document.documentElement.classList.contains("hl-selecting");
-  const immersive =
-    !!document.querySelector("#immersive-layer, .imm-root") || document.body.classList.contains("immersive-active");
-  return sheetOpen || selection || selecting || immersive;
+  return isStudyToolActive({ sheetOpen, textSelection, selecting });
 }
 
 function updateStudyFlags(now: number = nowMs()): void {
@@ -289,12 +293,37 @@ function onInteractionEvent(): void {
   sync(snap, now);
 }
 
+function onImmersiveInteractionEvent(e: Event): void {
+  const target = e.target as Element | null;
+  if (!target?.closest?.("#immersive-layer")) return;
+  onInteractionEvent();
+}
+
+function onImmersiveKeyEvent(): void {
+  if (!byId("immersive-layer")) return;
+  onInteractionEvent();
+}
+
 function onScrollEvent(): void {
   const canvas = byId("reading-canvas");
   if (!canvas || !detector) return;
   const top = canvas.scrollTop;
   const delta = top - lastScrollTop;
   lastScrollTop = top;
+  if (Math.abs(delta) < 0.5) return;
+  const now = nowMs();
+  const snap = detector.onScroll(delta, now);
+  sync(snap, now);
+}
+
+let lastImmersiveScrollTop = 0;
+
+function onImmersiveScrollEvent(e: Event): void {
+  const target = e.target as HTMLElement | null;
+  if (target?.id !== "imm-scroll" || !detector) return;
+  const top = target.scrollTop;
+  const delta = top - lastImmersiveScrollTop;
+  lastImmersiveScrollTop = top;
   if (Math.abs(delta) < 0.5) return;
   const now = nowMs();
   const snap = detector.onScroll(delta, now);
@@ -313,6 +342,8 @@ function onChapterLoaded(payload: unknown): void {
   bindVerseObserver();
   const canvas = byId("reading-canvas");
   if (canvas) lastScrollTop = canvas.scrollTop;
+  const immScroll = document.getElementById("imm-scroll");
+  if (immScroll) lastImmersiveScrollTop = immScroll.scrollTop;
   flushNow(now);
 }
 
@@ -422,6 +453,11 @@ async function initDetectorBridge(): Promise<void> {
       lastScrollTop = canvas.scrollTop;
       canvas.addEventListener("scroll", onScrollEvent, { passive: true });
     }
+    // Lectura inmersiva: su scroller propio y sus gestos también son lectura.
+    document.addEventListener("scroll", onImmersiveScrollEvent, { capture: true, passive: true });
+    document.addEventListener("pointerdown", onImmersiveInteractionEvent, { capture: true, passive: true });
+    document.addEventListener("touchstart", onImmersiveInteractionEvent, { capture: true, passive: true });
+    document.addEventListener("keydown", onImmersiveKeyEvent, { capture: true });
   } catch (err) {
     console.error("Detector de lectura: no se pudo inicializar", err);
   }
