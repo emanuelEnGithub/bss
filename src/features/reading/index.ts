@@ -19,6 +19,7 @@ import {
   prevChapterRef,
   nextChapterRef,
   ensureBooks,
+  ensureVersions,
   chapterKey,
   versionInfo,
   loadChapter,
@@ -698,7 +699,12 @@ async function navigateToVerse(file: string, chapter: number, target: string | n
   await openInReading(file, chapter, target);
 }
 export function register(): void {
-  registerView({ id: "lectura" });
+  registerView({
+    id: "lectura",
+    onShow: () => {
+      void ensureVersions().catch(() => {});
+    },
+  });
   registerAction(
     "reading:open",
     (file: string, chapter: number, target: string | number | null = null) =>

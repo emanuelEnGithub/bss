@@ -2,6 +2,8 @@ import type { Corpus, Document, Segment } from "./types";
 import { idbGet, idbSet } from "./cache/idb.ts";
 
 const RV1909_BASE = "/data/rv1909/spa";
+const INDEX_URL = `${RV1909_BASE}/index.json`;
+const METADATA_URL = `${RV1909_BASE}/metadata.json`;
 const INDEX_CACHE_KEY = "rv1909:index";
 const CHAPTER_CACHE_PREFIX = "rv1909:ch:";
 
@@ -43,49 +45,59 @@ export function chapterFromScope(scope: string): number | null {
   return m ? parseInt(m[1], 10) : null;
 }
 
-/**
- * Carga el índice de libros desde metadata.json.
- * Lee scripture_burrito.ingredients y devuelve un array ordenado por número de archivo.
- */
-export async function loadRV1909Index(): Promise<RVBookIndexEntry[]> {
-  if (indexMemory) return indexMemory;
-  if (indexInflight) return indexInflight;
-  indexInflight = (async (): Promise<RVBookIndexEntry[]> => {
-    const stored = await idbGet<RVBookIndexEntry[]>(INDEX_CACHE_KEY);
-    if (Array.isArray(stored) && stored.length > 0) {
-      indexMemory = stored;
-      return stored;
-    }
-    const entries = await fetchRV1909Index();
-    indexMemory = entries;
-    void idbSet(INDEX_CACHE_KEY, entries);
-    return entries;
-  })().finally(() => {
-    indexInflight = null;
-  });
-  return indexInflight;
+type RawRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is RawRecord {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-async function fetchRV1909Index(): Promise<RVBookIndexEntry[]> {
-  const resp = await fetch(`${RV1909_BASE}/metadata.json`);
-  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando metadata.json`);
-  const metadata = await resp.json();
+function scopeValues(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item === "string") out.push(item);
+  }
+  return out;
+}
 
-  const ingredients = metadata.scripture_burrito?.ingredients;
-  if (!ingredients || typeof ingredients !== "object") {
+/** Valida y normaliza el índice compacto [{ file, bookName, chapters }]. */
+export function normalizeRV1909Index(value: unknown): RVBookIndexEntry[] | null {
+  if (!Array.isArray(value) || value.length === 0) return null;
+  const entries: RVBookIndexEntry[] = [];
+  for (const item of value) {
+    if (!isRecord(item)) return null;
+    const { file, bookName, chapters } = item;
+    if (typeof file !== "string" || !/^\d+$/.test(file)) return null;
+    if (typeof bookName !== "string" || !bookName.trim()) return null;
+    if (!Array.isArray(chapters) || chapters.length === 0) return null;
+    const numbers: number[] = [];
+    for (const ch of chapters) {
+      if (typeof ch !== "number" || !Number.isInteger(ch) || ch < 1) return null;
+      numbers.push(ch);
+    }
+    entries.push({ file, bookName, chapters: numbers });
+  }
+  return entries;
+}
+
+/** Deriva el índice compacto desde metadata.json (respaldo si falta index.json). */
+export function parseRV1909IndexMetadata(metadata: unknown): RVBookIndexEntry[] {
+  const burrito =
+    isRecord(metadata) && isRecord(metadata.scripture_burrito) ? metadata.scripture_burrito : null;
+  const ingredients = burrito && isRecord(burrito.ingredients) ? burrito.ingredients : null;
+  if (!ingredients) {
     throw new Error("metadata.json no contiene scripture_burrito.ingredients");
   }
 
   const bookMap = new Map<string, { bookName: string; chapters: Set<number> }>();
 
-  for (const [file, info] of Object.entries(ingredients as Record<string, any>)) {
+  for (const [file, info] of Object.entries(ingredients)) {
     // Solo archivos de contenido bíblico: json/XX.content.json
     if (!/^json\/\d+\.content\.json$/.test(file)) continue;
+    if (!isRecord(info) || !isRecord(info.scope)) continue;
 
-    const scopeObj = info.scope;
-    if (!scopeObj || typeof scopeObj !== "object") continue;
-
-    const scopeEntries = Object.values(scopeObj).flat() as string[];
+    const scopeEntries = Object.values(info.scope).flatMap(scopeValues);
     if (scopeEntries.length === 0) continue;
 
     const m = file.match(/^json\/(\d+)\.content\.json$/);
@@ -121,6 +133,44 @@ async function fetchRV1909Index(): Promise<RVBookIndexEntry[]> {
   });
 
   return entries;
+}
+
+/**
+ * Carga el índice de libros desde index.json (compacto) y usa metadata.json como respaldo.
+ */
+export async function loadRV1909Index(): Promise<RVBookIndexEntry[]> {
+  if (indexMemory) return indexMemory;
+  if (indexInflight) return indexInflight;
+  indexInflight = (async (): Promise<RVBookIndexEntry[]> => {
+    const stored = normalizeRV1909Index(await idbGet<unknown>(INDEX_CACHE_KEY));
+    if (stored) {
+      indexMemory = stored;
+      return stored;
+    }
+    const entries = await fetchRV1909Index();
+    indexMemory = entries;
+    void idbSet(INDEX_CACHE_KEY, entries);
+    return entries;
+  })().finally(() => {
+    indexInflight = null;
+  });
+  return indexInflight;
+}
+
+async function fetchRV1909Index(): Promise<RVBookIndexEntry[]> {
+  try {
+    const resp = await fetch(INDEX_URL);
+    if (resp.ok) {
+      const entries = normalizeRV1909Index(await resp.json());
+      if (entries) return entries;
+    }
+  } catch {
+    // Si el índice compacto falta o falla, se usa metadata.json como respaldo.
+  }
+
+  const resp = await fetch(METADATA_URL);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status} cargando metadata.json`);
+  return parseRV1909IndexMetadata(await resp.json());
 }
 
 /**

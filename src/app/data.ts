@@ -6,6 +6,7 @@ import {
   loadVersionChapter,
   type VersionInfo,
 } from "../core/versionLoader.ts";
+import { emit } from "./bus.ts";
 import {
   state,
   LOAD_TIMEOUT_MS,
@@ -147,6 +148,7 @@ export async function ensureVersions(): Promise<VersionInfo[]> {
     state.versionsPromise = withTimeout(loadVersions(), LOAD_TIMEOUT_MS)
       .then((loaded) => {
         state.versions = loaded;
+        emit("versions:loaded");
         return loaded;
       })
       .catch((err) => {

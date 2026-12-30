@@ -1,6 +1,5 @@
 import { ensureVaultLoaded, flushVault } from "../core/vault/store.ts";
-import { emit } from "./bus.ts";
-import { ensureBooks, ensureVersions } from "./data.ts";
+import { ensureBooks } from "./data.ts";
 import { registerModules } from "./modules.ts";
 import { initFont, initTheme } from "./prefs.ts";
 import { runAction, runInits } from "./registry.ts";
@@ -25,11 +24,6 @@ export function initApp(): void {
     if (document.visibilityState === "hidden") void flushVault();
   });
   void ensureVaultLoaded();
-  void ensureVersions()
-    .then(() => {
-      emit("versions:loaded");
-    })
-    .catch(() => {});
 
   runAction("home:render");
   void ensureBooks()
