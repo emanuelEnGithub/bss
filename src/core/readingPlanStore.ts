@@ -75,8 +75,13 @@ function notifyPlansChanged(): void {
   }
 }
 
-function enqueueWrite(task: () => Promise<void>): Promise<void> {
-  writeChain = writeChain.then(task, task).catch(() => {});
+function enqueueWrite(task: () => Promise<unknown>): Promise<void> {
+  writeChain = writeChain
+    .then(task, task)
+    .then(
+      () => undefined,
+      () => undefined
+    );
   return writeChain;
 }
 

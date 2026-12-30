@@ -59,6 +59,7 @@ function parseObject(raw: string | null): Record<string, unknown> {
 }
 
 const records = new Map<string, HighlightRecord>();
+const failedKeys = new Set<string>();
 let loaded = false;
 let loadPromise: Promise<void> | null = null;
 let writeChain: Promise<void> = Promise.resolve();
@@ -134,13 +135,22 @@ async function loadFromIdb(): Promise<void> {
       records.set(key, record);
       toPersist.push(record);
     }
+    let migratedOk = true;
     if (toPersist.length) {
-      await Promise.all(toPersist.map((record) => storePut(STORE_HIGHLIGHTS, record)));
+      const results = await Promise.all(toPersist.map((record) => storePut(STORE_HIGHLIGHTS, record)));
+      for (let i = 0; i < toPersist.length; i += 1) {
+        if (!results[i]) {
+          migratedOk = false;
+          failedKeys.add(toPersist[i].key);
+        }
+      }
     }
-    try {
-      ls?.setItem(HIGHLIGHTS_MIGRATED_KEY, "1");
-    } catch {
-      /* cuota o almacenamiento bloqueado */
+    if (migratedOk) {
+      try {
+        ls?.setItem(HIGHLIGHTS_MIGRATED_KEY, "1");
+      } catch {
+        /* cuota o almacenamiento bloqueado */
+      }
     }
   }
   loaded = true;
@@ -165,12 +175,30 @@ export function isHighlightsLoaded(): boolean {
 function persistRecord(key: string, record: HighlightRecord | null): void {
   writeChain = writeChain
     .then(async () => {
-      if (record) await storePut(STORE_HIGHLIGHTS, record);
-      else await storeDelete(STORE_HIGHLIGHTS, key);
+      const ok = record
+        ? await storePut(STORE_HIGHLIGHTS, record)
+        : await storeDelete(STORE_HIGHLIGHTS, key);
+      if (ok) failedKeys.delete(key);
+      else failedKeys.add(key);
     })
     .catch(() => {
-      /* el respaldo en memoria sigue disponible */
+      failedKeys.add(key);
     });
+}
+
+/** true si alguna escritura de resaltados no se confirmó en IndexedDB. */
+export function hasFailedHighlightWrites(): boolean {
+  return failedKeys.size > 0;
+}
+
+/** Reintenta las escrituras de resaltados que fallaron; true si todas se confirman. */
+export function retryFailedHighlightWrites(): Promise<boolean> {
+  const keys = [...failedKeys];
+  for (const key of keys) {
+    const record = records.get(key) ?? null;
+    persistRecord(key, record);
+  }
+  return writeChain.then(() => failedKeys.size === 0);
 }
 
 /** Intervalos guardados de un versículo (lectura síncrona desde memoria). */

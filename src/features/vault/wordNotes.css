@@ -1,4 +1,24 @@
 /* Notas de palabra dentro de la vista Notas. */
+.vault-save-status.vault-save-error {
+  color: var(--md-error);
+  font-weight: 600;
+}
+
+.vault-save-retry {
+  border: 0;
+  background: transparent;
+  color: var(--md-primary);
+  font: inherit;
+  font-size: 0.76rem;
+  padding: 2px 6px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.vault-save-retry[hidden] {
+  display: none;
+}
+
 .word-note-item .vault-note-title {
   flex: 0 1 auto;
   min-width: 0;

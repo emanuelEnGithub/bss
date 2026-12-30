@@ -47,6 +47,7 @@ let opChain: Promise<void> = Promise.resolve();
 function enqueue(fn: () => Promise<void>): Promise<void> {
   opChain = opChain.then(fn).catch((err) => {
     console.error(err);
+    showToast("Error al guardar");
   });
   return opChain;
 }
@@ -329,7 +330,8 @@ async function closeCard(): Promise<void> {
     } else if (token.noteId) {
       const id = token.noteId;
       token.noteId = null;
-      await deleteWordNote(id);
+      const ok = await deleteWordNote(id);
+      if (!ok) throw new Error("No se pudo eliminar la nota de palabra.");
       emit("wordnotes:changed");
     }
   });
@@ -344,13 +346,15 @@ async function deleteActive(): Promise<void> {
   if (!token) return;
   active = null;
   hideCard();
+  const id = token.noteId;
+  if (!id) return;
   await enqueue(async () => {
-    const id = token.noteId;
-    if (!id) return;
     token.noteId = null;
-    await deleteWordNote(id);
+    const ok = await deleteWordNote(id);
+    if (!ok) throw new Error("No se pudo eliminar la nota de palabra.");
     emit("wordnotes:changed");
   });
+  if (getWordNote(id)) return;
   showToast("Nota eliminada");
 }
 

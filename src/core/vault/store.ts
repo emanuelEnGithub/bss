@@ -121,6 +121,13 @@ let persistedTags = new Set<string>();
 let loaded = false;
 let loadPromise: Promise<void> | null = null;
 const pendingSaves = new Map<string, { timer: number; note: VaultNote }>();
+const saveResultListeners = new Set<(result: VaultSaveResult) => void>();
+const failedSaveIds = new Set<string>();
+
+export interface VaultSaveResult {
+  id: string;
+  ok: boolean;
+}
 
 /* ---------- Utilidades ---------- */
 
@@ -299,7 +306,37 @@ function removeJournalEntry(id: string): void {
 
 /* ---------- Persistencia ---------- */
 
-async function persistNote(note: VaultNote): Promise<void> {
+/** Suscripción al resultado de persistir una nota (solo tras confirmar la escritura). */
+export function onVaultSaveResult(listener: (result: VaultSaveResult) => void): () => void {
+  saveResultListeners.add(listener);
+  return () => {
+    saveResultListeners.delete(listener);
+  };
+}
+
+/** true si la última escritura confirmada de la nota falló. */
+export function hasVaultSaveError(id: string): boolean {
+  return failedSaveIds.has(id);
+}
+
+/** true si la nota tiene un guardado en espera del debounce. */
+export function isVaultNoteSavePending(id: string): boolean {
+  return pendingSaves.has(id);
+}
+
+function notifyVaultSaveResult(id: string, ok: boolean): void {
+  if (ok) failedSaveIds.delete(id);
+  else failedSaveIds.add(id);
+  for (const listener of [...saveResultListeners]) {
+    try {
+      listener({ id, ok });
+    } catch (err) {
+      console.error(err);
+    }
+  }
+}
+
+async function persistNote(note: VaultNote): Promise<boolean> {
   const newLinks = buildLinks(note);
   const newIds = new Set(newLinks.map((l) => l.id));
   const oldIds = persistedLinkIds.get(note.id) || new Set<string>();
@@ -311,17 +348,22 @@ async function persistNote(note: VaultNote): Promise<void> {
   tagsCache = nextTags;
   const tagsToPut: VaultTag[] = [...nextTags.entries()].map(([tag, count]) => ({ tag, count }));
   const tagsToDelete = [...prevTags].filter((tag) => !nextTags.has(tag));
-  persistedTags = new Set(nextTags.keys());
-  persistedLinkIds.set(note.id, newIds);
 
-  await Promise.all([
+  const results = await Promise.all([
     storePut(STORE_NOTES, note),
     storePut(STORE_LINKS, added),
     storeDelete(STORE_LINKS, removed),
     storePut(STORE_TAGS, tagsToPut),
     storeDelete(STORE_TAGS, tagsToDelete),
   ]);
-  removeJournalEntry(note.id);
+  const ok = results.every(Boolean);
+  if (ok) {
+    persistedTags = new Set(nextTags.keys());
+    persistedLinkIds.set(note.id, newIds);
+    removeJournalEntry(note.id);
+  }
+  notifyVaultSaveResult(note.id, ok);
+  return ok;
 }
 
 /** Guarda una nota de inmediato (crea si no existe) y devuelve la nota almacenada. */
@@ -335,8 +377,17 @@ export async function saveVaultNoteNow(input: VaultNoteInput): Promise<VaultNote
   const note = buildNote({ ...input, id });
   notesCache.set(note.id, note);
   applyDerivedCaches(note);
+  writeJournalEntry(note);
   await persistNote(note);
   return note;
+}
+
+/** Reintenta persistir desde memoria una nota cuyo guardado falló (conserva el diario). */
+export async function retryVaultNoteSave(id: string): Promise<boolean> {
+  const note = notesCache.get(id);
+  if (!note) return false;
+  writeJournalEntry(note);
+  return persistNote(note);
 }
 
 /**
@@ -433,31 +484,41 @@ export function getVerseNoteText(segmentId: string, ctx: VerseNoteContext = {}):
   return findVerseNote(segmentId, ctx)?.bodyMd ?? notesCache.get(verseNoteId(segmentId))?.bodyMd ?? "";
 }
 
-export async function deleteVaultNote(id: string): Promise<void> {
+export async function deleteVaultNote(id: string): Promise<boolean> {
   const pending = pendingSaves.get(id);
   if (pending) {
     clearTimeout(pending.timer);
     pendingSaves.delete(id);
   }
-  if (!notesCache.has(id)) return;
+  const note = notesCache.get(id);
+  if (!note) return true;
   notesCache.delete(id);
   const oldLinks = linksCache.filter((l) => l.sourceId === id);
   linksCache = linksCache.filter((l) => l.sourceId !== id);
   const oldIds = persistedLinkIds.get(id) || new Set(oldLinks.map((l) => l.id));
-  persistedLinkIds.delete(id);
   const prevTags = persistedTags;
   const nextTags = recomputeTags();
   tagsCache = nextTags;
   const tagsToPut: VaultTag[] = [...nextTags.entries()].map(([tag, count]) => ({ tag, count }));
   const tagsToDelete = [...prevTags].filter((tag) => !nextTags.has(tag));
-  persistedTags = new Set(nextTags.keys());
-  await Promise.all([
+  const results = await Promise.all([
     storeDelete(STORE_NOTES, id),
     storeDelete(STORE_LINKS, [...oldIds]),
     storePut(STORE_TAGS, tagsToPut),
     storeDelete(STORE_TAGS, tagsToDelete),
   ]);
-  removeJournalEntry(id);
+  const ok = results.every(Boolean);
+  if (ok) {
+    persistedLinkIds.delete(id);
+    persistedTags = new Set(nextTags.keys());
+    removeJournalEntry(id);
+    notifyVaultSaveResult(id, true);
+  } else {
+    notesCache.set(id, note);
+    linksCache = linksCache.concat(oldLinks);
+    tagsCache = recomputeTags();
+  }
+  return ok;
 }
 
 /* ---------- Carga e inmigración ---------- */
@@ -639,10 +700,12 @@ export function ensureVaultLoaded(): Promise<void> {
       }
       if (linksCache.length === 0 && notesCache.size > 0) {
         linksCache = [...notesCache.values()].flatMap(buildLinks);
-        for (const n of notesCache.values()) {
-          persistedLinkIds.set(n.id, new Set(buildLinks(n).map((l) => l.id)));
+        const linksOk = await storePut(STORE_LINKS, linksCache);
+        if (linksOk) {
+          for (const n of notesCache.values()) {
+            persistedLinkIds.set(n.id, new Set(buildLinks(n).map((l) => l.id)));
+          }
         }
-        await storePut(STORE_LINKS, linksCache);
       }
 
       // Recupera lo que quedó en el diario sin volcar a IndexedDB.
@@ -666,7 +729,12 @@ export function ensureVaultLoaded(): Promise<void> {
       await migrateNoteIds();
 
       // Índices derivados (tags y enlaces si faltan) + notas recuperadas.
-      await Promise.all(pendingWrites.map((n) => persistNote(n)));
+      await Promise.all(
+        pendingWrites.map((n) => {
+          writeJournalEntry(n);
+          return persistNote(n);
+        })
+      );
     } catch {
       // Sin IndexedDB ni localStorage: el vault sigue en memoria.
     } finally {
