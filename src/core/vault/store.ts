@@ -681,6 +681,30 @@ export function isVaultLoaded(): boolean {
   return loaded;
 }
 
+/** Vuelve a leer el vault desde el almacén, descartando caché y diario local (restauración / pruebas). */
+export async function reloadVault(): Promise<void> {
+  if (loadPromise) {
+    try {
+      await loadPromise;
+    } catch {
+      /* ignora */
+    }
+  }
+  for (const p of pendingSaves.values()) clearTimeout(p.timer);
+  pendingSaves.clear();
+  try {
+    localStorage.removeItem(JOURNAL_KEY);
+  } catch {}
+  loaded = false;
+  loadPromise = null;
+  notesCache.clear();
+  linksCache = [];
+  tagsCache = new Map();
+  persistedLinkIds.clear();
+  persistedTags = new Set();
+  await ensureVaultLoaded();
+}
+
 /* ---------- Lecturas ---------- */
 
 /** Notas de versículo visibles con un filtro de versión: compartidas + las de esa versión. */

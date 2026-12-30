@@ -162,6 +162,26 @@ export function isHighlightsLoaded(): boolean {
   return loaded;
 }
 
+/** Vuelve a leer los resaltados desde el almacén (restauración / pruebas). */
+export async function reloadHighlights(): Promise<void> {
+  if (loadPromise) {
+    try {
+      await loadPromise;
+    } catch {
+      /* ignora */
+    }
+  }
+  try {
+    await writeChain;
+  } catch {
+    /* ignora */
+  }
+  loaded = false;
+  loadPromise = null;
+  records.clear();
+  await ensureHighlightsLoaded();
+}
+
 function persistRecord(key: string, record: HighlightRecord | null): void {
   writeChain = writeChain
     .then(async () => {
