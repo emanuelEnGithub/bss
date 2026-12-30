@@ -102,6 +102,25 @@ export function resetReadingDetectorConfig(): DetectorConfig {
   return { ...activeConfig };
 }
 
+export interface StudyToolSignals {
+  /** Hoja inferior de herramienta abierta (Comentarios, Interlineal, Strong, Comparador...). */
+  sheetOpen: boolean;
+  /** Selección de texto activa con el MAS propio (`.sel`). */
+  textSelection: boolean;
+  /** Gesto de selección de texto en curso (`html.hl-selecting`). */
+  selecting: boolean;
+}
+
+/**
+ * Criterio lectura vs estudio a partir de las señales de herramientas.
+ * La selección de un versículo (`.verse.selected`/`.verse-actions`) y la lectura
+ * inmersiva NO son estudio: solo las herramientas activas lo son. Vault y
+ * buscador se clasifican por vista en la máquina de estados.
+ */
+export function isStudyToolActive(signals: StudyToolSignals): boolean {
+  return signals.sheetOpen || signals.textSelection || signals.selecting;
+}
+
 export interface VisibleVerse {
   id: string;
   bookFile: string;
