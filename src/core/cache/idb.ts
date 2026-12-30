@@ -340,3 +340,53 @@ export async function storeDelete(store: string, keys: string | string[]): Promi
     }
   });
 }
+
+export interface VaultStoreBatchOp {
+  store: string;
+  put?: unknown[];
+  remove?: string[];
+}
+
+/**
+ * Aplica altas y borrados sobre varios almacenes del vault en una única
+ * transacción atómica. Devuelve true solo si la transacción se confirma;
+ * si falla (cuota, error o aborto) no se aplica ningún cambio.
+ */
+export async function storeApplyBatch(ops: VaultStoreBatchOp[]): Promise<boolean> {
+  const valid = ops.filter((op) => isVaultStore(op.store));
+  const db = await openDb();
+  if (!db) {
+    try {
+      for (const op of valid) {
+        const store = op.store as VaultStore;
+        const bucket = fallbackBucket(store);
+        for (const v of op.put || []) bucket[fallbackKey(store, v)] = v;
+        for (const k of op.remove || []) delete bucket[k];
+      }
+      persistFallback();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  const stores = [...new Set(valid.map((op) => op.store as VaultStore))];
+  if (stores.length === 0) return true;
+  for (const store of stores) {
+    if (!db.objectStoreNames.contains(store)) return false;
+  }
+  return new Promise<boolean>((resolve) => {
+    try {
+      const tx = db.transaction(stores, "readwrite");
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
+      for (const op of valid) {
+        const os = tx.objectStore(op.store as VaultStore);
+        for (const v of op.put || []) os.put(v);
+        for (const k of op.remove || []) os.delete(k);
+      }
+    } catch {
+      resolve(false);
+    }
+  });
+}

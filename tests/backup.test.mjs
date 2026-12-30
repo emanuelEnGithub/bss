@@ -14,6 +14,7 @@ import {
   validateBackup,
 } from "../src/core/backup.ts";
 import { defaultPreferences } from "../src/core/preferences.ts";
+import { storeApplyBatch, storeGetAll } from "../src/core/cache/idb.ts";
 
 function emptyStores() {
   const stores = {};
@@ -202,4 +203,82 @@ test("copia: reemplazar sustituye todo y elimina claves ausentes", () => {
   assert.equal(plan.summary.added, 9);
   assert.equal(plan.summary.updated, 1);
   assert.equal(plan.summary.removed, 2);
+});
+
+test("copia: fusionar reemplaza los note_links de una nota cuando gana la copia", () => {
+  const stores = emptyStores();
+  stores.notes = [{ id: "N", title: "Nueva", bodyMd: "[[Juan 3:16]]", updatedAt: "2026-02-01T00:00:00.000Z" }];
+  stores.note_links = [{ id: "N|ref|Juan 3:16", sourceId: "N", targetType: "ref", targetKey: "Juan 3:16" }];
+  const backup = createBackup({ ...stores, preferences: defaultPreferences() });
+
+  const current = emptyStores();
+  current.notes = [{ id: "N", title: "Vieja", bodyMd: "[[Gen 1:1]]", updatedAt: "2026-01-01T00:00:00.000Z" }];
+  current.note_links = [
+    { id: "N|ref|Gen 1:1", sourceId: "N", targetType: "ref", targetKey: "Gen 1:1" },
+    { id: "N|strong|H0430", sourceId: "N", targetType: "strong", targetKey: "H0430" },
+  ];
+
+  const plan = planRestore(backup, current, defaultPreferences(), "merge");
+  assert.equal(plan.stores.notes.put.length, 1);
+  assert.deepEqual(plan.stores.note_links.put.map((l) => l.id), ["N|ref|Juan 3:16"]);
+  assert.deepEqual(plan.stores.note_links.remove.sort(), ["N|ref|Gen 1:1", "N|strong|H0430"]);
+  assert.equal(plan.summary.added, 1);
+  assert.equal(plan.summary.removed, 2);
+});
+
+test("copia: fusionar no añade note_links de la copia si la nota actual se conserva", () => {
+  const stores = emptyStores();
+  stores.notes = [{ id: "N", title: "Vieja", bodyMd: "[[Juan 3:16]]", updatedAt: "2026-01-01T00:00:00.000Z" }];
+  stores.note_links = [{ id: "N|ref|Juan 3:16", sourceId: "N", targetType: "ref", targetKey: "Juan 3:16" }];
+  const backup = createBackup({ ...stores, preferences: defaultPreferences() });
+
+  const current = emptyStores();
+  current.notes = [{ id: "N", title: "Nueva", bodyMd: "[[Gen 1:1]]", updatedAt: "2026-02-01T00:00:00.000Z" }];
+  current.note_links = [{ id: "N|ref|Gen 1:1", sourceId: "N", targetType: "ref", targetKey: "Gen 1:1" }];
+
+  const plan = planRestore(backup, current, defaultPreferences(), "merge");
+  assert.equal(plan.stores.notes.put.length, 0);
+  assert.deepEqual(plan.stores.note_links.put, []);
+  assert.deepEqual(plan.stores.note_links.remove, []);
+  assert.equal(plan.summary.kept, 2);
+});
+
+test("copia: fusionar añade note_links de notas nuevas y limpia los de la copia sin enlaces", () => {
+  const stores = emptyStores();
+  stores.notes = [
+    { id: "M", title: "Nueva", bodyMd: "[[Gen 1:1]]", updatedAt: "2026-02-01T00:00:00.000Z" },
+    { id: "K", title: "Sin enlaces", bodyMd: "texto", updatedAt: "2026-02-01T00:00:00.000Z" },
+  ];
+  stores.note_links = [{ id: "M|ref|Gen 1:1", sourceId: "M", targetType: "ref", targetKey: "Gen 1:1" }];
+  const backup = createBackup({ ...stores, preferences: defaultPreferences() });
+
+  const current = emptyStores();
+  current.note_links = [{ id: "K|ref|Gen 2:1", sourceId: "K", targetType: "ref", targetKey: "Gen 2:1" }];
+
+  const plan = planRestore(backup, current, defaultPreferences(), "merge");
+  assert.deepEqual(plan.stores.note_links.put.map((l) => l.id), ["M|ref|Gen 1:1"]);
+  assert.deepEqual(plan.stores.note_links.remove, ["K|ref|Gen 2:1"]);
+});
+
+test("idb: storeApplyBatch aplica altas y borrados en lote y devuelve true", async () => {
+  const ok = await storeApplyBatch([
+    { store: "notes", put: [{ id: "batch-1", title: "Uno" }] },
+    { store: "note_links", put: [{ id: "batch-1|ref|Gen 1:1", sourceId: "batch-1", targetType: "ref", targetKey: "Gen 1:1" }] },
+  ]);
+  assert.equal(ok, true);
+  const notes = await storeGetAll("notes");
+  assert.ok(notes.some((n) => n.id === "batch-1"));
+  const links = await storeGetAll("note_links");
+  assert.ok(links.some((l) => l.id === "batch-1|ref|Gen 1:1"));
+
+  const okRemove = await storeApplyBatch([
+    { store: "notes", put: [{ id: "batch-1", title: "Dos" }], remove: ["no-existe"] },
+    { store: "note_links", remove: ["batch-1|ref|Gen 1:1"] },
+  ]);
+  assert.equal(okRemove, true);
+  const notesAfter = await storeGetAll("notes");
+  assert.equal(notesAfter.find((n) => n.id === "batch-1")?.title, "Dos");
+  const linksAfter = await storeGetAll("note_links");
+  assert.ok(!linksAfter.some((l) => l.id === "batch-1|ref|Gen 1:1"));
+  await storeApplyBatch([{ store: "notes", remove: ["batch-1"] }]);
 });

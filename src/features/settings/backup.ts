@@ -20,7 +20,7 @@ import {
   type BackupStores,
   type RestoreMode,
 } from "../../core/backup.ts";
-import { storeDelete, storeGetAll, storePut } from "../../core/cache/idb.ts";
+import { storeApplyBatch, storeGetAll } from "../../core/cache/idb.ts";
 import { reloadChapterMarks } from "../../core/chapterMarksStore.ts";
 import { reloadHighlights } from "../../core/highlightStore.ts";
 import { PREF_KEYS, preferences, type PrefKey } from "../../core/preferences.ts";
@@ -150,10 +150,14 @@ function previewHtml(backup: BackupFile, current: BackupStores): string {
 
 async function applyRestore(backup: BackupFile, current: BackupStores, mode: RestoreMode): Promise<string> {
   const plan = planRestore(backup, current, preferences.all(), mode);
-  for (const store of BACKUP_STORES) {
-    const storePlan = plan.stores[store];
-    if (storePlan.remove.length) await storeDelete(store, storePlan.remove);
-    if (storePlan.put.length) await storePut(store, storePlan.put);
+  const ops = BACKUP_STORES.map((store) => ({
+    store,
+    put: plan.stores[store].put,
+    remove: plan.stores[store].remove,
+  })).filter((op) => op.put.length > 0 || op.remove.length > 0);
+  const applied = await storeApplyBatch(ops);
+  if (!applied) {
+    throw new Error("el navegador rechazó la escritura de los datos; no se modificó nada");
   }
   if (plan.resetPreferences) preferences.resetAll();
   for (const key of PREF_KEYS) {
@@ -215,7 +219,8 @@ function openRestorePreview(backup: BackupFile, current: BackupStores, onDone: (
         })
         .catch((err) => {
           console.error(err);
-          showConfigToast("No se pudo restaurar la copia de seguridad.", true);
+          const detail = err instanceof Error ? err.message : "error al escribir los datos";
+          showConfigToast(`No se pudo restaurar la copia de seguridad: ${detail}.`, true);
           onDone();
         });
     },

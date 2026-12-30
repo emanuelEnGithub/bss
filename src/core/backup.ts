@@ -252,6 +252,73 @@ export function previewBackup(backup: BackupFile, current: BackupStores): Backup
 }
 
 /** Calcula los cambios exactos que aplica una restauración sin tocar el almacenamiento. */
+function planMergedNoteLinks(backup: BackupFile, current: BackupStores, summary: RestoreSummary): StoreRestorePlan {
+  const currentNotes = new Map<string, BackupRecord>();
+  for (const note of current.notes) {
+    const key = backupRecordKey("notes", note);
+    if (key) currentNotes.set(key, note);
+  }
+  const backupNotes = new Map<string, BackupRecord>();
+  for (const note of backup.data.notes) {
+    const key = backupRecordKey("notes", note);
+    if (key) backupNotes.set(key, note);
+  }
+  const backupWins = new Set<string>();
+  for (const [id, incoming] of backupNotes) {
+    const existing = currentNotes.get(id);
+    if (!existing) {
+      backupWins.add(id);
+      continue;
+    }
+    const incomingTs = timestampOf(incoming);
+    const existingTs = timestampOf(existing);
+    if (incomingTs !== null && existingTs !== null && incomingTs > existingTs) backupWins.add(id);
+  }
+  const groupLinks = (links: BackupRecord[]): Map<string, BackupRecord[]> => {
+    const map = new Map<string, BackupRecord[]>();
+    for (const link of links) {
+      const sourceId = typeof link.sourceId === "string" ? link.sourceId : "";
+      if (!sourceId) continue;
+      const list = map.get(sourceId) || [];
+      list.push(link);
+      map.set(sourceId, list);
+    }
+    return map;
+  };
+  const currentLinks = groupLinks(current.note_links);
+  const backupLinks = groupLinks(backup.data.note_links);
+  const put: BackupRecord[] = [];
+  const remove: string[] = [];
+  for (const sourceId of backupWins) {
+    const desired = backupLinks.get(sourceId) || [];
+    const desiredKeys = new Set(desired.map((link) => backupRecordKey("note_links", link)));
+    for (const link of currentLinks.get(sourceId) || []) {
+      const key = backupRecordKey("note_links", link);
+      if (key && !desiredKeys.has(key)) remove.push(key);
+    }
+    for (const link of desired) {
+      if (backupRecordKey("note_links", link)) put.push(link);
+    }
+  }
+  const currentKeys = new Set<string>();
+  for (const link of current.note_links) {
+    const key = backupRecordKey("note_links", link);
+    if (key) currentKeys.add(key);
+  }
+  const putKeys = new Set<string>();
+  for (const link of put) {
+    const key = backupRecordKey("note_links", link);
+    putKeys.add(key);
+    if (currentKeys.has(key)) summary.updated += 1;
+    else summary.added += 1;
+  }
+  summary.removed += remove.length;
+  for (const key of currentKeys) {
+    if (!putKeys.has(key) && !remove.includes(key)) summary.kept += 1;
+  }
+  return { put, remove };
+}
+
 export function planRestore(
   backup: BackupFile,
   current: BackupStores,
@@ -262,6 +329,7 @@ export function planRestore(
   const summary: RestoreSummary = { added: 0, updated: 0, kept: 0, removed: 0 };
 
   for (const store of BACKUP_STORES) {
+    if (mode === "merge" && store === "note_links") continue;
     const currentByKey = new Map<string, BackupRecord>();
     for (const record of current[store]) {
       const key = backupRecordKey(store, record);
@@ -306,6 +374,9 @@ export function planRestore(
     }
 
     stores[store] = { put, remove };
+  }
+  if (mode === "merge") {
+    stores.note_links = planMergedNoteLinks(backup, current, summary);
   }
 
   const preferences: Partial<PreferencesShape> = { ...backup.data.preferences };
