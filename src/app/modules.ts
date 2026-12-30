@@ -5,6 +5,7 @@ import { register as registerHome } from "../features/home/index.ts";
 import { register as registerSettings } from "../features/settings/index.ts";
 import { register as registerReading } from "../features/reading/index.ts";
 import { register as registerHighlights } from "../features/highlights/index.ts";
+import { register as registerPlans } from "../features/plans/index.ts";
 
 /** Única lista de features de la app. Una línea por feature. */
 export function registerModules(): void {
@@ -15,4 +16,5 @@ export function registerModules(): void {
   registerSettings();
   registerReading();
   registerHighlights();
+  registerPlans();
 }

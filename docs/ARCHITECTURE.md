@@ -24,7 +24,7 @@ Reglas (sin ciclos):
 - PROHIBIDO editar `src/main.ts` o `index.html` para añadir una feature. Evita tocar `src/styles/app.css`; usa CSS propio importado desde tu módulo (`import "./styles.css"`), salvo que sea imprescindible.
 
 Orden de registro en `src/app/modules.ts`: define el orden del menú de Herramientas (`getGlobalTools()`).
-Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlineal, Strong) → `vault` (Notas) → `home` (Estadísticas) → `settings` → `reading`.
+Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlineal, Strong) → `vault` (Notas) → `home` (Estadísticas) → `settings` → `reading` → `highlights` → `plans`.
 
 ## Añadir una feature
 
@@ -58,7 +58,7 @@ Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlinea
 - `selectedBookFile`, `selectedChapter`, `selectedSegmentId`: selección actual de Lectura.
 - `navPrev`, `navNext`: destinos de los botones ◀ / ▶ del dock.
 - `lecturaCargada`: evita recargar Lectura al arrancar.
-- `currentView` (`home` | `lectura` | `buscador` | `vault`), `searchReturnView`.
+- `currentView` (`home` | `lectura` | `buscador` | `vault` | `planes`), `searchReturnView`.
 - `fontSize`, `sheetToken`.
 - `searchQuery`, `searchResults`, `searchVisibleCount`, `searchAbortController`.
 - `chooserBookName`.
@@ -75,6 +75,8 @@ Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`,
 - `verse:selected` `{ segmentId }`: emitido al seleccionar/deseleccionar o resolver el versículo objetivo.
 - `wordnotes:changed`: emitido al cargar/guardar/eliminar una nota de palabra; la feature `highlights` repinta los subrayados `.word-note-mark`.
 - `versions:loaded`: emitido por el arranque cuando termina `ensureVersions()`; Lectura refresca la cabecera.
+- `plans:changed`: emitido por la feature `plans` tras cualquier mutación del store de planes (crear/editar/eliminar plan, pausar/reanudar, marcar/desmarcar lectura, añadir/editar/eliminar lectura); Home y la vista de Planes se refrescan con él.
+- `reading:detector-state` `{ state, since }` y `reading:session-updated` `{ sessionId, open }`: contrato del detector de lectura (otra pieza); Home escucha `reading:session-updated` para refrescar su tarjeta de planes sin recalcular nada.
 
 Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handler)` y `emit(event, payload)`.
 
@@ -85,14 +87,16 @@ Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handl
 - Buscador: `search:open`, `search:query` (abre Buscador con consulta y ejecuta la búsqueda).
 - Notas: `vault:open`, `vault:newNote`, `vault:openVerseNote`, `vault:openWordNote` (abre el editor de una nota de palabra en Notas).
 - Home: `home:render`, `home:chat`.
+- Planes de lectura: `plans:open` (abre la vista; opcionalmente con `planId`, `section`, `create`, `templateId`, `focus: "overdue"`), `plans:render`.
 - Ajustes: `settings:open`, `settings:diag`.
 
 ## Contrato estable de IDs/clases/`data-*`
 
 Usados por CSS, tests o smoke; NO renombrar:
 
-- Vistas: `view-home`, `view-lectura`, `view-buscador`, `view-vault`, `.view.active`.
-- Home: `home-account-btn`, `home-settings-btn`, `home-last-btn`, `home-last-sub`, `home-tools-btn`, `home-news-btn`, `home-random-btn`, `home-notes-btn`, `home-chat-btn`, `hero-chat-btn`, `hero-read-btn`, `hero-verse-text`, `hero-verse-ref`, `home-stats-chart`, `home-stats-note`.
+- Vistas: `view-home`, `view-lectura`, `view-buscador`, `view-vault`, `view-planes`, `.view.active`.
+- Home: `home-account-btn`, `home-settings-btn`, `home-last-btn`, `home-last-sub`, `home-tools-btn`, `home-news-btn`, `home-random-btn`, `home-notes-btn`, `home-chat-btn`, `hero-chat-btn`, `hero-read-btn`, `hero-verse-text`, `hero-verse-ref`, `home-stats-chart`, `home-stats-note`, `home-plan-section`, `home-plan-card`, `home-plan-title`, `home-plan-progress`, `home-plan-next`, `home-plan-cta`, `home-plan-overdue`.
+- Planes: `view-planes`, `plans-back-btn`, `plans-view-title`, `plans-new-btn`, `plans-scroll`, `plans-overdue-section`, `plans-calendar`, `cal-title`, `cal-body`, `[data-plan-open]`, `[data-plan-action]`, `[data-plan-section]`, `[data-plan-template]`, `[data-reading-toggle]`, `[data-reading-read]`, `[data-reading-edit]`, `[data-reading-delete]`, `[data-cal-prev]`, `[data-cal-next]`, `[data-cal-today]`, `[data-cal-day]`, `[data-drawer-nav="planes"]`.
 - Lectura: `read-home-btn`, `read-version-btn`, `read-book-btn`, `read-chapter-btn`, `read-search-btn`, `reading-canvas`, `verses-container`, `.verse`, `.verse.selected`, `.verse-actions`, `.chip`, `.chip-plus`, `data-segment-id`, `data-tool`, `data-action` (`tool`, `xref-toggle`, `xref-link`, `chapter-intro`, `intro-close`, `retry-reading`), `chapter-intro-slot`, `dock-chat`, `dock-prev`, `dock-tools`, `dock-next`, `dock-settings`.
 - Buscador: `search-input`, `search-btn`, `search-status`, `search-results`, `search-back-btn`, `.search-result`, `#search-more`.
 - Notas: `vault-back-btn`, `vault-title`, `vault-new-btn`, `vault-scroll`, `trigger-popover`, `vault-toast`.
@@ -107,6 +111,24 @@ Usados por CSS, tests o smoke; NO renombrar:
 - `src/features/highlights/`: selección custom sin menú nativo (long-press ~400ms + arrastre, overlay `.sel`), MAS flotante propio (6 colores pastel incluido cian, Copiar texto + referencia, Buscar, `bookmark_add` para nota de palabra y Cerrar; `max-width: calc(100vw - 24px)`) y resaltado por rangos de caracteres `{id, start, end, color}` en IndexedDB `highlights` (`core/highlights.ts` + `core/highlightStore.ts`, migración desde localStorage v2/legacy; versículo completo = `[0, text.length]`). El render del versículo combina los rangos (`<mark class="phrase-mark hl hl-{color}">`) con los subrayados de notas de palabra (`<span class="word-note-mark" data-word-note-id="…">` dentro del mark si coinciden) usando `sliceVerseText`/`wordNoteRanges` de `core/wordNotes.ts` y se repinta en `wordnotes:changed`. CSS propio en `features/highlights/styles.css`.
 - `src/core/wordNotes.ts` + `src/core/wordNoteStore.ts`: modelo puro `WordNote` (rango `[start, end)` sobre el texto plano del versículo, `versionId` + libro/capítulo/versículo), `sliceVerseText` (combina resaltados `<mark>` y subrayados sin alterar offsets), persistencia en IndexedDB `word_notes` con respaldo y búsqueda/exportación/backlinks. Tarjeta flotante 240×240 en `src/ui/wordNoteCard.ts` + `src/ui/wordNoteCard.css` (API `openWordNoteForRange`, `openWordNote`, `closeWordNoteCard`, `initWordNoteCard`; listener capture sobre `.word-note-mark` que abre la tarjeta sin alterar la selección).
 - `src/features/vault/`: UI de notas (`vaultView.ts`), hoja de notas y apertura de Strong desde el vault. Incluye las notas de palabra (`core/wordNotes.ts` + `core/wordNoteStore.ts`, almacén `word_notes`) en General, Por versículo, búsqueda global, exportación, backlinks y editor propio; acción `vault:openWordNote`. CSS propio en `features/vault/wordNotes.css`.
-- `src/features/home/`: dashboard, hero, última lectura, aleatorio, estadísticas, noticias, cuenta, chat offline.
+- `src/features/home/`: dashboard, hero, última lectura, aleatorio, estadísticas, noticias, cuenta, chat offline. Incluye la tarjeta "Planes de lectura" (`home-plan-card`): con plan activo muestra nombre, progreso `X de Y · %`, próxima lectura de hoy/atrasada, botón "Continuar plan" (`plans:open` con `planId`) y aviso "Tienes N lecturas atrasadas" (`plans:open` con `focus: "overdue"`); sin plan activo ofrece "Crear plan de lectura" (`plans:open` con `create: true`) y, si hay un plan en pausa, su reanudación. Se refresca con `plans:changed`, `view:changed` a `home` y `reading:session-updated`.
+- `src/features/plans/`: vista de Planes de lectura (`view.ts`), hojas de creación/edición/lectura/confirmación/día (`sheets.ts`), filas de lectura (`rows.ts`), formatos en español (`format.ts`), pila interna sincronizada con `history` (`stack.ts`), CSS propio (`styles.css`) y registro (`index.ts`). Lista de planes activos/en pausa/completados y plantillas; detalle con progreso total y diario, lecturas agrupadas (atrasadas, hoy, próximas, completadas), pausar/reanudar, editar, eliminar con confirmación, añadir/editar/eliminar lecturas y botón "Leer" (`reading:open`). Calendario mensual con navegación de meses, estados de cumplimiento del plan (completado/parcial/pendiente/atrasado/sin lecturas) y marca separada de actividad lectora real del detector (`reading_daily_stats`); tocar un día abre su hoja con lecturas y actividad. Sub-estados en capas `plans`/`sheet`: atrás cierra primero la hoja o el detalle y después vuelve a la vista anterior. Evento `plans:changed` y acciones `plans:open` / `plans:render`. Drawer: entrada "Planes de lectura" (`data-drawer-nav="planes"`, icono `event_note`).
+- `src/core/readingPlans.ts`: modelo puro de planes (`ReadingPlan`, `ReadingPlanItem`), fechas locales `YYYY-MM-DD` (`dayKey`, `addDays`, `diffDays`, `isValidDayKey`, `monthMatrix`), plantillas (`PLAN_TEMPLATES`: Evangelios 30 días, Salmos 30 días, Proverbios 31 días, Biblia en un año), `buildPlanSchedule`/`buildPlanItem`, validación y normalización, progreso (`getPlanProgress`, `listTodayItems`, `listOverdueItems`, `nextReading`), estado derivado (`pausePlan`, `resumePlan`, `completePlanIfDone`) y vista mensual `getMonthView` (cumplimiento del plan separado de la actividad lectora real). Solo el toggle manual completa lecturas (`completedManually = true`, `completedAt`).
+- `src/core/readingPlanStore.ts`: caché síncrona y persistencia de planes en IndexedDB (`reading_plans` keyPath `id`; `reading_plan_items` keyPath `id` con índices `byPlan` y `byDate`; respaldo localStorage/memoria), escrituras encadenadas, borrado en cascada de lecturas, y lectura tolerante de `reading_daily_stats` para la actividad del calendario. API: `ensureReadingPlansLoaded`, `reloadReadingPlans`, `listPlans`, `getPlan`, `createPlan`, `updatePlan`, `deletePlan`, `pausePlan`, `resumePlan`, `completePlanIfDone`, `listPlanItems`, `togglePlanItem`, `addPlanItem`, `updatePlanItem`, `deletePlanItem`, `listTodayItems`, `listOverdueItems`, `getPlanProgressFor`, `listActivePlans`, `listCompletedPlans`, `getMonthViewFor`, `getHomePlanSummary`, `onPlansChanged`.
 - `src/features/tools/`: hoja de Herramientas, menú `+`, hojas Comentarios/Interlineal/Strong/Comparador, selector de versículo y Opciones.
 - `src/features/settings/`: Ajustes, tema/fuente, cachés y Diagnóstico `?debug=1`.
+
+## Almacenes IndexedDB (`bbs-cache`, DB_VERSION = 4)
+
+| Almacén | keyPath | Índices | Uso |
+| --- | --- | --- | --- |
+| `kv` | clave | — | Caché JSON (índice RV1909, capítulos, léxico…) |
+| `notes` | `id` | — | Notas del vault |
+| `note_links` | `id` | `sourceId` | Enlaces salientes de notas |
+| `note_tags` | `tag` | — | Etiquetas usadas |
+| `highlights` | `key` | — | Resaltados por versículo |
+| `word_notes` | `id` | — | Notas de palabra |
+| `reading_plans` | `id` | — | Planes de lectura (`ReadingPlan`) |
+| `reading_plan_items` | `id` | `byPlan` (`planId`), `byDate` (`date`) | Lecturas programadas (`ReadingPlanItem`) |
+
+`reading_sessions` y `reading_daily_stats` pertenecen al contrato del detector/estadísticas y se añaden en sus piezas; `readingPlanStore` lee `reading_daily_stats` con `storeGetAll` tolerando que el almacén no exista.

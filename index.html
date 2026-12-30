@@ -37,6 +37,9 @@
             </div>
           </article>
 
+          <!-- Planes de lectura (tarjeta dinámica) -->
+          <section id="home-plan-section" class="home-plan-section" aria-label="Planes de lectura"></section>
+
           <!-- Fila de 3 acciones -->
           <div class="home-row3">
             <button class="m3-card mini-card pressable" id="home-last-btn">
@@ -166,6 +169,18 @@
         <div class="trigger-popover" id="trigger-popover" hidden role="listbox" aria-label="Sugerencias"></div>
         <div class="vault-toast" id="vault-toast" hidden role="status" aria-live="polite"></div>
       </section>
+
+      <!-- PLANES DE LECTURA -->
+      <section id="view-planes" class="view view-planes">
+        <header class="sub-header plans-header">
+          <button class="icon-btn" id="plans-back-btn" aria-label="Volver">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-arrow_back" y="-960"/></svg>
+          </button>
+          <h2 id="plans-view-title">Planes de lectura</h2>
+          <button type="button" class="m3-btn btn-tonal plans-new-btn" id="plans-new-btn" aria-label="Crear plan de lectura">+ Nuevo</button>
+        </header>
+        <div class="plans-scroll" id="plans-scroll"></div>
+      </section>
     </div>
 
     <!-- DRAWER LATERAL -->
@@ -184,6 +199,10 @@
           <button type="button" class="drawer-pill" data-drawer-nav="lectura">
             <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-menu_book" y="-960"/></svg>
             <span>Lectura</span>
+          </button>
+          <button type="button" class="drawer-pill" data-drawer-nav="planes" aria-label="Planes de lectura">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-event_note" y="-960"/></svg>
+            <span>Planes de lectura</span>
           </button>
         </nav>
         <div class="drawer-foot">
