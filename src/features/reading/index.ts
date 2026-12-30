@@ -9,6 +9,7 @@ import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
 import { openPicker } from "./picker.ts";
 import { openImmersive } from "./immersive.ts";
+import { registerDetectorBridge } from "./detectorBridge.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
 import {
   escapeHtml,
@@ -552,6 +553,7 @@ export function register(): void {
   );
   registerAction("reading:load", () => cargarLectura());
   registerAction("reading:immersive", () => openImmersive({ goToChapter }));
+  registerDetectorBridge();
   registerInit(initReading);
   on("versions:loaded", () => {
     const entry = state.selectedBookFile ? bookEntry(state.selectedBookFile) : undefined;

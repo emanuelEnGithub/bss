@@ -8,6 +8,8 @@
  *   note_tags   etiquetas usadas { tag, count }
  *   highlights  resaltados por versículo { key, versionId, bookFile?, chapter?, segmentId, ranges[], updatedAt }
  *   word_notes  notas de palabra (marcador) { id, scope, versionId, bookFile, chapter, verse, start, end, text, body, createdAt, updatedAt }
+ *   reading_sessions     sesiones del detector { id, startedAt, endedAt, updatedAt, heartbeatAt, open, interrupted, readingMs, studyMs, wordsExposed, versesExposed, chapters[], books[], wpmAvg, wpmSamples }
+ *   reading_daily_stats  agregados diarios { date, readingMs, studyMs, sessions, wordsExposed, versesExposed, chapters[], books[], wpmSum, wpmSamples, updatedAt }
  *
  * Si IndexedDB no está disponible o falla, la caché `kv` se resuelve sin error
  * y los almacenes persistentes usan un respaldo en memoria + localStorage.
@@ -15,14 +17,24 @@
 
 const DB_NAME = "bbs-cache";
 const STORE = "kv";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 export const STORE_NOTES = "notes";
 export const STORE_LINKS = "note_links";
 export const STORE_TAGS = "note_tags";
 export const STORE_HIGHLIGHTS = "highlights";
 export const STORE_WORD_NOTES = "word_notes";
-const VAULT_STORES = [STORE_NOTES, STORE_LINKS, STORE_TAGS, STORE_HIGHLIGHTS, STORE_WORD_NOTES] as const;
+export const STORE_READING_SESSIONS = "reading_sessions";
+export const STORE_READING_DAILY_STATS = "reading_daily_stats";
+const VAULT_STORES = [
+  STORE_NOTES,
+  STORE_LINKS,
+  STORE_TAGS,
+  STORE_HIGHLIGHTS,
+  STORE_WORD_NOTES,
+  STORE_READING_SESSIONS,
+  STORE_READING_DAILY_STATS,
+] as const;
 type VaultStore = (typeof VAULT_STORES)[number];
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
@@ -55,6 +67,13 @@ function openDb(): Promise<IDBDatabase | null> {
           }
           if (!db.objectStoreNames.contains(STORE_WORD_NOTES)) {
             db.createObjectStore(STORE_WORD_NOTES, { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains(STORE_READING_SESSIONS)) {
+            const sessions = db.createObjectStore(STORE_READING_SESSIONS, { keyPath: "id" });
+            sessions.createIndex("byStart", "startedAt", { unique: false });
+          }
+          if (!db.objectStoreNames.contains(STORE_READING_DAILY_STATS)) {
+            db.createObjectStore(STORE_READING_DAILY_STATS, { keyPath: "date" });
           }
         };
         req.onsuccess = () => {
@@ -186,6 +205,8 @@ function fallbackKey(store: VaultStore, value: any): string {
   if (store === STORE_LINKS) return String(value?.id ?? "");
   if (store === STORE_HIGHLIGHTS) return String(value?.key ?? "");
   if (store === STORE_WORD_NOTES) return String(value?.id ?? "");
+  if (store === STORE_READING_SESSIONS) return String(value?.id ?? "");
+  if (store === STORE_READING_DAILY_STATS) return String(value?.date ?? "");
   return String(value?.tag ?? "");
 }
 

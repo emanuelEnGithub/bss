@@ -1,0 +1,448 @@
+/**
+ * Puente DOM del detector de lectura: conecta el motor puro
+ * (`core/readingDetector.ts`) con la vista Lectura real y persiste las sesiones
+ * y agregados diarios (`core/readingSessionStore.ts`).
+ *
+ * - IntersectionObserver sobre `.verse` de `#verses-container` (root `#reading-canvas`).
+ * - Scroll pasivo de `#reading-canvas`, interacción (pointer/touch/teclado) en `#view-lectura`.
+ * - Bus: chapter:loaded, view:changed, version:changed, verse:selected.
+ * - Ciclo de vida: visibilitychange, pagehide, focus/blur.
+ * - Herramientas de estudio: `#bottom-sheet.open`, selección/MAS (`.verse.selected`,
+ *   `.sel`, `hl-selecting`), `#immersive-layer` / `immersive-active`, vault/buscador.
+ * - Un tick de 1000 ms solo mientras la pestaña está visible, la ventana enfocada
+ *   y el detector no está INACTIVE; el intervalo se limpia al ocultar/cerrar.
+ */
+import {
+  countWords,
+  createReadingDetector,
+  getDetectorConfig,
+  type ChapterInfo,
+  type DetectorSnapshot,
+  type ReadingDetector,
+  type VisibleVerse,
+} from "../../core/readingDetector.ts";
+import {
+  ensureReadingSessionsLoaded,
+  getOpenSession,
+  recoverInterruptedSessions,
+  saveSession,
+  type ReadingSession,
+} from "../../core/readingSessionStore.ts";
+import { emit, on } from "../../app/bus.ts";
+import { byId } from "../../app/data.ts";
+import { registerAction, registerInit } from "../../app/registry.ts";
+import { state } from "../../app/state.ts";
+
+let detector: ReadingDetector | null = null;
+let timer: ReturnType<typeof setInterval> | null = null;
+let persistChain: Promise<void> = Promise.resolve();
+let lastState = "";
+let lastSince = -1;
+let lastFlushAt = 0;
+let documentVisible = true;
+let windowFocused = true;
+let studyToolActive = false;
+let currentChapter: ChapterInfo | null = null;
+let verseEls: HTMLElement[] = [];
+let io: IntersectionObserver | null = null;
+const ratios = new WeakMap<Element, number>();
+let lastScrollTop = 0;
+let initialized = false;
+
+let rebindTimer: ReturnType<typeof setTimeout> | null = null;
+let flagTimer: ReturnType<typeof setTimeout> | null = null;
+
+function nowMs(): number {
+  return Date.now();
+}
+
+function enqueuePersist(job: () => Promise<void>): void {
+  persistChain = persistChain.then(job).catch(() => {
+    /* el respaldo en memoria del store sigue disponible */
+  });
+}
+
+function persistOpen(session: ReadingSession, notify = true): void {
+  enqueuePersist(async () => {
+    await saveSession(session);
+    if (notify) emit("reading:session-updated", { sessionId: session.id, open: true });
+  });
+}
+
+function persistClosed(session: ReadingSession): void {
+  enqueuePersist(async () => {
+    await saveSession(session);
+    emit("reading:session-updated", { sessionId: session.id, open: false });
+  });
+}
+
+function emitState(snap: DetectorSnapshot): void {
+  if (snap.state === lastState && snap.since === lastSince) return;
+  lastState = snap.state;
+  lastSince = snap.since;
+  emit("reading:detector-state", { state: snap.state, since: snap.since });
+}
+
+function stopTimer(): void {
+  if (timer !== null) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+
+function startTimer(): void {
+  if (timer !== null || !detector) return;
+  const cfg = getDetectorConfig();
+  timer = setInterval(() => tickOnce(), cfg.tickMs);
+}
+
+function effectiveVisible(): boolean {
+  return documentVisible && windowFocused;
+}
+
+function updateTimer(snap: DetectorSnapshot): void {
+  if (effectiveVisible() && snap.state !== "INACTIVE") startTimer();
+  else stopTimer();
+}
+
+function flushNow(now: number = nowMs(), notify = true): void {
+  if (!detector) return;
+  const session = detector.flush(now);
+  if (!session) return;
+  lastFlushAt = now;
+  persistOpen(session, notify);
+}
+
+function sync(snap: DetectorSnapshot, now: number, options: { flushOnTransition?: boolean } = {}): void {
+  const changed = snap.state !== lastState || snap.since !== lastSince;
+  emitState(snap);
+  const closed = detector?.takeClosedSession();
+  if (closed) persistClosed(closed);
+  if (changed && options.flushOnTransition !== false && snap.session) {
+    lastFlushAt = now;
+    persistOpen(snap.session, true);
+  }
+  updateTimer(snap);
+}
+
+function currentChapterInfo(): ChapterInfo | null {
+  if (currentChapter) return currentChapter;
+  if (state.selectedBookFile && state.selectedChapter !== null) {
+    return { bookFile: state.selectedBookFile, chapter: state.selectedChapter, versionId: state.currentVersionId };
+  }
+  return null;
+}
+
+function seedRatios(): void {
+  const root = byId("reading-canvas");
+  if (!root) return;
+  const rootRect = root.getBoundingClientRect();
+  for (const el of verseEls) {
+    const rect = el.getBoundingClientRect();
+    const height = rect.height || 1;
+    const overlap = Math.max(0, Math.min(rect.bottom, rootRect.bottom) - Math.max(rect.top, rootRect.top));
+    ratios.set(el, Math.max(0, Math.min(1, overlap / height)));
+  }
+}
+
+function bindVerseObserver(): void {
+  const container = byId("verses-container");
+  if (!container) return;
+  const next = Array.from(container.querySelectorAll<HTMLElement>(".verse[data-segment-id]"));
+  const same = next.length === verseEls.length && next.every((el, index) => el === verseEls[index]);
+  if (same) return;
+  if (io) {
+    io.disconnect();
+    io = null;
+  }
+  verseEls = next;
+  const root = byId("reading-canvas");
+  if (root) lastScrollTop = root.scrollTop;
+  if (verseEls.length === 0) return;
+  if (typeof IntersectionObserver === "undefined" || !root) {
+    seedRatios();
+    return;
+  }
+  io = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        ratios.set(entry.target, entry.isIntersecting ? entry.intersectionRatio : 0);
+      }
+    },
+    { root, threshold: [0, 0.25, 0.5, 0.75, 1] }
+  );
+  for (const el of verseEls) io.observe(el);
+  seedRatios();
+}
+
+function scheduleRebind(): void {
+  if (rebindTimer !== null) clearTimeout(rebindTimer);
+  rebindTimer = setTimeout(() => {
+    rebindTimer = null;
+    bindVerseObserver();
+  }, 60);
+}
+
+function scheduleStudyFlags(): void {
+  if (flagTimer !== null) clearTimeout(flagTimer);
+  flagTimer = setTimeout(() => {
+    flagTimer = null;
+    updateStudyFlags(nowMs());
+  }, 30);
+}
+
+function computeStudyActive(): boolean {
+  const sheetOpen = !!byId("bottom-sheet")?.classList.contains("open");
+  const selection =
+    !!document.querySelector("#verses-container .verse.selected") ||
+    !!document.querySelector("#verses-container .sel") ||
+    !!document.querySelector("#verses-container .verse-actions");
+  const selecting = document.documentElement.classList.contains("hl-selecting");
+  const immersive =
+    !!document.querySelector("#immersive-layer, .imm-root") || document.body.classList.contains("immersive-active");
+  return sheetOpen || selection || selecting || immersive;
+}
+
+function updateStudyFlags(now: number = nowMs()): void {
+  const active = computeStudyActive();
+  if (active === studyToolActive) return;
+  studyToolActive = active;
+  if (!detector) return;
+  const snap = detector.onStudyTool(active, now);
+  sync(snap, now);
+}
+
+function collectVisible(): VisibleVerse[] {
+  const ch = currentChapterInfo();
+  if (!ch) return [];
+  const cfg = getDetectorConfig();
+  const out: VisibleVerse[] = [];
+  for (const el of verseEls) {
+    if (!el.isConnected) continue;
+    const ratio = ratios.get(el) ?? 0;
+    if (ratio < cfg.minVisibleRatio) continue;
+    const id = el.getAttribute("data-segment-id") || "";
+    if (!id) continue;
+    const text = el.querySelector(".verse-text")?.textContent || "";
+    const numText = el.querySelector(".verse-number")?.textContent || "";
+    const verse = parseInt(numText, 10);
+    out.push({
+      id,
+      bookFile: ch.bookFile,
+      chapter: ch.chapter,
+      verse: Number.isFinite(verse) ? verse : undefined,
+      words: countWords(text),
+      ratio,
+    });
+  }
+  return out;
+}
+
+function tickOnce(): void {
+  if (!detector) return;
+  if (!effectiveVisible()) {
+    stopTimer();
+    return;
+  }
+  const now = nowMs();
+  updateStudyFlags(now);
+  const visible = collectVisible();
+  detector.feed({ visible }, now);
+  const snap = detector.tick(now);
+  sync(snap, now);
+  const cfg = getDetectorConfig();
+  const open = detector.getSession();
+  if (open && now - lastFlushAt >= cfg.flushMs) {
+    lastFlushAt = now;
+    persistOpen(open, true);
+  }
+}
+
+function onVisibilityChange(): void {
+  if (!detector) return;
+  const now = nowMs();
+  documentVisible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
+  const visible = effectiveVisible();
+  const snap = detector.onVisibility(visible, now);
+  sync(snap, now, { flushOnTransition: false });
+  if (!visible) {
+    flushNow(now);
+    stopTimer();
+  }
+}
+
+function onFocusChange(focused: boolean): void {
+  if (windowFocused === focused) return;
+  windowFocused = focused;
+  onVisibilityChange();
+}
+
+function onPageHide(): void {
+  flushNow(nowMs());
+  stopTimer();
+}
+
+function onInteractionEvent(): void {
+  if (!detector) return;
+  const now = nowMs();
+  const snap = detector.onInteraction(now);
+  sync(snap, now);
+}
+
+function onScrollEvent(): void {
+  const canvas = byId("reading-canvas");
+  if (!canvas || !detector) return;
+  const top = canvas.scrollTop;
+  const delta = top - lastScrollTop;
+  lastScrollTop = top;
+  if (Math.abs(delta) < 0.5) return;
+  const now = nowMs();
+  const snap = detector.onScroll(delta, now);
+  sync(snap, now);
+}
+
+function onChapterLoaded(payload: unknown): void {
+  if (!detector) return;
+  const now = nowMs();
+  const p = (payload || {}) as { file?: string; chapter?: number; versionId?: string };
+  if (p.file && typeof p.chapter === "number") {
+    currentChapter = { bookFile: p.file, chapter: p.chapter, versionId: p.versionId || state.currentVersionId };
+    const snap = detector.onChapterChanged(currentChapter, now);
+    sync(snap, now);
+  }
+  bindVerseObserver();
+  const canvas = byId("reading-canvas");
+  if (canvas) lastScrollTop = canvas.scrollTop;
+  flushNow(now);
+}
+
+function onViewChanged(payload: unknown): void {
+  if (!detector) return;
+  const now = nowMs();
+  const p = (payload || {}) as { from?: string; to?: string };
+  const to = p.to || state.currentView || "home";
+  updateStudyFlags(now);
+  if (to === "lectura") {
+    if (state.selectedBookFile && state.selectedChapter !== null) {
+      currentChapter = {
+        bookFile: state.selectedBookFile,
+        chapter: state.selectedChapter,
+        versionId: state.currentVersionId,
+      };
+      const snapChapter = detector.onChapterChanged(currentChapter, now);
+      sync(snapChapter, now);
+    }
+    bindVerseObserver();
+  }
+  const snap = detector.onView(to, now);
+  sync(snap, now);
+}
+
+function onVerseSelected(): void {
+  scheduleStudyFlags();
+  scheduleRebind();
+}
+
+function observeDom(): void {
+  const sheet = byId("bottom-sheet");
+  if (sheet && typeof MutationObserver !== "undefined") {
+    const sheetObserver = new MutationObserver(() => scheduleStudyFlags());
+    sheetObserver.observe(sheet, { attributes: true, attributeFilter: ["class"] });
+  }
+  const container = byId("verses-container");
+  if (container && typeof MutationObserver !== "undefined") {
+    const versesObserver = new MutationObserver(() => {
+      scheduleStudyFlags();
+      scheduleRebind();
+    });
+    versesObserver.observe(container, { childList: true, subtree: true });
+  }
+  if (typeof MutationObserver !== "undefined") {
+    const bodyObserver = new MutationObserver(() => {
+      scheduleStudyFlags();
+      scheduleRebind();
+    });
+    bodyObserver.observe(document.body, { childList: true });
+    const classObserver = new MutationObserver(() => scheduleStudyFlags());
+    classObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  }
+}
+
+async function initDetectorBridge(): Promise<void> {
+  if (initialized) return;
+  initialized = true;
+  try {
+    await ensureReadingSessionsLoaded();
+    const now = nowMs();
+    const recovered = await recoverInterruptedSessions(now);
+    for (const session of recovered) {
+      emit("reading:session-updated", { sessionId: session.id, open: false });
+    }
+    detector = createReadingDetector({ now: () => Date.now() });
+    const open = getOpenSession();
+    if (open) detector.resumeSession(open, now);
+
+    documentVisible = typeof document === "undefined" ? true : document.visibilityState !== "hidden";
+    windowFocused = true;
+    const initialView = state.currentView || "home";
+    detector.onView(initialView, now);
+    if (!documentVisible) detector.onVisibility(false, now);
+    if (state.selectedBookFile && state.selectedChapter !== null) {
+      currentChapter = { bookFile: state.selectedBookFile, chapter: state.selectedChapter, versionId: state.currentVersionId };
+      detector.onChapterChanged(currentChapter, now);
+    }
+    studyToolActive = computeStudyActive();
+    if (studyToolActive) detector.onStudyTool(true, now);
+
+    bindVerseObserver();
+    observeDom();
+    sync(detector.getSnapshot(now), now, { flushOnTransition: false });
+
+    on("chapter:loaded", onChapterLoaded);
+    on("view:changed", onViewChanged);
+    on("version:changed", () => scheduleRebind());
+    on("verse:selected", onVerseSelected);
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("beforeunload", onPageHide);
+    window.addEventListener("blur", () => onFocusChange(false));
+    window.addEventListener("focus", () => onFocusChange(true));
+    document.addEventListener("freeze", () => onVisibilityChange());
+    document.addEventListener("resume", () => onVisibilityChange());
+
+    const viewEl = byId("view-lectura");
+    if (viewEl) {
+      viewEl.addEventListener("pointerdown", onInteractionEvent, { passive: true });
+      viewEl.addEventListener("touchstart", onInteractionEvent, { passive: true });
+      viewEl.addEventListener("keydown", onInteractionEvent);
+    }
+    const canvas = byId("reading-canvas");
+    if (canvas) {
+      lastScrollTop = canvas.scrollTop;
+      canvas.addEventListener("scroll", onScrollEvent, { passive: true });
+    }
+  } catch (err) {
+    console.error("Detector de lectura: no se pudo inicializar", err);
+  }
+}
+
+/** Registra acciones y el inicializador del puente (llamado desde reading/index.ts). */
+export function registerDetectorBridge(): void {
+  registerAction("reading:detectorStatus", () => {
+    if (!detector) return { state: "INACTIVE", since: nowMs(), sessionId: null, active: false };
+    return detector.getStatus();
+  });
+  registerAction("reading:endSession", () => {
+    if (!detector) return { closed: false };
+    const now = nowMs();
+    const closed = detector.endSession(now, { manual: true });
+    if (!closed) return { closed: false };
+    persistClosed(closed);
+    sync(detector.getSnapshot(now), now, { flushOnTransition: false });
+    return { closed: true };
+  });
+  registerInit(() => {
+    void initDetectorBridge();
+  });
+}
