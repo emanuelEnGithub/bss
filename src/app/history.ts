@@ -3,7 +3,7 @@
  * botón atrás del sistema/navegador. La pila pura no toca el DOM y se prueba aislada.
  */
 
-export type LayerKind = "sheet" | "dropdown" | "picker" | "view" | "drawer" | "immersive" | "plans";
+export type LayerKind = "sheet" | "dropdown" | "picker" | "view" | "drawer" | "immersive" | "plans" | "config";
 
 export interface LayerEntry {
   layer: LayerKind;

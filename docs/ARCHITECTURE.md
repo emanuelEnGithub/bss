@@ -65,7 +65,7 @@ Orden actual: `search` (Buscador) → `tools` (Comparar, Comentarios, Interlinea
 
 Helpers: `subscribe(listener)` / `notifyState(key)`, `setCurrentView`, `setCurrentVersionId`, `setSelectedSegmentId`, `bumpSheetToken`, `storedVersionId`.
 
-Claves de almacenamiento local: `study-suite-last-read`, `study-suite-activity`, `study-suite-theme`, `study-suite-fontsize`, `study-suite-immersive-fontsize`, `study-suite-version`. La caché IndexedDB `kv` se limpia desde Ajustes; las notas del vault y las marcas de capítulo (`chapter_marks`) se conservan. `?debug=1` activa Diagnóstico en el menú de Opciones.
+Claves de almacenamiento local: `bss:preferences.v1` (preferencias centrales), `study-suite-last-read`, `study-suite-activity`, `study-suite-immersive-fontsize`, `study-suite-version`. Las claves antiguas `study-suite-theme` y `study-suite-fontsize` se migran una sola vez a `bss:preferences.v1` y se conservan sin borrar; actividad, versión y tamaño inmersivo no son preferencias de Configuración y no se tocan. La caché IndexedDB `kv` se limpia desde Configuración; las notas del vault y las marcas de capítulo (`chapter_marks`) se conservan. `?debug=1` activa Diagnóstico en Configuración.
 
 ## Eventos del bus (`src/app/bus.ts`)
 
@@ -97,7 +97,7 @@ Usa `on(event, handler)` (devuelve función para desuscribir), `off(event, handl
 
 Usados por CSS, tests o smoke; NO renombrar:
 
-- Vistas: `view-home`, `view-lectura`, `view-buscador`, `view-vault`, `view-planes`, `view-stats`, `.view.active`.
+- Vistas: `view-home`, `view-lectura`, `view-buscador`, `view-vault`, `view-planes`, `view-stats`, `view-config`, `.view.active`.
 - Home: `home-menu-btn`, `home-account-btn`, `home-settings-btn`, `home-last-btn`, `home-last-sub`, `home-tools-btn`, `home-news-btn`, `home-random-btn`, `home-notes-btn`, `home-chat-btn`, `hero-chat-btn`, `hero-read-btn`, `hero-verse-text`, `hero-verse-ref`, `home-stats-chart`, `home-stats-note`, `home-stats-today`, `home-stats-open`, `home-detector-chip`, `home-session-banner`, `home-plan-section`, `home-plan-card`, `home-plan-title`, `home-plan-progress`, `home-plan-next`, `home-plan-cta`, `home-plan-overdue`.
 - Planes: `view-planes`, `plans-back-btn`, `plans-view-title`, `plans-new-btn`, `plans-scroll`, `plans-overdue-section`, `plans-calendar`, `cal-title`, `cal-body`, `[data-plan-open]`, `[data-plan-action]`, `[data-plan-section]`, `[data-plan-template]`, `[data-reading-toggle]`, `[data-reading-read]`, `[data-reading-edit]`, `[data-reading-delete]`, `[data-cal-prev]`, `[data-cal-next]`, `[data-cal-today]`, `[data-cal-day]`, `[data-drawer-nav="planes"]`.
 - Estadísticas: `stats-back-btn`, `stats-menu-btn`, `stats-scroll`, `.stats-period-chip[data-stats-period]` (`today` | `7d` | `30d` | `month` | `all`), `.stats-cal-day[data-stats-day]`, `[data-stats-cal-nav]`, `[data-stats-open-plans]`, `[data-stats-retry]`.
@@ -105,7 +105,7 @@ Usados por CSS, tests o smoke; NO renombrar:
 - Buscador: `search-input`, `search-btn`, `search-status`, `search-results`, `search-back-btn`, `.search-result`, `#search-more`.
 - Notas: `vault-back-btn`, `vault-title`, `vault-new-btn`, `vault-scroll`, `trigger-popover`, `vault-toast`.
 - Hoja inferior: `bottom-sheet` (`.open`, `.sheet-full`), `sheet-overlay`, `sheet-title`, `sheet-body`, `.sheet-close`, `[data-action="close"]`, `.sheet-tool-btn`, `[data-general]`, `[data-sheet-nav]`, `[data-version]`, `[data-chooser-file]`, `[data-chooser-chapter]`, `[data-chooser-back]`, `[data-tool]`.
-- Ajustes/diagnóstico: `[data-setting="theme"]`, `[data-font]`, `font-size-val`, `[data-action="clear-cache"]`, `cache-status`, `.diag-row`.
+- Configuración/diagnóstico: `view-config`, `config-back-btn`, `config-title`, `config-search-input`, `config-scroll`, `config-content`, `[data-config-section]`, `[data-pref-key][data-pref-value]`, `[data-pref-toggle]`, `[data-pref-step]`, `[data-config-action]`, `[data-config-confirm]`, `.diag-row`.
 - Datos: `public/data/**` no se toca; `core` sigue siendo el dueño de las rutas y loaders.
 
 ## Mapa de features
@@ -123,7 +123,7 @@ Usados por CSS, tests o smoke; NO renombrar:
 - `src/core/chapterMarksStore.ts`: marcas de capítulo leído/favorito en IndexedDB `chapter_marks` (keyPath `key` = `versionId|bookFile|chapter`; respaldo localStorage/memoria), caché síncrona, escritura encadenada y aviso `onChapterMarksChanged`. Registro `{ key, versionId, bookFile, bookName?, chapter, readAt: number|null, favoritedAt: number|null, updatedAt }`; normalización tolerante (`normalizeChapterMark`) que descarta registros sin claves o sin marcas activas. API: `chapterMarkKey`, `normalizeChapterMark`, `ensureChapterMarksLoaded`, `isChapterMarksLoaded`, `reloadChapterMarks`, `getChapterMark`, `isChapterRead`, `isChapterFavorite`, `markChapterRead`, `toggleChapterFavorite`, `listReadChapters`, `listFavoriteChapters`, `onChapterMarksChanged`.
 - `src/features/stats/`: vista `stats` (panel de estadísticas con selector de periodo Hoy / 7 días / 30 días / Mes / Histórico, indicadores, gráfico diario de barras CSS, calendario heatmap mensual navegable con detalle de día en hoja, progreso de planes, distribución lectura/estudio y resumen de libros/capítulos; estados de carga con skeleton, vacío y error; acción `stats:open`). Cálculo puro en `src/core/readingStats.ts` (fechas locales `YYYY-MM-DD`, reparto de sesiones que cruzan medianoche con `splitSessionByDay`, deduplicación por id/intervalos solapados, WPM ponderado `wpmSum/wpmSamples`, racha, progreso de planes y calendario mensual) y servicio en `src/core/readingStatsService.ts` (lee `reading_sessions`, `reading_daily_stats`, `reading_plans` y `reading_plan_items` con `storeGetAll`, cachea en memoria, tolera almacenes ausentes y refresca con debounce ante `reading:session-updated`, `plans:changed` y `view:changed`; sin intervalos en segundo plano). CSS propio en `features/stats/styles.css` (incluye tarjeta/indicador de Home).
 - `src/features/tools/`: hoja de Herramientas, menú `+`, hojas Comentarios/Interlineal/Strong/Comparador, selector de versículo y Opciones.
-- `src/features/settings/`: Ajustes, tema/fuente, cachés y Diagnóstico `?debug=1`.
+- `src/features/settings/`: vista `config` (`view-config`) con secciones Apariencia, Estudio bíblico, Planes y estadísticas, Accesibilidad y Aplicación; buscador offline; subsecciones en capa `config` del historial; confirmaciones de restablecimiento; información de versión (`core/appInfo.ts`), licencias (`CREDITS.md`/`LICENSE`), cachés y Diagnóstico `?debug=1`. Aplica las preferencias al DOM desde `apply.ts` (tema, tipografía, densidad, escala, contraste, movimiento, interlineado, atributos de estudio) y consume `core/preferences.ts`.
 
 ## Almacenes IndexedDB (`bbs-cache`, DB_VERSION = 5)
 
@@ -141,4 +141,15 @@ Usados por CSS, tests o smoke; NO renombrar:
 | `reading_daily_stats` | `date` | — | Agregados diarios del detector (`ReadingDailyStat`) |
 | `chapter_marks` | `key` (`versionId|bookFile|chapter`) | — | Marcas de capítulo leído/favorito (`ChapterMark`) |
 
-`readingPlanStore` lee `reading_daily_stats` con `storeGetAll` para la actividad lectora real del calendario (tolerando que el almacén no exista), separada del cumplimiento del plan. `chapter_marks` se conserva al limpiar la caché `kv` desde Ajustes.
+`readingPlanStore` lee `reading_daily_stats` con `storeGetAll` para la actividad lectora real del calendario (tolerando que el almacén no exista), separada del cumplimiento del plan. `chapter_marks` se conserva al limpiar la caché `kv` desde Configuración.
+
+
+## Preferencias centrales (`src/core/preferences.ts`)
+
+- Fuente única de verdad: `PreferenceStore` + singleton `preferences`, con claves tipadas por sección (`appearance.*`, `study.*`, `plans.*`, `accessibility.*`, `app.*`, `reading.*`, `stats.*`).
+- Persistencia: `localStorage` bajo `bss:preferences.v1` con `{ v, values }`. Se eligió `localStorage` (ya usado por `app/prefs.ts`) porque el tema y el tamaño de letra deben aplicarse de forma síncrona antes del primer pintado y sin abrir IndexedDB; los datos pesados (notas, planes, sesiones) siguen en IndexedDB. La UI nunca escribe el almacenamiento directamente.
+- Validación: cada clave declara tipo, enum o rango; valores inválidos o corruptos vuelven al valor por defecto.
+- Migración: si no existe `bss:preferences.v1`, se leen `study-suite-theme` → `appearance.theme` y `study-suite-fontsize` → `accessibility.readingFontSize` (rango 14–26). Las claves antiguas no se borran. `study-suite-activity`, `study-suite-version` y `study-suite-immersive-fontsize` quedan intactas (no son preferencias de este panel).
+- API: `get(key)`, `set(key, value)`, `subscribe(key, cb)`, `subscribeAll(cb)`, `resetAll()`, `resetSection(section)`, `all()`, `DEFAULT_PREFERENCES`, `normalizePrefValue`, `isValidPrefValue` y `migrateLegacyPreferences`.
+- Efectos reales: tema (claro/oscuro/automático con `prefers-color-scheme`), familia de interfaz, densidad, animaciones, tamaño y tamaño de texto de estudio, referencias cruzadas, primer día de la semana y formato de fecha en Planes/Estadísticas, escala de interfaz, contraste alto, reducción de movimiento, interlineado, tamaño de letra de lectura, pantalla inicial, detección de lectura (activación + ventana/exposición/inactividad aplicadas con `configureReadingDetector` y puente del detector), periodo y módulos de Estadísticas.
+- Pendientes documentados (no se muestran como ajustes porque exigirían refactorizar): esquemas de color y personalización de tarjetas (no hay tokens/roles por esquema), idioma (solo español), recordatorios (no hay sistema de notificaciones), TalkBack/etiquetas avanzadas (sin soporte nativo específico), límite de referencias cruzadas (loader `core/crossrefs.ts` no configurable), opciones de glosas/numeración de Interlineal/Strong/Comentarios (requieren cambiar loaders y vistas de herramientas).

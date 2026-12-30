@@ -1,25 +1,43 @@
-import { clearSearchCache } from "../../core/search/lexical.ts";
-import { idbClearKv } from "../../core/cache/idb.ts";
-import { listVaultNotes } from "../../core/vault/store.ts";
-import { state } from "../../app/state.ts";
-import { escapeHtml, isDebug, byId } from "../../app/data.ts";
-import { currentTheme, setTheme, changeFontSize, lastReadLabel } from "../../app/prefs.ts";
+import "./styles.css";
+import { byId, escapeHtml, isDebug } from "../../app/data.ts";
+import { currentTheme, lastReadLabel } from "../../app/prefs.ts";
+import { registerAction, registerGlobalTool, registerInit, registerView } from "../../app/registry.ts";
+import { showView } from "../../app/router.ts";
 import { openSheetView } from "../../app/sheet.ts";
-import { icon } from "../../ui/icons.ts";
-import { registerAction, registerGlobalTool, runAction } from "../../app/registry.ts";
+import { state } from "../../app/state.ts";
+import { preferences } from "../../core/preferences.ts";
+import { listVaultNotes } from "../../core/vault/store.ts";
+import { initPreferenceApplication } from "./apply.ts";
+import { hideConfigView, initConfigView, showConfigView } from "./view.ts";
+
 function diagHtml(): string {
   const rows: [string, string][] = [
     ["Vista actual", state.currentView],
     ["Libros en índice", String(state.books.length)],
     ["Capítulos en memoria", String(state.chapterCache.size)],
-    ["Buscador", state.searchResults.length ? `${state.searchResults.length} resultados` : state.searchQuery ? "sin resultados" : "inactivo"],
+    [
+      "Buscador",
+      state.searchResults.length
+        ? `${state.searchResults.length} resultados`
+        : state.searchQuery
+          ? "sin resultados"
+          : "inactivo",
+    ],
     ["Última lectura", lastReadLabel()],
     ["Tema", currentTheme()],
     ["Tamaño de letra", `${state.fontSize}px`],
     ["Notas guardadas", String(listVaultNotes().length)],
     ["Modo debug", isDebug() ? "?debug=1 activo" : "no"],
-    ["Service Worker", "serviceWorker" in navigator ? (navigator.serviceWorker.controller ? "activo" : "disponible") : "no soportado"],
+    [
+      "Service Worker",
+      "serviceWorker" in navigator
+        ? navigator.serviceWorker.controller
+          ? "activo"
+          : "disponible"
+        : "no soportado",
+    ],
     ["IndexedDB", "indexedDB" in window ? "disponible" : "no soportado"],
+    ["Preferencias", "bss:preferences.v1"],
   ];
   return `<div class="diag-list">${rows
     .map(([k, v]) => `<div class="diag-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(v)}</span></div>`)
@@ -30,96 +48,26 @@ function openDiagSheet(): void {
   openSheetView("Diagnóstico", diagHtml());
 }
 
-async function clearCaches(): Promise<string> {
-  const memCount = state.chapterCache.size;
-  state.chapterCache.clear();
-  clearSearchCache();
-  // Solo se vacía la caché `kv`: las notas del vault (IndexedDB) no se borran.
-  const kvCleared = await idbClearKv();
-  return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
+function openSettingsView(): void {
+  showView("config");
 }
 
-function openSettingsSheet(): void {
-  const theme = currentTheme();
-  const html = `
-    <div class="setting-row">
-      <div>
-        <div class="setting-label">Tema</div>
-        <div class="setting-desc">Oscuro por defecto</div>
-      </div>
-      <div class="segmented" role="group" aria-label="Tema">
-        <button data-setting="theme" data-value="dark" class="${theme === "dark" ? "active" : ""}">Oscuro</button>
-        <button data-setting="theme" data-value="light" class="${theme === "light" ? "active" : ""}">Claro</button>
-      </div>
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-label">Tamaño de letra</div>
-        <div class="setting-desc">Texto de lectura</div>
-      </div>
-      <div class="stepper">
-        <button data-font="dec" aria-label="Reducir letra">${icon("remove")}</button>
-        <span id="font-size-val">${state.fontSize} px</span>
-        <button data-font="inc" aria-label="Aumentar letra">${icon("add")}</button>
-      </div>
-    </div>
-    <div class="setting-row">
-      <div>
-        <div class="setting-label">Cachés</div>
-        <div class="setting-desc">Datos temporales del buscador y de los capítulos</div>
-      </div>
-      <button class="m3-btn btn-tonal" data-action="clear-cache">Limpiar</button>
-    </div>
-    <div class="cache-status" id="cache-status"></div>
-    ${
-      isDebug()
-        ? `<div class="setting-row">
-      <div>
-        <div class="setting-label">Diagnóstico</div>
-        <div class="setting-desc">Estado interno de la app</div>
-      </div>
-      <button class="m3-btn btn-tonal" data-action="open-diag">Abrir</button>
-    </div>`
-        : ""
-    }`;
-
-  openSheetView("Configuración", html, {
-    click: (e) => {
-      const target = e.target as Element;
-      const themeBtn = target.closest("[data-setting='theme']");
-      if (themeBtn) {
-        const value = themeBtn.getAttribute("data-value");
-        if (value === "light" || value === "dark") {
-          setTheme(value);
-          openSettingsSheet();
-        }
-        return;
-      }
-      const fontBtn = target.closest("[data-font]");
-      if (fontBtn) {
-        changeFontSize(fontBtn.getAttribute("data-font") === "inc" ? 1 : -1);
-        const val = byId("font-size-val");
-        if (val) val.textContent = `${state.fontSize} px`;
-        return;
-      }
-      if (target.closest("[data-action='open-diag']")) {
-        runAction("settings:diag");
-        return;
-      }
-      const clearBtn = target.closest("[data-action='clear-cache']");
-      if (clearBtn) {
-        const status = byId("cache-status");
-        if (status) status.textContent = "Limpiando…";
-        void clearCaches().then((msg) => {
-          const st = byId("cache-status");
-          if (st) st.textContent = msg;
-        });
-      }
-    },
-  });
+function applyStartScreen(): void {
+  if (preferences.get("app.startScreen") !== "lectura") return;
+  if (state.currentView !== "home") return;
+  showView("lectura");
 }
+
 export function register(): void {
-  registerAction("settings:open", () => openSettingsSheet());
+  registerView({ id: "config", onShow: showConfigView, onHide: hideConfigView });
+  registerAction("settings:open", () => openSettingsView());
   registerAction("settings:diag", () => openDiagSheet());
-  registerGlobalTool({ key: "ajustes", label: "Ajustes", short: "Tema y letra", ico: "settings", open: () => openSettingsSheet() });
+  registerGlobalTool({ key: "ajustes", label: "Ajustes", short: "Configuración", ico: "settings", open: () => openSettingsView() });
+  registerInit(() => {
+    initPreferenceApplication();
+    initConfigView();
+    applyStartScreen();
+    const homeSettings = byId("home-settings-btn");
+    if (homeSettings) homeSettings.setAttribute("aria-label", "Configuración");
+  });
 }

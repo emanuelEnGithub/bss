@@ -9,6 +9,7 @@ import { openSheetView } from "../../app/sheet.ts";
 import { openDrawer } from "../../ui/drawer.ts";
 import { icon } from "../../ui/icons.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
+import { preferences } from "../../core/preferences.ts";
 import {
   bookNameForFile,
   formatDayLabel,
@@ -41,6 +42,7 @@ let handlers: StatsViewHandlers | null = null;
 let initialized = false;
 let rendered = false;
 let selectedPeriod: StatsPeriod = "7d";
+let userSelectedPeriod = false;
 let calendarYear = new Date().getFullYear();
 let calendarMonth = new Date().getMonth() + 1;
 let loadToken = 0;
@@ -51,6 +53,7 @@ const WEEKDAY_LETTERS = ["D", "L", "M", "X", "J", "V", "S"];
 const MONTHS_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
 function shortDate(dateKey: string): string {
+  if (preferences.get("app.dateFormat") === "iso") return dateKey;
   const d = parseLocalDateKey(dateKey);
   if (!d) return dateKey;
   return `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
@@ -325,13 +328,13 @@ function renderStats(scroll: HTMLElement, stats: PeriodStats, series: DailyPoint
   if (!stats.hasData) {
     sections.push(loadError ? errorCardHtml(loadError) : emptyCardHtml());
   } else {
-    sections.push(indicatorsHtml(stats));
-    sections.push(distributionHtml(stats));
-    sections.push(dailyChartHtml(stats, series));
-    sections.push(calendarHtml(calendar));
+    if (preferences.get("stats.showIndicators")) sections.push(indicatorsHtml(stats));
+    if (preferences.get("stats.showDistribution")) sections.push(distributionHtml(stats));
+    if (preferences.get("stats.showDailyChart")) sections.push(dailyChartHtml(stats, series));
+    if (preferences.get("stats.showCalendar")) sections.push(calendarHtml(calendar));
   }
-  if (hasPlans || canOpenPlans) sections.push(plansCardHtml(stats.plansProgress, canOpenPlans));
-  if (stats.hasData) sections.push(booksCardHtml(stats));
+  if ((hasPlans || canOpenPlans) && preferences.get("stats.showPlans")) sections.push(plansCardHtml(stats.plansProgress, canOpenPlans));
+  if (stats.hasData && preferences.get("stats.showBooks")) sections.push(booksCardHtml(stats));
   sections.push(`<p class="stats-disclaimer">Las cifras son estimaciones basadas en la actividad detectada; no son mediciones exactas. «Versículos expuestos» indica texto visible en pantalla, no necesariamente leído por completo.</p>`);
   scroll.innerHTML = `<div class="stats-content">${sections.join("")}</div>`;
 }
@@ -396,6 +399,11 @@ export async function refreshStatsView(showSkeleton = false): Promise<void> {
 
 export function showStatsView(): void {
   if (!initialized) return;
+  if (!userSelectedPeriod) {
+    const prefPeriod = preferences.get("stats.defaultPeriod") as StatsPeriod;
+    if (STATS_PERIODS.some((p) => p.id === prefPeriod)) selectedPeriod = prefPeriod;
+  }
+  userSelectedPeriod = false;
   void refreshStatsView(!rendered);
 }
 
@@ -418,6 +426,7 @@ export function initStatsView(h: StatsViewHandlers): void {
       const value = periodBtn.getAttribute("data-stats-period") as StatsPeriod | null;
       if (value && STATS_PERIODS.some((p) => p.id === value)) {
         selectedPeriod = value;
+        userSelectedPeriod = true;
         void refreshStatsView();
       }
       return;
