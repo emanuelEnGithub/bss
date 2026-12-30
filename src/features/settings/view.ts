@@ -587,6 +587,32 @@ function openResetConfirm(scope: "all" | ConfigSectionId): void {
   });
 }
 
+function openClearCacheConfirm(): void {
+  const html = `<p class="sheet-placeholder">Se vaciarán los datos temporales del buscador y de los capítulos en memoria y la caché local. Tus notas, planes, sesiones de lectura y marcas de capítulo no se ven afectados.</p>
+  <div class="config-confirm-actions">
+    <button type="button" class="m3-btn btn-tonal" data-config-confirm="cancel">Cancelar</button>
+    <button type="button" class="m3-btn btn-filled" data-config-confirm="clear-cache">Limpiar</button>
+  </div>`;
+  openSheetView("Limpiar cachés", html, {
+    click: (e) => {
+      const btn = (e.target as Element).closest<HTMLElement>("[data-config-confirm]");
+      if (!btn) return;
+      const value = btn.getAttribute("data-config-confirm");
+      if (value === "cancel") {
+        closeSheet();
+        return;
+      }
+      closeSheet();
+      const status = byId("config-cache-status");
+      if (status) status.textContent = "Limpiando…";
+      void clearCaches().then((msg) => {
+        const st = byId("config-cache-status");
+        if (st) st.textContent = msg;
+      });
+    },
+  });
+}
+
 function openLicensesSheet(): void {
   const html = `<div class="config-licenses">
     <p class="sheet-placeholder">Licencia del proyecto (LICENSE) y créditos de datos y recursos (CREDITS.md).</p>
@@ -603,7 +629,7 @@ async function clearCaches(): Promise<string> {
   state.chapterCache.clear();
   clearSearchCache();
   const kvCleared = await idbClearKv();
-  return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault se conservan.`;
+  return `Cachés limpiadas: ${kvCleared ? 1 : 0} almacén(es) de caché y ${memCount} capítulo(s) en memoria. Las notas del vault y las marcas de capítulo se conservan.`;
 }
 
 function onConfigClick(e: MouseEvent): void {
@@ -661,12 +687,7 @@ function onConfigClick(e: MouseEvent): void {
     } else if (action === "diag") {
       runAction("settings:diag");
     } else if (action === "clear-cache") {
-      const status = byId("config-cache-status");
-      if (status) status.textContent = "Limpiando…";
-      void clearCaches().then((msg) => {
-        const st = byId("config-cache-status");
-        if (st) st.textContent = msg;
-      });
+      openClearCacheConfirm();
     } else if (action === "reset-all") {
       openResetConfirm("all");
     } else if (action === "reset-section") {
@@ -679,6 +700,7 @@ function onConfigClick(e: MouseEvent): void {
 function backFromConfig(): void {
   if (activeSection) {
     closeLayerFromUi("config");
+    handleConfigLayerBack();
     return;
   }
   if (layerStack.peek()?.layer === "view") {
