@@ -86,6 +86,31 @@ Cambios hechos para esta app (`utils/build-interlinear-data.mjs` y `utils/build-
 - División del mapa en shards deterministas `public/data/strongs/en/shards/` + `manifest.json`; el runtime carga solo el shard necesario.
 - Sin cambios en el texto de las definiciones.
 
+## Diccionario bíblico (Aquifer Open Bible Dictionary, español)
+`public/data/dictionary-aquifer/` se genera con `utils/build-aquifer-dictionary.mjs` a partir de:
+
+- **BibleAquifer/AquiferOpenBibleDictionary** — <https://github.com/BibleAquifer/AquiferOpenBibleDictionary>,
+  edición española (`spa/json/*.json` y `spa/metadata.json`).
+- **Aquifer Open Bible Dictionary** © 2026 [Mission Mutual](https://missionmutual.org). Adaptación de
+  *Tyndale Open Bible Dictionary* © 2023 Tyndale House Publishers.
+- **Licencia: Creative Commons Atribución-CompartirIgual 4.0 Internacional (CC BY-SA 4.0)** —
+  <https://creativecommons.org/licenses/by-sa/4.0/>. Esta licencia del contenido es independiente
+  de la licencia MIT del código de BSS.
+
+Cambios hechos para esta app (`utils/build-aquifer-dictionary.mjs` y `utils/aquifer-title-corrections.json`):
+- Importación exclusiva del contenido español en JSON; se descartan PDF, DOCX, Markdown y otros idiomas.
+- Conversión de referencias bíblicas `BBCCCVVV` y enlaces internos de Aquifer a controles navegables de BSS;
+  las referencias fuera del canon de 66 libros o no presentes en RV1909 se marcan como no disponibles.
+- Saneamiento del HTML: se permiten solo etiquetas seguras, sin scripts, estilos, eventos ni atributos inseguros.
+- Títulos: se conserva el título original del proveedor, se añade título canónico, alias y motivo de corrección;
+  10 correcciones explícitas verificadas y 40 títulos ingleses sustituidos por el H1 español.
+- Deduplicación de 2 pares de artículos con contenido exactamente duplicado, conservando identificadores y relaciones.
+- Clasificación funcional (artículo completo, entrada breve, remisión pura, entrada puente), resolución segura de
+  remisiones y detección explícita de ciclos y destinos rotos.
+- Índice de búsqueda normalizado e indexación de artículos por fragmentos para carga bajo demanda y uso offline.
+- La atribución completa y el detalle de cambios están en `public/data/dictionary-aquifer/attribution.json`
+  y en la vista «Diccionario bíblico → Atribución y licencia».
+
 ## Referencias cruzadas
 `public/data/crossrefs/` se genera con `utils/build-crossrefs.py` a partir de:
 

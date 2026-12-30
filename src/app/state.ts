@@ -2,7 +2,7 @@ import { DEFAULT_VERSION_ID, type VersionInfo } from "../core/versionLoader.ts";
 
 export type Segment = { id: string; ref: string; text: string; number: number };
 export type BookEntry = { file: string; bookName: string; chapters: number[] };
-export type ViewName = "home" | "lectura" | "buscador" | "vault" | "planes" | "stats" | "config";
+export type ViewName = "home" | "lectura" | "buscador" | "vault" | "planes" | "stats" | "config" | "diccionario";
 export type SearchResult = {
   id: string;
   ref: string;

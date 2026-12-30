@@ -109,6 +109,7 @@ export function initDrawer(): void {
       else if (to === "lectura") openReadingView();
       else if (to === "planes") showView("planes");
       else if (to === "stats") showView("stats");
+      else if (to === "diccionario") runAction("dictionary:open");
       return;
     }
     if (target.closest("[data-drawer-action='settings']")) {

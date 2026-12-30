@@ -1,0 +1,65 @@
+{
+  "description": "Correcciones explícitas y verificadas para títulos de Aquifer Open Bible Dictionary (español). Cada entrada conserva el título original del proveedor como alias. Solo se incluyen casos comprobados contra el contenido del artículo.",
+  "corrections": [
+    {
+      "id": "724626",
+      "canonical": "Blancas",
+      "aliases": ["Ácaro"],
+      "reason": "El título del proveedor («Ácaro») no coincide con el contenido ni con el H1 («BLANCAS»): el artículo define una pequeña moneda de cobre/bronce (Mc 12:42)."
+    },
+    {
+      "id": "840782",
+      "canonical": "Asor (Lugar)",
+      "aliases": ["Aser (Lugar)"],
+      "reason": "El título del proveedor («Aser (Lugar)») no coincide con el H1 ni con el contenido, que trata de Asor/Hasor en Tobit 1:2."
+    },
+    {
+      "id": "827336",
+      "canonical": "On (Lugar)",
+      "aliases": ["En (Lugar)"],
+      "reason": "El contenido y el H1 («ON* (Lugar)») identifican On (hebreo de Heliópolis); el título del proveedor «En (Lugar)» es erróneo."
+    },
+    {
+      "id": "827047",
+      "canonical": "Efrón (Persona)",
+      "aliases": ["Epfón (Persona)"],
+      "reason": "El contenido y el H1 («EFRÓN (Persona)») tratan de Efrón el hitita (Gn 23); «Epfón» es una grafía errónea del título del proveedor."
+    },
+    {
+      "id": "840643",
+      "canonical": "Ananot (Persona)",
+      "aliases": ["Anatot (Persona)"],
+      "reason": "El H1 y el contenido identifican a Ananot, hijo de Béker (1 Cr 7:8); el título del proveedor dice «Anatot (Persona)»."
+    },
+    {
+      "id": "817514",
+      "canonical": "Coos",
+      "aliases": ["Coo."],
+      "reason": "El contenido y el H1 («COOS») tratan de la isla de Coos (Hch 21:1); el título del proveedor «Coo.» está truncado."
+    },
+    {
+      "id": "844453",
+      "canonical": "Planta rodadora",
+      "aliases": ["Planta redonda"],
+      "reason": "El H1 («PLANTA RODADORA») y el contenido describen la planta rodadora; «Planta redonda» es una etiqueta incompleta del proveedor."
+    },
+    {
+      "id": "840904",
+      "canonical": "Balsamus",
+      "aliases": ["Baalsamus"],
+      "reason": "El H1 («BALSAMUS») y el contenido identifican a Balsamus, asistente levita en 1 Esdras 9:43."
+    },
+    {
+      "id": "842773",
+      "canonical": "Cedes",
+      "aliases": ["Cuedes"],
+      "reason": "El H1 («CEDES») y el contenido tratan de Cedes, ciudad de refugio (Jos 20:7); «Cuedes» es una grafía errónea del proveedor."
+    },
+    {
+      "id": "658306",
+      "canonical": "Pecado",
+      "aliases": ["Without"],
+      "reason": "El campo title es una palabra inglesa sin traducir («Without»); el H1 («PECADO») y el contenido definen el pecado. La localización inglesa es «Sin»."
+    }
+  ]
+}

@@ -1,0 +1,801 @@
+{
+  "stats": {
+    "entries": 5886,
+    "uniqueIds": 5886,
+    "uniqueCanonicalTitles": 5667,
+    "duplicateGroups": 2,
+    "duplicateEntries": 2,
+    "entriesWithAliases": 527,
+    "totalAliases": 785,
+    "titleMismatches": 238,
+    "titlesWithoutH1": 3,
+    "explicitCorrections": 10,
+    "englishTitleCorrections": 40,
+    "h1NoChange": 0,
+    "types": {
+      "complete": 3091,
+      "brief": 1186,
+      "pure-remission": 287,
+      "bridge": 1322
+    },
+    "words": 1602313,
+    "chars": 9259613,
+    "references": {
+      "total": 44523,
+      "valid": 44505,
+      "invalid": 18,
+      "invalidReasons": {
+        "unknown-verse": 18
+      },
+      "apocrypha": 0,
+      "associationRefs": 43044,
+      "associationRefsOutside66": 655
+    },
+    "links": {
+      "total": 5285,
+      "broken": 22,
+      "resolved": 5263
+    },
+    "brokenLinkTargets": 22,
+    "brokenLinkEntries": 22,
+    "brokenLinkUniqueTargets": 19,
+    "brokenLinksInPureRemissions": 0,
+    "cycleSccsAll": 146,
+    "cycleSccsPureRemissions": 0,
+    "entriesInAnyCycle": 687
+  },
+  "duplicateGroups": [
+    {
+      "primary": "841758",
+      "title": "Castigo Eterno",
+      "duplicates": [
+        "843676"
+      ]
+    },
+    {
+      "primary": "658303",
+      "title": "Simón el Cananita",
+      "duplicates": [
+        "658304"
+      ]
+    }
+  ],
+  "pureRemissionCycles": [],
+  "brokenLinks": [
+    {
+      "sourceId": "840484",
+      "sourceTitle": "Adoram",
+      "targetId": "6438",
+      "label": "Joram #1"
+    },
+    {
+      "sourceId": "827094",
+      "sourceTitle": "Adoram",
+      "targetId": "6438",
+      "label": "Joram #1"
+    },
+    {
+      "sourceId": "844740",
+      "sourceTitle": "Apocalipsis de Adán",
+      "targetId": "5491",
+      "label": "Gnosticismo"
+    },
+    {
+      "sourceId": "841118",
+      "sourceTitle": "Biblia",
+      "targetId": "4230",
+      "label": "Biblia, Versiones de la (Inglés)"
+    },
+    {
+      "sourceId": "841923",
+      "sourceTitle": "Biblia de Ginebra",
+      "targetId": "4230",
+      "label": "Biblia, Versiones de la (Inglés)"
+    },
+    {
+      "sourceId": "841254",
+      "sourceTitle": "Buitre carroñero",
+      "targetId": "9023",
+      "label": "Buitres"
+    },
+    {
+      "sourceId": "842844",
+      "sourceTitle": "Chisiloth-tabor",
+      "targetId": "4516",
+      "label": "Quesulot"
+    },
+    {
+      "sourceId": "841339",
+      "sourceTitle": "Chiún",
+      "targetId": "6515",
+      "label": "Kaiwan"
+    },
+    {
+      "sourceId": "761390",
+      "sourceTitle": "Ciudad de David",
+      "targetId": "9234",
+      "label": "Sion"
+    },
+    {
+      "sourceId": "841900",
+      "sourceTitle": "Gazaties",
+      "targetId": "5382",
+      "label": "Gazatitas"
+    },
+    {
+      "sourceId": "844016",
+      "sourceTitle": "Oveja",
+      "targetId": "7462",
+      "label": "Ofrendas y Sacrificios"
+    },
+    {
+      "sourceId": "841315",
+      "sourceTitle": "Quesalón",
+      "targetId": "6247",
+      "label": "Jearim, Monte"
+    },
+    {
+      "sourceId": "841317",
+      "sourceTitle": "Quesil",
+      "targetId": "4208",
+      "label": "Betuel, Betul (Lugar)"
+    },
+    {
+      "sourceId": "841319",
+      "sourceTitle": "Quezib",
+      "targetId": "3356",
+      "label": "Aczib #1"
+    },
+    {
+      "sourceId": "841336",
+      "sourceTitle": "Quislot-tabor",
+      "targetId": "8703",
+      "label": "Tabor (Lugar)"
+    },
+    {
+      "sourceId": "843995",
+      "sourceTitle": "Saulita",
+      "targetId": "8301",
+      "label": "Saúl #2"
+    },
+    {
+      "sourceId": "843841",
+      "sourceTitle": "Sicut",
+      "targetId": "6515",
+      "label": "Kaiwan"
+    },
+    {
+      "sourceId": "844075",
+      "sourceTitle": "Siloni",
+      "targetId": "8334",
+      "label": "Sela #2"
+    },
+    {
+      "sourceId": "844366",
+      "sourceTitle": "Thema",
+      "targetId": "8775",
+      "label": "Tema"
+    },
+    {
+      "sourceId": "844412",
+      "sourceTitle": "Tobías",
+      "targetId": "8880",
+      "label": "Tobias, Libro de"
+    },
+    {
+      "sourceId": "844456",
+      "sourceTitle": "Tórtola",
+      "targetId": "7731",
+      "label": "Paloma"
+    },
+    {
+      "sourceId": "658317",
+      "sourceTitle": "Zelote",
+      "targetId": "9030",
+      "label": "\"guerra santa\""
+    }
+  ],
+  "titleCorrections": [
+    {
+      "id": "145204",
+      "original": "Aaron’s Rod",
+      "canonical": "Vara de Aarón",
+      "h1": "VARA DE AARÓN",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Aaron’s Rod",
+        "aarons rod"
+      ]
+    },
+    {
+      "id": "761374",
+      "original": "Abia",
+      "canonical": "Abías",
+      "h1": "ABÍAS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Abia",
+        "abia"
+      ]
+    },
+    {
+      "id": "658253",
+      "original": "Abiathar",
+      "canonical": "Abiatar",
+      "h1": "ABIATAR",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Abiathar",
+        "abiathar"
+      ]
+    },
+    {
+      "id": "826863",
+      "original": "Abimelech",
+      "canonical": "Abimelec",
+      "h1": "ABIMELEC",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Abimelech",
+        "abimelech"
+      ]
+    },
+    {
+      "id": "724626",
+      "original": "Ácaro",
+      "canonical": "Blancas",
+      "h1": "BLANCAS",
+      "source": "manual-correction",
+      "reason": "El título del proveedor («Ácaro») no coincide con el contenido ni con el H1 («BLANCAS»): el artículo define una pequeña moneda de cobre/bronce (Mc 12:42).",
+      "aliases": [
+        "Ácaro",
+        "ácaro"
+      ]
+    },
+    {
+      "id": "796448",
+      "original": "Akeldama",
+      "canonical": "Acéldama",
+      "h1": "ACÉLDAMA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Akeldama",
+        "akeldama"
+      ]
+    },
+    {
+      "id": "840643",
+      "original": "Anatot (Persona)",
+      "canonical": "Ananot (Persona)",
+      "h1": "ANANOT(Persona)",
+      "source": "manual-correction",
+      "reason": "El H1 y el contenido identifican a Ananot, hijo de Béker (1 Cr 7:8); el título del proveedor dice «Anatot (Persona)».",
+      "aliases": [
+        "Anatot (Persona)",
+        "ANANOT(Persona)",
+        "anatot persona"
+      ]
+    },
+    {
+      "id": "840782",
+      "original": "Aser (Lugar)",
+      "canonical": "Asor (Lugar)",
+      "h1": "ASOR (Lugar)",
+      "source": "manual-correction",
+      "reason": "El título del proveedor («Aser (Lugar)») no coincide con el H1 ni con el contenido, que trata de Asor/Hasor en Tobit 1:2.",
+      "aliases": [
+        "Aser (Lugar)",
+        "aser lugar"
+      ]
+    },
+    {
+      "id": "840779",
+      "original": "Ashchenaz",
+      "canonical": "Aschenaz",
+      "h1": "ASCHENAZ",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Ashchenaz",
+        "ashchenaz"
+      ]
+    },
+    {
+      "id": "840904",
+      "original": "Baalsamus",
+      "canonical": "Balsamus",
+      "h1": "BALSAMUS",
+      "source": "manual-correction",
+      "reason": "El H1 («BALSAMUS») y el contenido identifican a Balsamus, asistente levita en 1 Esdras 9:43.",
+      "aliases": [
+        "Baalsamus",
+        "baalsamus"
+      ]
+    },
+    {
+      "id": "840909",
+      "original": "Baana",
+      "canonical": "Bana",
+      "h1": "BANA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Baana",
+        "baana"
+      ]
+    },
+    {
+      "id": "817489",
+      "original": "Bernice",
+      "canonical": "Berenice",
+      "h1": "BERENICE",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Bernice",
+        "bernice"
+      ]
+    },
+    {
+      "id": "841108",
+      "original": "Beth-zur",
+      "canonical": "Bet-zur",
+      "h1": "BET-ZUR",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Beth-zur",
+        "bethzur"
+      ]
+    },
+    {
+      "id": "806596",
+      "original": "Chanaan",
+      "canonical": "Canaán",
+      "h1": "CANAÁN",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Chanaan",
+        "chanaan"
+      ]
+    },
+    {
+      "id": "817507",
+      "original": "Cleanthes",
+      "canonical": "Cleantes",
+      "h1": "CLEANTES",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Cleanthes",
+        "cleanthes"
+      ]
+    },
+    {
+      "id": "817514",
+      "original": "Coo.",
+      "canonical": "Coos",
+      "h1": "COOS",
+      "source": "manual-correction",
+      "reason": "El contenido y el H1 («COOS») tratan de la isla de Coos (Hch 21:1); el título del proveedor «Coo.» está truncado.",
+      "aliases": [
+        "Coo.",
+        "coo"
+      ]
+    },
+    {
+      "id": "842773",
+      "original": "Cuedes",
+      "canonical": "Cedes",
+      "h1": "CEDES",
+      "source": "manual-correction",
+      "reason": "El H1 («CEDES») y el contenido tratan de Cedes, ciudad de refugio (Jos 20:7); «Cuedes» es una grafía errónea del proveedor.",
+      "aliases": [
+        "Cuedes",
+        "cuedes"
+      ]
+    },
+    {
+      "id": "841491",
+      "original": "Dathema",
+      "canonical": "Datema",
+      "h1": "DATEMA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Dathema",
+        "dathema"
+      ]
+    },
+    {
+      "id": "827024",
+      "original": "Elath",
+      "canonical": "Elat",
+      "h1": "ELAT",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Elath",
+        "elath"
+      ]
+    },
+    {
+      "id": "841622",
+      "original": "El-Berith",
+      "canonical": "El-berit",
+      "h1": "EL-BERIT",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "El-Berith",
+        "elberith"
+      ]
+    },
+    {
+      "id": "827036",
+      "original": "Emim, Emites",
+      "canonical": "Emim, Emitas",
+      "h1": "EMIM, EMITAS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Emim, Emites",
+        "emim emites"
+      ]
+    },
+    {
+      "id": "827336",
+      "original": "En (Lugar)",
+      "canonical": "On (Lugar)",
+      "h1": "ON (Lugar)",
+      "source": "manual-correction",
+      "reason": "El contenido y el H1 («ON* (Lugar)») identifican On (hebreo de Heliópolis); el título del proveedor «En (Lugar)» es erróneo.",
+      "aliases": [
+        "En (Lugar)",
+        "en lugar"
+      ]
+    },
+    {
+      "id": "827038",
+      "original": "En-mishpat",
+      "canonical": "En Mispat",
+      "h1": "EN MISPAT",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "En-mishpat",
+        "enmishpat"
+      ]
+    },
+    {
+      "id": "827047",
+      "original": "Epfón (Persona)",
+      "canonical": "Efrón (Persona)",
+      "h1": "EFRÓN (Persona)",
+      "source": "manual-correction",
+      "reason": "El contenido y el H1 («EFRÓN (Persona)») tratan de Efrón el hitita (Gn 23); «Epfón» es una grafía errónea del título del proveedor.",
+      "aliases": [
+        "Epfón (Persona)",
+        "epfón persona"
+      ]
+    },
+    {
+      "id": "817550",
+      "original": "Fathom",
+      "canonical": "Braza",
+      "h1": "BRAZA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Fathom",
+        "fathom"
+      ]
+    },
+    {
+      "id": "827070",
+      "original": "Galeed",
+      "canonical": "Galaad",
+      "h1": "GALAAD",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Galeed",
+        "galeed"
+      ]
+    },
+    {
+      "id": "689508",
+      "original": "Gaulanitis",
+      "canonical": "Golanítis",
+      "h1": "GOLANÍTIS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Gaulanitis",
+        "gaulanitis"
+      ]
+    },
+    {
+      "id": "841932",
+      "original": "Geruth-kimham",
+      "canonical": "Gerut-kimham",
+      "h1": "GERUT-KIMHAM",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Geruth-kimham",
+        "geruthkimham"
+      ]
+    },
+    {
+      "id": "827151",
+      "original": "Iram",
+      "canonical": "Iram (hiram)",
+      "h1": "IRAM (HIRAM)",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Iram",
+        "iram"
+      ]
+    },
+    {
+      "id": "827157",
+      "original": "Ishuah",
+      "canonical": "Ishua",
+      "h1": "ISHUA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Ishuah",
+        "ishuah"
+      ]
+    },
+    {
+      "id": "827165",
+      "original": "Jaakan",
+      "canonical": "Jaacán",
+      "h1": "JAACÁN",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Jaakan",
+        "jaakan"
+      ]
+    },
+    {
+      "id": "827171",
+      "original": "Jacob",
+      "canonical": "Jacobo",
+      "h1": "JACOBO",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Jacob",
+        "jacob"
+      ]
+    },
+    {
+      "id": "842497",
+      "original": "Jahaziah",
+      "canonical": "Jahasiah",
+      "h1": "JAHASIAH",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Jahaziah",
+        "jahaziah"
+      ]
+    },
+    {
+      "id": "827174",
+      "original": "Jalam",
+      "canonical": "Jaalam",
+      "h1": "JAALAM",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Jalam",
+        "jalam"
+      ]
+    },
+    {
+      "id": "842533",
+      "original": "Japho",
+      "canonical": "Joppa",
+      "h1": "JOPPA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Japho",
+        "japho"
+      ]
+    },
+    {
+      "id": "842546",
+      "original": "Jasiel",
+      "canonical": "Jaasiel",
+      "h1": "JAASIEL",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Jasiel",
+        "jasiel"
+      ]
+    },
+    {
+      "id": "842683",
+      "original": "Johanan Ben Zakkai",
+      "canonical": "Johanan Ben Zakai",
+      "h1": "JOHANAN BEN ZAKAI",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Johanan Ben Zakkai",
+        "johanan ben zakkai"
+      ]
+    },
+    {
+      "id": "689527",
+      "original": "Joses",
+      "canonical": "José",
+      "h1": "JOSÉ",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Joses",
+        "joses"
+      ]
+    },
+    {
+      "id": "806629",
+      "original": "Madian",
+      "canonical": "Madiana",
+      "h1": "MADIANA",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Madian",
+        "madian"
+      ]
+    },
+    {
+      "id": "827282",
+      "original": "Methusael",
+      "canonical": "Metusael",
+      "h1": "METUSAEL",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Methusael",
+        "methusael"
+      ]
+    },
+    {
+      "id": "843188",
+      "original": "Micmash",
+      "canonical": "Michmas",
+      "h1": "MICHMAS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Micmash",
+        "micmash"
+      ]
+    },
+    {
+      "id": "843208",
+      "original": "Miniamín",
+      "canonical": "M Iniamín",
+      "h1": "M INIAMÍN",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Miniamín",
+        "miniamín"
+      ]
+    },
+    {
+      "id": "843389",
+      "original": "Nicópolis",
+      "canonical": "Nicólopis",
+      "h1": "NICÓLOPIS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Nicópolis",
+        "nicópolis"
+      ]
+    },
+    {
+      "id": "843478",
+      "original": "Óstraca",
+      "canonical": "Óstracas",
+      "h1": "ÓSTRACAS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Óstraca",
+        "óstraca"
+      ]
+    },
+    {
+      "id": "844453",
+      "original": "Planta redonda",
+      "canonical": "Planta rodadora",
+      "h1": "PLANTA RODADORA",
+      "source": "manual-correction",
+      "reason": "El H1 («PLANTA RODADORA») y el contenido describen la planta rodadora; «Planta redonda» es una etiqueta incompleta del proveedor.",
+      "aliases": [
+        "Planta redonda",
+        "planta redonda"
+      ]
+    },
+    {
+      "id": "843781",
+      "original": "Remmon",
+      "canonical": "Rimmón",
+      "h1": "RIMMÓN",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Remmon",
+        "remmon"
+      ]
+    },
+    {
+      "id": "827459",
+      "original": "Shur",
+      "canonical": "Shur, Sur",
+      "h1": "SHUR, SUR",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Shur",
+        "shur"
+      ]
+    },
+    {
+      "id": "827483",
+      "original": "Thahash",
+      "canonical": "Taas",
+      "h1": "TAAS",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Thahash",
+        "thahash"
+      ]
+    },
+    {
+      "id": "817686",
+      "original": "Trogyllium",
+      "canonical": "Trogilio",
+      "h1": "TROGILIO",
+      "source": "h1-spanish",
+      "reason": "El campo title coincide con el título inglés localizado; se usa el H1 español como título canónico.",
+      "aliases": [
+        "Trogyllium",
+        "trogyllium"
+      ]
+    },
+    {
+      "id": "658306",
+      "original": "Without",
+      "canonical": "Pecado",
+      "h1": "PECADO",
+      "source": "manual-correction",
+      "reason": "El campo title es una palabra inglesa sin traducir («Without»); el H1 («PECADO») y el contenido definen el pecado. La localización inglesa es «Sin».",
+      "aliases": [
+        "Without",
+        "without"
+      ]
+    }
+  ]
+}

@@ -22,7 +22,8 @@ import {
 import { loadWordNotesFor } from "../../core/wordNoteStore.ts";
 import { sliceVerseText, wordNoteRanges } from "../../core/wordNotes.ts";
 import { escapeHtml, refForSegment, versionLabel } from "../../app/data.ts";
-import { registerInit, runAction } from "../../app/registry.ts";
+import { hasAction, registerInit, runAction } from "../../app/registry.ts";
+import { isSingleWordSelection } from "../../core/dictionarySearch.ts";
 import { on } from "../../app/bus.ts";
 import { state } from "../../app/state.ts";
 import { icon } from "../../ui/icons.ts";
@@ -215,6 +216,7 @@ function ensureBar(): HTMLElement {
       <button type="button" class="mas-btn" data-hl="copy" aria-label="Copiar texto y referencia" title="Copiar">${icon("content_copy")}</button>
       <button type="button" class="mas-btn" data-hl="search" aria-label="Buscar texto seleccionado" title="Buscar">${icon("search")}</button>
       <button type="button" class="mas-btn" data-hl="wordnote" aria-label="Nota de palabra" title="Nota de palabra">${icon("bookmark_add")}</button>
+      <button type="button" class="mas-btn mas-dict" data-hl="dictionary" aria-label="Diccionario bíblico" title="Diccionario bíblico" hidden>${icon("menu_book", { size: 20 })}<span class="mas-dict-label">Diccionario bíblico</span></button>
       <button type="button" class="mas-btn mas-close" data-hl="close" aria-label="Cerrar selección" title="Cerrar">${icon("close")}</button>
     </div>
     <span class="mas-status" role="status" aria-live="polite"></span>`;
@@ -284,6 +286,9 @@ function updateBarState(): void {
     btn.setAttribute("aria-pressed", String(isActive));
     btn.classList.toggle("is-active", isActive);
   });
+  // El diccionario solo aparece con una selección de una sola palabra.
+  const dictBtn = bar.querySelector<HTMLElement>('[data-hl="dictionary"]');
+  if (dictBtn) dictBtn.hidden = !isSingleWordSelection(selectedText(selection));
 }
 
 function showBar(): void {
@@ -329,6 +334,14 @@ function runBarAction(action: string): void {
     const end = sel.end;
     clearSelection();
     void openWordNoteForRange(segmentId, start, end, text);
+    return;
+  }
+  if (action === "dictionary") {
+    const word = text.trim();
+    clearSelection();
+    if (word && isSingleWordSelection(word) && hasAction("dictionary:lookupWord")) {
+      void runAction("dictionary:lookupWord", word);
+    }
     return;
   }
   if (action.startsWith("color-")) {
