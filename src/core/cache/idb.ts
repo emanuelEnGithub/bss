@@ -12,6 +12,7 @@
  *   reading_plan_items  lecturas programadas { id, planId, date, order, bookFile, bookName, chapter, startVerse, endVerse, label, status, completedAt, completedManually, updatedAt }
  *   reading_sessions     sesiones del detector { id, startedAt, endedAt, updatedAt, heartbeatAt, open, interrupted, readingMs, studyMs, wordsExposed, versesExposed, chapters[], books[], wpmAvg, wpmSamples }
  *   reading_daily_stats  agregados diarios { date, readingMs, studyMs, sessions, wordsExposed, versesExposed, chapters[], books[], wpmSum, wpmSamples, updatedAt }
+ *   chapter_marks        marcas de capítulo (leído / favorito) { key, versionId, bookFile, bookName?, chapter, readAt, favoritedAt, updatedAt }
  *
  * Si IndexedDB no está disponible o falla, la caché `kv` se resuelve sin error
  * y los almacenes persistentes usan un respaldo en memoria + localStorage.
@@ -19,7 +20,7 @@
 
 const DB_NAME = "bbs-cache";
 const STORE = "kv";
-const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 export const STORE_NOTES = "notes";
 export const STORE_LINKS = "note_links";
@@ -30,6 +31,7 @@ export const STORE_READING_PLANS = "reading_plans";
 export const STORE_READING_PLAN_ITEMS = "reading_plan_items";
 export const STORE_READING_SESSIONS = "reading_sessions";
 export const STORE_READING_DAILY_STATS = "reading_daily_stats";
+export const STORE_CHAPTER_MARKS = "chapter_marks";
 const VAULT_STORES = [
   STORE_NOTES,
   STORE_LINKS,
@@ -40,6 +42,7 @@ const VAULT_STORES = [
   STORE_READING_PLAN_ITEMS,
   STORE_READING_SESSIONS,
   STORE_READING_DAILY_STATS,
+  STORE_CHAPTER_MARKS,
 ] as const;
 type VaultStore = (typeof VAULT_STORES)[number];
 
@@ -88,6 +91,9 @@ function openDb(): Promise<IDBDatabase | null> {
           }
           if (!db.objectStoreNames.contains(STORE_READING_DAILY_STATS)) {
             db.createObjectStore(STORE_READING_DAILY_STATS, { keyPath: "date" });
+          }
+          if (!db.objectStoreNames.contains(STORE_CHAPTER_MARKS)) {
+            db.createObjectStore(STORE_CHAPTER_MARKS, { keyPath: "key" });
           }
         };
         req.onsuccess = () => {
@@ -223,6 +229,7 @@ function fallbackKey(store: VaultStore, value: any): string {
   if (store === STORE_READING_PLAN_ITEMS) return String(value?.id ?? "");
   if (store === STORE_READING_SESSIONS) return String(value?.id ?? "");
   if (store === STORE_READING_DAILY_STATS) return String(value?.date ?? "");
+  if (store === STORE_CHAPTER_MARKS) return String(value?.key ?? "");
   return String(value?.tag ?? "");
 }
 

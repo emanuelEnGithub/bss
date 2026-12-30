@@ -29,6 +29,7 @@ import { saveLastRead, recordActivity } from "../../app/prefs.ts";
 import { closeSheet, openSheetView } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import {
+  hasAction,
   registerAction,
   registerInit,
   registerView,
@@ -36,6 +37,18 @@ import {
   runAction,
 } from "../../app/registry.ts";
 import { emit, on } from "../../app/bus.ts";
+import {
+  ensureChapterMarksLoaded,
+  getChapterMark,
+  isChapterFavorite,
+  isChapterMarksLoaded,
+  isChapterRead,
+  markChapterRead,
+  onChapterMarksChanged,
+  toggleChapterFavorite,
+} from "../../core/chapterMarksStore.ts";
+import { ensureReadingPlansLoaded, listTodayItems, togglePlanItem } from "../../core/readingPlanStore.ts";
+import "./chapterActions.css";
 
 // Swipe horizontal entre versiones: recorrido mínimo del gesto.
 const SWIPE_MIN_PX = 60;
@@ -122,18 +135,163 @@ function renderIntroSlot(html: string): void {
   slot.innerHTML = html;
 }
 
-function renderChapter(bookName: string, chapter: number, segments: Segment[], introHtml = ""): void {
+const CHAPTER_ACTION_MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+
+function formatChapterMarkDate(ts: number | null): string {
+  if (!ts) return "";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getDate()} ${CHAPTER_ACTION_MONTHS[d.getMonth()]}`;
+}
+
+function ensureChapterActionsHost(): HTMLElement | null {
+  const container = byId("verses-container");
+  if (!container) return null;
+  let host = byId("chapter-actions");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "chapter-actions";
+    host.className = "chapter-actions";
+    host.hidden = true;
+    host.setAttribute("role", "group");
+    host.setAttribute("aria-label", "Acciones del capítulo");
+    host.addEventListener("click", onChapterActionsClick);
+    container.insertAdjacentElement("afterend", host);
+  }
+  return host;
+}
+
+function buildChapterActionsHtml(versionId: string, bookFile: string, chapter: number): string {
+  const read = isChapterRead(versionId, bookFile, chapter);
+  const favorite = isChapterFavorite(versionId, bookFile, chapter);
+  const mark = getChapterMark(versionId, bookFile, chapter);
+  const readDate = read ? formatChapterMarkDate(mark?.readAt ?? null) : "";
+  const readLabel = read ? "Leído" : "Marcar como leído";
+  const readAria = read ? "Marcar capítulo como no leído" : "Marcar capítulo como leído";
+  const favAria = favorite ? "Quitar capítulo de favoritos" : "Marcar capítulo como favorito";
+  return `
+    <button type="button" id="chapter-read-btn" class="chapter-action-btn chapter-read-btn${
+      read ? " is-active" : ""
+    }" data-chapter-mark="read" aria-pressed="${read}" aria-label="${escapeHtml(readAria)}" title="${escapeHtml(
+      readAria
+    )}">
+      ${icon(read ? "check_circle_fill" : "check_circle", { size: 24 })}
+      <span class="chapter-action-text">
+        <span class="chapter-action-label">${readLabel}</span>
+        ${readDate ? `<span class="chapter-action-meta">${escapeHtml(readDate)}</span>` : ""}
+      </span>
+    </button>
+    <button type="button" id="chapter-fav-btn" class="chapter-action-btn chapter-fav-btn${
+      favorite ? " is-active" : ""
+    }" data-chapter-mark="favorite" aria-pressed="${favorite}" aria-label="${escapeHtml(
+      favAria
+    )}" title="${escapeHtml(favAria)}">
+      ${icon(favorite ? "favorite" : "favorite_border", { size: 24 })}
+      <span class="chapter-action-text">
+        <span class="chapter-action-label">Favorito</span>
+      </span>
+    </button>`;
+}
+
+function renderChapterActions(bookName: string, chapter: number, versionId = state.currentVersionId): void {
+  const host = ensureChapterActionsHost();
+  const file = state.selectedBookFile;
+  if (!host || !file) return;
+  host.hidden = false;
+  host.dataset.versionId = versionId;
+  host.dataset.bookFile = file;
+  host.dataset.chapter = String(chapter);
+  host.innerHTML = buildChapterActionsHtml(versionId, file, chapter);
+  if (!isChapterMarksLoaded()) {
+    void ensureChapterMarksLoaded().then(() => {
+      if (state.selectedBookFile === file && state.selectedChapter === chapter && state.currentVersionId === versionId) {
+        renderChapterActions(bookName, chapter, versionId);
+      }
+    });
+  }
+}
+
+function refreshChapterActions(): void {
+  const file = state.selectedBookFile;
+  const chapter = state.selectedChapter;
+  if (!file || chapter === null) return;
+  const host = byId("chapter-actions");
+  if (
+    !host ||
+    host.hidden ||
+    host.dataset.versionId !== state.currentVersionId ||
+    host.dataset.bookFile !== file ||
+    host.dataset.chapter !== String(chapter)
+  ) {
+    return;
+  }
+  renderChapterActions(bookEntry(file)?.bookName || file, chapter, state.currentVersionId);
+}
+
+function clearChapterActions(): void {
+  const host = byId("chapter-actions");
+  if (!host) return;
+  host.hidden = true;
+  host.innerHTML = "";
+}
+
+async function completeTodayPlanReading(bookFile: string, chapter: number): Promise<void> {
+  if (!hasAction("plans:open")) return;
+  try {
+    await ensureReadingPlansLoaded();
+    const matches = listTodayItems().filter(
+      (item) => item.bookFile === bookFile && item.chapter === chapter && item.status === "pending"
+    );
+    for (const item of matches) await togglePlanItem(item.id, true);
+  } catch {
+    // La marca del capítulo ya quedó guardada; el plan no bloquea la lectura.
+  }
+}
+
+function onChapterActionsClick(e: Event): void {
+  const target = e.target as Element | null;
+  const readBtn = target?.closest?.("#chapter-read-btn");
+  const favBtn = target?.closest?.("#chapter-fav-btn");
+  if (!readBtn && !favBtn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const file = state.selectedBookFile;
+  const chapter = state.selectedChapter;
+  if (!file || chapter === null) return;
+  const versionId = state.currentVersionId;
+  const bookName = bookEntry(file)?.bookName;
+  if (readBtn) {
+    const nextRead = !isChapterRead(versionId, file, chapter);
+    void markChapterRead(versionId, file, chapter, nextRead, bookName)
+      .then(() => {
+        if (nextRead) void completeTodayPlanReading(file, chapter);
+      })
+      .catch(() => {});
+  } else if (favBtn) {
+    void toggleChapterFavorite(versionId, file, chapter, bookName).catch(() => {});
+  }
+}
+
+function renderChapter(
+  bookName: string,
+  chapter: number,
+  segments: Segment[],
+  introHtml = "",
+  versionId = state.currentVersionId
+): void {
   const container = byId("verses-container");
   if (!container) return;
   setReadingHeader(bookName, chapter);
   renderIntroSlot(introHtml);
   container.innerHTML = buildVersesHtml(segments);
+  renderChapterActions(bookName, chapter, versionId);
   void applySelectedCrossrefs();
 }
 
 async function cargarLectura(): Promise<void> {
   const container = byId("verses-container");
   if (container) container.innerHTML = skeletonHtml("reading");
+  clearChapterActions();
   try {
     await ensureBooks();
     const genesis = state.books.find((b) => b.file === "01") || state.books[0];
@@ -148,6 +306,7 @@ async function cargarLectura(): Promise<void> {
 function renderReadingError(message: string): void {
   const container = byId("verses-container");
   if (!container) return;
+  clearChapterActions();
   container.innerHTML = `<div class="reading-error">
     <p>${escapeHtml(message)}</p>
     <button class="m3-btn btn-tonal" data-action="retry-reading">Reintentar</button>
@@ -185,6 +344,7 @@ async function goToChapter(
   setReadingHeader(entry.bookName, chapter);
   setDockLoading();
   renderIntroSlot("");
+  clearChapterActions();
   const container = byId("verses-container");
   if (container) container.innerHTML = skeletonHtml("reading");
   byId("reading-canvas")?.scrollTo({ top: 0 });
@@ -210,7 +370,7 @@ async function goToChapter(
     const introHtml = intro
       ? `<div class="chapter-intro-row"><button type="button" class="chip chapter-intro-btn" data-action="chapter-intro" data-intro-file="${escapeHtml(file)}">Introducción a ${escapeHtml(entry.bookName)}</button></div>`
       : "";
-    renderChapter(entry.bookName, chapter, segments, introHtml);
+    renderChapter(entry.bookName, chapter, segments, introHtml, versionAtStart);
     emit("chapter:loaded", { file, chapter, versionId: versionAtStart });
     emit("verse:selected", { segmentId: state.selectedSegmentId });
     const prev = prevChapterRef(file, chapter);
@@ -377,6 +537,7 @@ function onVersesClick(e: Event): void {
 }
 
 function initReading(): void {
+  void ensureChapterMarksLoaded();
   byId("read-home-btn")?.addEventListener("click", () => showView("home"));
   byId("read-search-btn")?.addEventListener("click", () => runAction("search:open", state.currentView));
 
@@ -555,6 +716,10 @@ export function register(): void {
   registerAction("reading:immersive", () => openImmersive({ goToChapter }));
   registerDetectorBridge();
   registerInit(initReading);
+  onChapterMarksChanged((change) => {
+    emit("chaptermarks:changed", change);
+    refreshChapterActions();
+  });
   on("versions:loaded", () => {
     const entry = state.selectedBookFile ? bookEntry(state.selectedBookFile) : undefined;
     if (entry && state.selectedChapter !== null) setReadingHeader(entry.bookName, state.selectedChapter);
