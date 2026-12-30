@@ -13,6 +13,9 @@
       <!-- HOME / DASHBOARD -->
       <section id="view-home" class="view view-home active">
         <header class="home-header">
+          <button class="icon-btn" id="home-menu-btn" aria-label="Abrir menú" title="Menú">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-menu" y="-960"/></svg>
+          </button>
           <button class="icon-btn" id="home-account-btn" aria-label="Cuenta">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
           </button>
@@ -23,6 +26,10 @@
         </header>
 
         <div class="home-scroll" id="home-scroll">
+          <!-- Estado del detector y sesión en curso -->
+          <div id="home-detector-chip" class="home-detector-chip is-inactive" role="status" aria-live="polite" aria-label="Estado del detector: Inactivo"></div>
+          <div id="home-session-banner" class="home-session-banner" role="status" aria-live="polite" hidden></div>
+
           <!-- Hero IA -->
           <article class="m3-card hero-card">
             <div class="hero-top">
@@ -68,10 +75,12 @@
             <article class="m3-card stats-card">
               <div class="stats-head">
                 <h3>Estadísticas</h3>
-                <span class="stats-sub" id="stats-sub">Últimos 7 días</span>
+                <span class="stats-sub" id="stats-sub">Hoy</span>
               </div>
+              <div class="home-stats-today" id="home-stats-today" aria-live="polite"></div>
               <div class="stats-chart" id="home-stats-chart"></div>
               <div class="stats-empty-note" id="home-stats-note"></div>
+              <button type="button" class="m3-btn btn-tonal home-stats-open-btn" id="home-stats-open">Ver estadísticas</button>
             </article>
             <div class="home-fabs">
               <button class="fab" id="home-random-btn" aria-label="Texto aleatorio" title="Texto aleatorio">
@@ -181,6 +190,20 @@
         </header>
         <div class="plans-scroll" id="plans-scroll"></div>
       </section>
+
+      <!-- ESTADÍSTICAS -->
+      <section id="view-stats" class="view view-stats" aria-label="Estadísticas">
+        <header class="sub-header stats-header">
+          <button class="icon-btn" id="stats-back-btn" aria-label="Volver" title="Volver">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-arrow_back" y="-960"/></svg>
+          </button>
+          <h2 id="stats-title">Estadísticas</h2>
+          <button class="icon-btn" id="stats-menu-btn" aria-label="Abrir menú" title="Menú">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-menu" y="-960"/></svg>
+          </button>
+        </header>
+        <div class="stats-scroll" id="stats-scroll"></div>
+      </section>
     </div>
 
     <!-- DRAWER LATERAL -->
@@ -203,6 +226,10 @@
           <button type="button" class="drawer-pill" data-drawer-nav="planes" aria-label="Planes de lectura">
             <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-event_note" y="-960"/></svg>
             <span>Planes de lectura</span>
+          </button>
+          <button type="button" class="drawer-pill" data-drawer-nav="stats" aria-label="Estadísticas">
+            <svg class="ms" viewBox="0 -960 960 960" width="24" height="24" fill="currentColor" aria-hidden="true" focusable="false"><use href="#ms-bar_chart" y="-960"/></svg>
+            <span>Estadísticas</span>
           </button>
         </nav>
         <div class="drawer-foot">

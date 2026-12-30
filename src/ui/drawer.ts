@@ -108,6 +108,7 @@ export function initDrawer(): void {
       if (to === "home") showView("home");
       else if (to === "lectura") openReadingView();
       else if (to === "planes") showView("planes");
+      else if (to === "stats") showView("stats");
       return;
     }
     if (target.closest("[data-drawer-action='settings']")) {

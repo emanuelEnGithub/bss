@@ -89,7 +89,6 @@ function openDb(): Promise<IDBDatabase | null> {
           if (!db.objectStoreNames.contains(STORE_READING_DAILY_STATS)) {
             db.createObjectStore(STORE_READING_DAILY_STATS, { keyPath: "date" });
           }
-          }
         };
         req.onsuccess = () => {
           const db = req.result;

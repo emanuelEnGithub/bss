@@ -1,5 +1,4 @@
 import { parseIndexReference } from "../../core/rv1909Loader.ts";
-import { listVaultNotes } from "../../core/vault/store.ts";
 import { formatDayShort, todayKey } from "../../core/readingPlans.ts";
 import {
   ensureReadingPlansLoaded,
@@ -7,6 +6,8 @@ import {
   isReadingPlansLoaded,
   resumePlan,
 } from "../../core/readingPlanStore.ts";
+import { formatDuration, type HomeSummary } from "../../core/readingStats.ts";
+import { getHomeSummary, onStatsChanged } from "../../core/readingStatsService.ts";
 import { state, CORPUS_TITLE } from "../../app/state.ts";
 import { escapeHtml, byId, ensureBooks, loadChapter } from "../../app/data.ts";
 import { on } from "../../app/bus.ts";
@@ -14,6 +15,7 @@ import { getLastRead, lastReadLabel, dayKey, loadActivity } from "../../app/pref
 import { openSheetView, closeSheet } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import { icon } from "../../ui/icons.ts";
+import { openDrawer } from "../../ui/drawer.ts";
 import {
   hasAction,
   registerAction,
@@ -73,13 +75,170 @@ function statsTotal(): number {
   return last7Days().reduce((sum, d) => sum + d.count, 0);
 }
 
-function statsHtml(): string {
-  const total = statsTotal();
-  const note =
-    total === 0
-      ? `<div class="stats-empty-note">Aún no hay actividad. Abre un capítulo para empezar.</div>`
-      : `<div class="stats-empty-note">${total} capítulo(s) abierto(s) en los últimos 7 días.</div>`;
-  return `<div class="stats-chart">${statsBarsHtml()}</div>${note}`;
+/* ---------- ESTADÍSTICAS DE HOY (core/readingStatsService) ---------- */
+
+let homeStatsToken = 0;
+
+function homeStatsTodayHtml(summary: HomeSummary): string {
+  const parts: string[] = [];
+  if (!summary.hasData) {
+    parts.push(`<p class="home-stats-empty">Aún no hay actividad de lectura</p>`);
+  } else {
+    const plansText =
+      summary.activePlansPercent !== null
+        ? `${summary.activePlansPercent}%`
+        : summary.plansProgress.length > 0
+          ? "0%"
+          : "Sin planes";
+    const plansSub =
+      summary.activePlansTotal > 0
+        ? `${summary.activePlansDone} de ${summary.activePlansTotal} lecturas`
+        : summary.plansProgress.length > 0
+          ? "Plan sin lecturas"
+          : "Crea un plan de lectura";
+    const timeSub = summary.studyMs > 0 ? `Estudio: ${formatDuration(summary.studyMs)}` : `Racha: ${summary.streakDays} día(s)`;
+    parts.push(`<div class="home-stats-grid">
+      <div class="home-stat"><span class="home-stat-label">Tiempo de lectura hoy</span><span class="home-stat-value">${escapeHtml(formatDuration(summary.readingMs))}</span><span class="home-stat-sub">${escapeHtml(timeSub)}</span></div>
+      <div class="home-stat"><span class="home-stat-label">Racha / días activos</span><span class="home-stat-value">${summary.streakDays} día(s)</span><span class="home-stat-sub">${summary.activeDays7} día(s) activos en 7 días</span></div>
+      <div class="home-stat"><span class="home-stat-label">Versículos expuestos hoy</span><span class="home-stat-value">${summary.versesExposed}</span><span class="home-stat-sub">Texto visible (estimado)</span></div>
+      <div class="home-stat"><span class="home-stat-label">Planes activos</span><span class="home-stat-value">${escapeHtml(plansText)}</span><span class="home-stat-sub">${escapeHtml(plansSub)}</span></div>
+    </div>`);
+  }
+  if (!summary.hasData && summary.plansProgress.length > 0) {
+    const p = summary.plansProgress[0];
+    const extra = summary.plansProgress.length > 1 ? ` (+${summary.plansProgress.length - 1})` : "";
+    parts.push(
+      `<p class="home-stats-empty">Plan activo: ${escapeHtml(p.name)}${escapeHtml(extra)} · ${p.done} de ${p.total} lecturas (${p.percent}%)</p>`
+    );
+  }
+  return parts.join("");
+}
+
+async function renderHomeStats(): Promise<void> {
+  const token = ++homeStatsToken;
+  const el = byId("home-stats-today");
+  if (!el) return;
+  try {
+    const summary = await getHomeSummary(new Date());
+    if (token !== homeStatsToken) return;
+    el.innerHTML = homeStatsTodayHtml(summary);
+  } catch {
+    if (token !== homeStatsToken) return;
+    el.innerHTML = `<p class="home-stats-empty">No se pudieron cargar las estadísticas.</p>`;
+  }
+}
+
+/* ---------- ESTADO DEL DETECTOR ---------- */
+
+type DetectorState = "READING" | "IDLE" | "STUDYING" | "INACTIVE";
+
+interface DetectorStatus {
+  state: DetectorState;
+  since?: number;
+  sessionId?: string | null;
+  active?: boolean;
+}
+
+const DETECTOR_META: Record<DetectorState, { label: string; ico: string }> = {
+  READING: { label: "Leyendo", ico: "chrome_reader_mode" },
+  IDLE: { label: "En pausa", ico: "timer" },
+  STUDYING: { label: "Estudiando", ico: "edit_note" },
+  INACTIVE: { label: "Inactivo", ico: "history" },
+};
+
+let detectorStatus: DetectorStatus = { state: "INACTIVE" };
+
+function isDetectorState(value: unknown): value is DetectorState {
+  return value === "READING" || value === "IDLE" || value === "STUDYING" || value === "INACTIVE";
+}
+
+function parseDetectorPayload(payload: unknown): Partial<DetectorStatus> {
+  if (!payload || typeof payload !== "object") return {};
+  const p = payload as Record<string, unknown>;
+  const out: Partial<DetectorStatus> = {};
+  if (isDetectorState(p.state)) out.state = p.state;
+  if (typeof p.since === "number" && Number.isFinite(p.since)) out.since = p.since;
+  if (typeof p.sessionId === "string" || p.sessionId === null) out.sessionId = p.sessionId as string | null;
+  if (typeof p.active === "boolean") out.active = p.active;
+  return out;
+}
+
+function readDetectorStatus(): DetectorStatus {
+  if (!hasAction("reading:detectorStatus")) return { state: "INACTIVE" };
+  try {
+    const parsed = parseDetectorPayload(runAction("reading:detectorStatus"));
+    return {
+      state: parsed.state ?? "INACTIVE",
+      since: parsed.since,
+      sessionId: parsed.sessionId ?? null,
+      active: parsed.active === true,
+    };
+  } catch {
+    return { state: "INACTIVE" };
+  }
+}
+
+function syncDetector(): void {
+  detectorStatus = readDetectorStatus();
+}
+
+function renderDetectorUi(): void {
+  const chip = byId("home-detector-chip");
+  if (chip) {
+    const meta = DETECTOR_META[detectorStatus.state];
+    chip.className = `home-detector-chip is-${detectorStatus.state.toLowerCase()}`;
+    chip.setAttribute("aria-label", `Estado del detector: ${meta.label}`);
+    chip.innerHTML = `${icon(meta.ico, { size: 18 })}<span>${meta.label}</span>`;
+  }
+  const banner = byId("home-session-banner");
+  if (!banner) return;
+  const sessionActive = detectorStatus.active === true || !!detectorStatus.sessionId;
+  if (sessionActive) {
+    banner.hidden = false;
+    banner.innerHTML = `<span class="home-session-text">Sesión de lectura en curso</span>
+      <button type="button" class="home-session-btn is-primary" data-session-action="view">Ver</button>
+      <button type="button" class="home-session-btn" data-session-action="close">Cerrar</button>`;
+  } else {
+    banner.hidden = true;
+    banner.innerHTML = "";
+  }
+}
+
+function applyDetectorEvent(payload: unknown): void {
+  const parsed = parseDetectorPayload(payload);
+  if (hasAction("reading:detectorStatus")) {
+    const fresh = readDetectorStatus();
+    detectorStatus = { ...fresh, ...parsed, state: parsed.state ?? fresh.state };
+  } else {
+    detectorStatus = { ...detectorStatus, ...parsed };
+  }
+  renderDetectorUi();
+}
+
+function openEndSessionConfirm(): void {
+  openSheetView(
+    "Cerrar sesión de lectura",
+    `<p class="sheet-placeholder">¿Cerrar la sesión de lectura en curso? Se guardará la actividad registrada hasta ahora.</p>
+     <div class="home-session-sheet-actions">
+       <button type="button" class="m3-btn btn-tonal" data-session-confirm="cancel">Cancelar</button>
+       <button type="button" class="m3-btn btn-filled" data-session-confirm="end">Cerrar sesión</button>
+     </div>`,
+    {
+      click: (e) => {
+        const btn = (e.target as Element).closest<HTMLElement>("[data-session-confirm]");
+        if (!btn) return;
+        if (btn.getAttribute("data-session-confirm") === "end") {
+          if (hasAction("reading:endSession")) runAction("reading:endSession");
+          closeSheet();
+          syncDetector();
+          renderDetectorUi();
+          void renderHomeStats();
+        } else {
+          closeSheet();
+        }
+      },
+    }
+  );
 }
 
 function renderHomePlanCard(): void {
@@ -226,6 +385,10 @@ function renderHome(): void {
     note.textContent = total === 0 ? "Aún no hay actividad" : `${total} capítulo(s) en 7 días`;
   }
   renderHomePlanCard();
+
+  syncDetector();
+  renderDetectorUi();
+  void renderHomeStats();
 }
 
 async function openLastRead(): Promise<void> {
@@ -271,6 +434,7 @@ function showToastSheet(title: string, html: string): void {
 }
 
 function initHome(): void {
+  byId("home-menu-btn")?.addEventListener("click", () => openDrawer());
   byId("home-account-btn")?.addEventListener("click", openAccountSheet);
   byId("home-settings-btn")?.addEventListener("click", () => runAction("settings:open"));
   byId("home-last-btn")?.addEventListener("click", () => void openLastRead());
@@ -286,19 +450,38 @@ function initHome(): void {
     void runAction("reading:open", v.file, v.chapter, parsed?.verse ?? null);
   });
   initHomePlanCard();
-}
-
-function openStatsSheet(): void {
-  const notes = listVaultNotes().length;
-  const html = `${statsHtml()}
-    <div class="sheet-section-label">Resumen</div>
-    <div class="diag-list">
-      <div class="diag-row"><span>Última lectura</span><span>${escapeHtml(lastReadLabel())}</span></div>
-      <div class="diag-row"><span>Capítulos abiertos (7 días)</span><span>${statsTotal()}</span></div>
-      <div class="diag-row"><span>Notas guardadas</span><span>${notes}</span></div>
-      <div class="diag-row"><span>Capítulos en memoria</span><span>${state.chapterCache.size}</span></div>
-    </div>`;
-  openSheetView("Estadísticas", html);
+  byId("home-stats-open")?.addEventListener("click", () => showView("stats"));
+  byId("home-session-banner")?.addEventListener("click", (e) => {
+    const btn = (e.target as Element).closest<HTMLElement>("[data-session-action]");
+    if (!btn) return;
+    const action = btn.getAttribute("data-session-action");
+    if (action === "view") showView("stats");
+    else if (action === "close") openEndSessionConfirm();
+  });
+  on("reading:detector-state", (payload) => applyDetectorEvent(payload));
+  on("reading:session-updated", () => {
+    syncDetector();
+    renderDetectorUi();
+    void renderHomeStats();
+  });
+  on("plans:changed", () => {
+    void renderHomeStats();
+  });
+  on("view:changed", (payload) => {
+    const to = (payload as { to?: string } | undefined)?.to;
+    if (to === "home") {
+      syncDetector();
+      renderDetectorUi();
+      void renderHomeStats();
+    }
+  });
+  onStatsChanged(() => {
+    if (state.currentView === "home") {
+      syncDetector();
+      renderDetectorUi();
+      void renderHomeStats();
+    }
+  });
 }
 
 function openNewsSheet(): void {
@@ -345,7 +528,7 @@ export function register(): void {
     label: "Estadísticas",
     short: "Actividad",
     ico: "bar_chart",
-    open: () => openStatsSheet(),
+    open: () => showView("stats"),
   });
   registerInit(initHome);
 }
