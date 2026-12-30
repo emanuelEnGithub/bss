@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import {
   isSingleWordSelection,
+  normalizeDictionaryText,
   scoreDictionaryEntry,
   searchDictionary,
   SCORES,
@@ -263,6 +264,76 @@ test("búsqueda: tildes, mayúsculas, plurales, alias, compuestos, ambiguos e in
   assert.equal(searchDictionary(searchIndex, "zzzzqqqq").length, 0);
   assert.equal(searchDictionary(searchIndex, "fe")[0].title, "Fe");
   assert.ok(!searchDictionary(searchIndex, "fe").some((r) => r.title === "Afec"), "sin falsos positivos por subcadena de 2 letras");
+});
+
+test("búsqueda: equivalencia con casos extra (exacto, alias, plural, parcial, sin resultados)", () => {
+  const cases = [
+    ["Vara de Aarón", "Vara de Aarón", "title-exact"],
+    ["Aaron’s Rod", "Vara de Aarón", "alias-exact"],
+    ["Cuedes", "Cedes", "alias-exact"],
+    ["Without", "Pecado", "alias-exact"],
+    ["JERUSALEN", "Jerusalén", "title-normalized"],
+    ["Espiritu  Santo", "Espíritu santo", "title-normalized"],
+    ["dia de la expiacion", "Día de la Expiación", "title-normalized"],
+    ["pactos", "Pacto", "tokens"],
+    ["pecados", "Pecado", "tokens"],
+    ["angeles", "Ángel", "tokens"],
+    ["justificados", "Justificación, Justificado", "tokens"],
+    ["reino de dios", "Reino de Dios, Reino de los Cielos", "tokens"],
+    ["gra", "Gracia", "partial"],
+    ["rac", "Raca", "partial"],
+  ];
+  for (const [query, title, matchedBy] of cases) {
+    const results = searchDictionary(searchIndex, query);
+    assert.ok(results.length > 0, `«${query}» sin resultados`);
+    assert.equal(results[0].title, title, `top-1 de «${query}»`);
+    assert.equal(results[0].matchedBy, matchedBy, `matchedBy de «${query}»`);
+  }
+  assert.ok(
+    searchDictionary(searchIndex, "rac").some((r) => r.title === "Gracia"),
+    "la coincidencia parcial dentro de una palabra encuentra Gracia"
+  );
+  for (const query of ["", "   ", "---", "xyzzy", "zzzzqqqq"]) {
+    assert.deepEqual(searchDictionary(searchIndex, query), [], `«${query}» debe quedar vacía`);
+  }
+  // La caché por índice no altera resultados entre llamadas ni con una copia del array.
+  const first = searchDictionary(searchIndex, "gracia");
+  const second = searchDictionary(searchIndex, "gracia");
+  const copy = searchDictionary(JSON.parse(JSON.stringify(searchIndex)), "gracia");
+  assert.deepEqual(second, first);
+  assert.deepEqual(copy, first);
+  // Índice sintético con entradas incompletas: la búsqueda indexada coincide con el recorrido completo.
+  const synthetic = [
+    { id: "1", t: "Gracia", nt: "gracia", ty: "complete" },
+    { id: "2", t: "Sin NT", ty: "brief" },
+    { id: "3", t: "Alias sin NA", ty: "complete", a: ["Ácaro", "Cruces"] },
+    { id: "4", t: "NA vacío", nt: "na vacio", ty: "complete", a: ["Uno"], na: [] },
+    { id: "5", t: "Remisión", nt: "remision", ty: "pure-remission", tg: "1", a: ["Ver gracia"], na: ["ver gracia"] },
+    { id: "6", t: "Cruz", nt: "cruz", ty: "complete", a: ["Cruces"], na: ["cruces"] },
+    { id: "7", t: "Plurales", nt: "plurales", ty: "bridge" },
+  ];
+  const reference = (query) => {
+    const q = String(query ?? "").trim();
+    if (!q) return [];
+    const qNorm = normalizeDictionaryText(q);
+    return synthetic
+      .map((entry) => {
+        const scored = scoreDictionaryEntry(entry, q);
+        if (!scored || scored.score <= 0) return null;
+        return { id: entry.id, title: entry.t, type: entry.ty, score: scored.score, matchedBy: scored.matchedBy, target: scored.target };
+      })
+      .filter(Boolean)
+      .sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        const aStarts = normalizeDictionaryText(a.title).startsWith(qNorm) ? 1 : 0;
+        const bStarts = normalizeDictionaryText(b.title).startsWith(qNorm) ? 1 : 0;
+        if (bStarts !== aStarts) return bStarts - aStarts;
+        return a.title.localeCompare(b.title, "es", { sensitivity: "base" });
+      });
+  };
+  for (const query of ["gracia", "gracias", "sin", "sin nt", "acaro", "Ácaro", "cruces", "cruz", "uno", "ver gracia", "plural", "plurale", "remision", "na", "vac", "xyz", ""]) {
+    assert.deepEqual(searchDictionary(synthetic, query), reference(query), `equivalencia en «${query}»`);
+  }
 });
 
 test("búsqueda: puntuaciones y remisiones no compiten contra su destino", () => {
