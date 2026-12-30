@@ -1,11 +1,21 @@
 import { parseIndexReference } from "../../core/rv1909Loader.ts";
 import { listVaultNotes } from "../../core/vault/store.ts";
+import { formatDayShort, todayKey } from "../../core/readingPlans.ts";
+import {
+  ensureReadingPlansLoaded,
+  getHomePlanSummary,
+  isReadingPlansLoaded,
+  resumePlan,
+} from "../../core/readingPlanStore.ts";
 import { state, CORPUS_TITLE } from "../../app/state.ts";
 import { escapeHtml, byId, ensureBooks, loadChapter } from "../../app/data.ts";
+import { on } from "../../app/bus.ts";
 import { getLastRead, lastReadLabel, dayKey, loadActivity } from "../../app/prefs.ts";
 import { openSheetView, closeSheet } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
+import { icon } from "../../ui/icons.ts";
 import {
+  hasAction,
   registerAction,
   registerGlobalTool,
   registerInit,
@@ -72,6 +82,132 @@ function statsHtml(): string {
   return `<div class="stats-chart">${statsBarsHtml()}</div>${note}`;
 }
 
+function renderHomePlanCard(): void {
+  const host = byId("home-plan-section");
+  if (!host) return;
+  if (!isReadingPlansLoaded()) {
+    host.innerHTML = `<article class="m3-card home-plan-card is-loading" id="home-plan-card" aria-busy="true">
+      <div class="home-plan-head">
+        <span class="home-plan-ico">${icon("event_note")}</span>
+        <div class="home-plan-headtext">
+          <span class="home-plan-eyebrow">Plan de lectura</span>
+          <h3 id="home-plan-title">Planes de lectura</h3>
+        </div>
+      </div>
+      <div class="home-plan-progress" id="home-plan-progress">Cargando planes…</div>
+      <p class="home-plan-next" id="home-plan-next"></p>
+      <div class="home-plan-actions"><button type="button" class="m3-btn btn-filled" id="home-plan-cta" data-plan-action="open" disabled>Continuar plan</button></div>
+      <div id="home-plan-overdue" hidden></div>
+    </article>`;
+    return;
+  }
+  const summary = getHomePlanSummary();
+  const today = todayKey();
+  const active = summary.activePlan;
+  if (active) {
+    const next = summary.nextItem;
+    let nextText = "Todas las lecturas completadas";
+    if (next) {
+      if (next.date < today) nextText = `Atrasada: ${next.label} (${formatDayShort(next.date)})`;
+      else if (next.date === today) nextText = `Hoy: ${next.label}`;
+      else nextText = `Próxima: ${next.label} (${formatDayShort(next.date)})`;
+    } else if (summary.total === 0) {
+      nextText = "Sin lecturas programadas";
+    }
+    const overdueBtn =
+      summary.overdueCount > 0
+        ? `<button type="button" class="home-plan-overdue" id="home-plan-overdue" data-plan-action="overdue" data-plan-id="${escapeHtml(active.id)}">${icon("info", { size: 16 })}<span>Tienes ${summary.overdueCount} ${summary.overdueCount === 1 ? "lectura atrasada" : "lecturas atrasadas"}</span></button>`
+        : `<div id="home-plan-overdue" hidden></div>`;
+    host.innerHTML = `<article class="m3-card home-plan-card" id="home-plan-card">
+      <div class="home-plan-head">
+        <span class="home-plan-ico">${icon("event_note")}</span>
+        <div class="home-plan-headtext">
+          <span class="home-plan-eyebrow">Plan de lectura · Activo</span>
+          <h3 id="home-plan-title">${escapeHtml(active.name)}</h3>
+        </div>
+        <span class="plan-badge plan-badge-active">Activo</span>
+      </div>
+      <div class="home-plan-progress-wrap">
+        <div class="plan-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${summary.percent}" aria-label="Progreso del plan ${escapeHtml(active.name)}"><div class="plan-progress-bar" style="width:${summary.percent}%"></div></div>
+        <div class="home-plan-progress" id="home-plan-progress">${summary.done} de ${summary.total} lecturas · ${summary.percent}%</div>
+      </div>
+      <p class="home-plan-next" id="home-plan-next">${escapeHtml(nextText)}</p>
+      <div class="home-plan-actions">
+        <button type="button" class="m3-btn btn-filled" id="home-plan-cta" data-plan-action="open" data-plan-id="${escapeHtml(active.id)}">Continuar plan</button>
+        ${overdueBtn}
+      </div>
+    </article>`;
+    return;
+  }
+  const paused = summary.pausedPlan;
+  const progressText = paused
+    ? `Tienes un plan en pausa: ${paused.name} · ${summary.done} de ${summary.total} lecturas`
+    : "Organiza tus lecturas por días y sigue tu progreso.";
+  const nextText = paused
+    ? "Puedes reanudarlo o crear un plan nuevo."
+    : "Aún no tienes planes de lectura.";
+  host.innerHTML = `<article class="m3-card home-plan-card" id="home-plan-card">
+    <div class="home-plan-head">
+      <span class="home-plan-ico">${icon("event_note")}</span>
+      <div class="home-plan-headtext">
+        <span class="home-plan-eyebrow">Plan de lectura</span>
+        <h3 id="home-plan-title">Planes de lectura</h3>
+      </div>
+      ${paused ? `<span class="plan-badge plan-badge-paused">En pausa</span>` : ""}
+    </div>
+    <div class="home-plan-progress-wrap">
+      ${paused ? `<div class="plan-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${summary.percent}" aria-label="Progreso del plan en pausa"><div class="plan-progress-bar" style="width:${summary.percent}%"></div></div>` : ""}
+      <div class="home-plan-progress" id="home-plan-progress">${escapeHtml(progressText)}</div>
+    </div>
+    <p class="home-plan-next" id="home-plan-next">${escapeHtml(nextText)}</p>
+    <div class="home-plan-actions">
+      <button type="button" class="m3-btn btn-filled" id="home-plan-cta" data-plan-action="create">Crear plan de lectura</button>
+      ${paused ? `<button type="button" class="m3-btn btn-tonal" id="home-plan-resume" data-plan-action="resume" data-plan-id="${escapeHtml(paused.id)}">Reanudar plan</button>` : ""}
+    </div>
+    <div id="home-plan-overdue" hidden></div>
+  </article>`;
+}
+
+function initHomePlanCard(): void {
+  byId("home-plan-section")?.addEventListener("click", (e) => {
+    const target = e.target as Element;
+    const el = target.closest<HTMLElement>("[data-plan-action]");
+    if (!el || el.hasAttribute("disabled")) return;
+    const action = el.getAttribute("data-plan-action");
+    const planId = el.getAttribute("data-plan-id") || undefined;
+    if (action === "create") {
+      if (hasAction("plans:open")) runAction("plans:open", { create: true });
+      return;
+    }
+    if (action === "open") {
+      if (hasAction("plans:open")) runAction("plans:open", planId ? { planId } : {});
+      return;
+    }
+    if (action === "overdue") {
+      if (hasAction("plans:open")) runAction("plans:open", planId ? { planId, focus: "overdue" } : { focus: "overdue" });
+      return;
+    }
+    if (action === "resume" && planId) {
+      void resumePlan(planId).catch((err) => console.error(err));
+    }
+  });
+  on("plans:changed", () => {
+    if (state.currentView === "home") renderHomePlanCard();
+  });
+  on("view:changed", (payload) => {
+    const evt = payload as { to?: string } | undefined;
+    if (evt?.to === "home") renderHomePlanCard();
+  });
+  on("reading:session-updated", () => {
+    if (state.currentView === "home") renderHomePlanCard();
+  });
+  void ensureReadingPlansLoaded()
+    .then(() => {
+      if (state.currentView === "home") renderHomePlanCard();
+    })
+    .catch(() => {});
+}
+
 function renderHome(): void {
   const verse = heroVerse();
   const verseText = byId("hero-verse-text");
@@ -89,6 +225,7 @@ function renderHome(): void {
     const total = statsTotal();
     note.textContent = total === 0 ? "Aún no hay actividad" : `${total} capítulo(s) en 7 días`;
   }
+  renderHomePlanCard();
 }
 
 async function openLastRead(): Promise<void> {
@@ -148,6 +285,7 @@ function initHome(): void {
     const parsed = parseIndexReference(v.id);
     void runAction("reading:open", v.file, v.chapter, parsed?.verse ?? null);
   });
+  initHomePlanCard();
 }
 
 function openStatsSheet(): void {
