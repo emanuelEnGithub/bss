@@ -1,0 +1,109 @@
+/* Acciones al final del capítulo: Marcar como leído y Favorito (M3 Expressive). */
+
+.chapter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  background: var(--md-surface-container-low);
+  border-radius: var(--shape-card);
+  --chapter-fav-container: #4a2d36;
+  --chapter-on-fav-container: #ffd9e2;
+}
+
+.chapter-actions[hidden] {
+  display: none;
+}
+
+html[data-theme="light"] .chapter-actions {
+  --chapter-fav-container: #ffd9e2;
+  --chapter-on-fav-container: #3e0018;
+}
+
+.chapter-action-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  flex: 1 1 136px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--shape-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    filter var(--motion-fast) var(--ease-standard);
+}
+
+.chapter-action-btn svg {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+}
+
+.chapter-action-btn:hover {
+  filter: brightness(1.08);
+}
+
+.chapter-action-btn:active {
+  filter: brightness(1.14);
+}
+
+.chapter-action-btn:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+.chapter-action-text {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.chapter-action-label {
+  overflow-wrap: break-word;
+}
+
+.chapter-action-meta {
+  font-size: 0.68rem;
+  font-weight: 500;
+  line-height: 1.1;
+  opacity: 0.82;
+}
+
+.chapter-read-btn.is-active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.chapter-fav-btn.is-active {
+  background: var(--chapter-fav-container);
+  color: var(--chapter-on-fav-container);
+}
+
+@media (max-width: 360px) {
+  .chapter-actions {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .chapter-action-btn {
+    flex-basis: 120px;
+    gap: 6px;
+    padding: 8px 10px;
+    font-size: 0.82rem;
+  }
+}
