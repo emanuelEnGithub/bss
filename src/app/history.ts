@@ -48,6 +48,7 @@ export const layerStack = new LayerStack();
 const closers = new Map<LayerKind, (id: string) => void>();
 let suppressPop = 0;
 let replaying = false;
+const pendingPushes: LayerEntry[] = [];
 
 /** Cada capa registra cómo cerrarse cuando llega un `popstate`. */
 export function registerLayerCloser(kind: LayerKind, close: (id: string) => void): void {
@@ -63,16 +64,34 @@ function safeHistory(): History | null {
   return typeof history === "undefined" ? null : history;
 }
 
-/** Apila una capa nueva y añade una entrada de historial. */
-export function pushLayer(layer: LayerKind, id = ""): void {
+function pushHistoryEntry(entry: LayerEntry): void {
   const h = safeHistory();
   if (!h) return;
-  layerStack.push({ layer, id });
   try {
-    h.pushState({ layer, id }, "", typeof location !== "undefined" ? location.href : "");
+    h.pushState({ layer: entry.layer, id: entry.id }, "", typeof location !== "undefined" ? location.href : "");
   } catch {
     // WebView sin historial: la capa ya está en la pila en memoria.
   }
+}
+
+function flushPendingPushes(): void {
+  if (suppressPop > 0 || pendingPushes.length === 0) return;
+  const queued = pendingPushes.splice(0, pendingPushes.length);
+  for (const entry of queued) pushHistoryEntry(entry);
+}
+
+/** Apila una capa nueva y añade una entrada de historial. */
+export function pushLayer(layer: LayerKind, id = ""): void {
+  const entry: LayerEntry = { layer, id };
+  layerStack.push(entry);
+  // Si hay un `history.back()` pendiente (capa cerrada desde la UI), la entrada se
+  // añade cuando el navegador termine de retroceder: un `pushState` síncrono tras
+  // `back()` se cancela y dejaría el atrás apuntando fuera de la app.
+  if (suppressPop > 0) {
+    pendingPushes.push(entry);
+    return;
+  }
+  pushHistoryEntry(entry);
 }
 
 /** Una capa se cerró desde la UI: sale de la pila y consume su entrada de historial. */
@@ -86,6 +105,7 @@ export function closeLayerFromUi(layer: LayerKind): void {
     h.back();
   } catch {
     suppressPop -= 1;
+    flushPendingPushes();
   }
 }
 
@@ -103,6 +123,7 @@ export function initHistory(win: Window = window): void {
   win.addEventListener("popstate", () => {
     if (suppressPop > 0) {
       suppressPop -= 1;
+      flushPendingPushes();
       return;
     }
     const entry = layerStack.pop();
