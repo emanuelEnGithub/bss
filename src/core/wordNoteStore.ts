@@ -98,7 +98,9 @@ export function ensureWordNotesLoaded(): Promise<void> {
         const existing = cache.get(note.id);
         if (!existing || note.updatedAt >= existing.updatedAt) {
           cache.set(note.id, note);
-          void storePut(STORE_WORD_NOTES, note).then(() => removeJournalEntry(note.id));
+          void storePut(STORE_WORD_NOTES, note).then((ok) => {
+            if (ok) removeJournalEntry(note.id);
+          });
         }
       }
     } catch {
@@ -245,7 +247,10 @@ export async function saveWordNote(input: WordNoteInput): Promise<WordNote | nul
   }
 
   if (!body.trim()) {
-    if (existing) await deleteWordNote(existing.id);
+    if (existing) {
+      const ok = await deleteWordNote(existing.id);
+      if (!ok) throw new Error("No se pudo eliminar la nota de palabra.");
+    }
     return null;
   }
 
@@ -267,17 +272,31 @@ export async function saveWordNote(input: WordNoteInput): Promise<WordNote | nul
   if (!note) return null;
   cache.set(note.id, note);
   writeJournalEntry(note);
-  await storePut(STORE_WORD_NOTES, note);
+  const ok = await storePut(STORE_WORD_NOTES, note);
+  if (!ok) throw new Error("No se pudo guardar la nota de palabra.");
   removeJournalEntry(note.id);
   return note;
 }
 
-export async function deleteWordNote(id: string): Promise<void> {
-  if (!id) return;
+/** Reintenta persistir en IndexedDB la nota en caché (conserva el diario hasta confirmar). */
+export async function retryWordNoteSave(id: string): Promise<boolean> {
+  const note = cache.get(id);
+  if (!note) return false;
+  writeJournalEntry(note);
+  const ok = await storePut(STORE_WORD_NOTES, note);
+  if (ok) removeJournalEntry(note.id);
+  return ok;
+}
+
+/** Elimina una nota de palabra. Devuelve true solo si IndexedDB confirmó el borrado. */
+export async function deleteWordNote(id: string): Promise<boolean> {
+  if (!id) return true;
   await ensureWordNotesLoaded();
+  const ok = await storeDelete(STORE_WORD_NOTES, id);
+  if (!ok) return false;
   cache.delete(id);
   removeJournalEntry(id);
-  await storeDelete(STORE_WORD_NOTES, id);
+  return true;
 }
 
 /* ---------- Búsqueda global ---------- */

@@ -47,9 +47,24 @@ const VAULT_STORES = [
 type VaultStore = (typeof VAULT_STORES)[number];
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
+let currentDb: IDBDatabase | null = null;
 
 function isVaultStore(store: string): store is VaultStore {
   return (VAULT_STORES as readonly string[]).includes(store);
+}
+
+function forgetDb(db: IDBDatabase): void {
+  if (currentDb !== db) return;
+  currentDb = null;
+  dbPromise = null;
+}
+
+function dropDb(db: IDBDatabase): void {
+  if (currentDb !== db) return;
+  forgetDb(db);
+  try {
+    db.close();
+  } catch {}
 }
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -98,13 +113,11 @@ function openDb(): Promise<IDBDatabase | null> {
         };
         req.onsuccess = () => {
           const db = req.result;
+          currentDb = db;
           // Si otra pestaña necesita actualizar el esquema, ceder la conexión.
-          db.onversionchange = () => {
-            try {
-              db.close();
-            } catch {}
-            dbPromise = null;
-          };
+          db.onversionchange = () => dropDb(db);
+          // Si el navegador cierra la conexión, la próxima escritura reabre la base.
+          db.onclose = () => forgetDb(db);
           resolve(db);
         };
         req.onerror = () => resolve(null);
@@ -152,20 +165,57 @@ export async function idbGet<T>(key: string): Promise<T | undefined> {
   }
 }
 
-/** Guarda un valor JSON por clave. No lanza error si IndexedDB falla. */
-export async function idbSet<T>(key: string, value: T): Promise<void> {
+function runWriteTransaction(
+  db: IDBDatabase,
+  storeName: string,
+  fn: (store: IDBObjectStore) => void
+): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    try {
+      if (!db.objectStoreNames.contains(storeName)) {
+        resolve(false);
+        return;
+      }
+      const tx = db.transaction(storeName, "readwrite");
+      fn(tx.objectStore(storeName));
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => {
+        dropDb(db);
+        resolve(false);
+      };
+      tx.onabort = () => {
+        dropDb(db);
+        resolve(false);
+      };
+    } catch {
+      dropDb(db);
+      resolve(false);
+    }
+  });
+}
+
+/** Guarda un valor JSON por clave. Devuelve true solo si la transacción se confirma. */
+export async function idbSet<T>(key: string, value: T): Promise<boolean> {
   let raw: string;
   try {
     raw = JSON.stringify(value);
   } catch {
-    return;
+    return false;
   }
-  await runRequest("readwrite", (store) => store.put(raw, key));
+  const db = await openDb();
+  if (!db) return false;
+  return runWriteTransaction(db, STORE, (store) => {
+    store.put(raw, key);
+  });
 }
 
-/** Elimina una clave. No lanza error si IndexedDB falla. */
-export async function idbDelete(key: string): Promise<void> {
-  await runRequest("readwrite", (store) => store.delete(key));
+/** Elimina una clave. Devuelve true solo si la transacción se confirma. */
+export async function idbDelete(key: string): Promise<boolean> {
+  const db = await openDb();
+  if (!db) return false;
+  return runWriteTransaction(db, STORE, (store) => {
+    store.delete(key);
+  });
 }
 
 /** Vacía el almacén de caché `kv` sin tocar las notas del vault. Devuelve true si funcionó. */
@@ -181,9 +231,16 @@ export async function idbClearKv(): Promise<boolean> {
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).clear();
       tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
+      tx.onerror = () => {
+        dropDb(db);
+        resolve(false);
+      };
+      tx.onabort = () => {
+        dropDb(db);
+        resolve(false);
+      };
     } catch {
+      dropDb(db);
       resolve(false);
     }
   });
@@ -208,10 +265,13 @@ function fallbackData(): FallbackData {
   return fallbackCache;
 }
 
-function persistFallback(): void {
+function persistFallback(): boolean {
   try {
     localStorage.setItem(FALLBACK_KEY, JSON.stringify(fallbackCache || {}));
-  } catch {}
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function fallbackBucket(store: VaultStore): Record<string, any> {
@@ -277,66 +337,38 @@ export async function storeGetAll<T>(store: string): Promise<T[]> {
   return Object.values(fallbackBucket(store)) as T[];
 }
 
-async function putMany(store: VaultStore, values: any[]): Promise<void> {
-  if (values.length === 0) return;
+async function putMany(store: VaultStore, values: any[]): Promise<boolean> {
+  if (values.length === 0) return true;
   const db = await openDb();
   if (!db) {
     const bucket = fallbackBucket(store);
     for (const v of values) bucket[fallbackKey(store, v)] = v;
-    persistFallback();
-    return;
+    return persistFallback();
   }
-  await new Promise<void>((resolve) => {
-    try {
-      if (!db.objectStoreNames.contains(store)) {
-        resolve();
-        return;
-      }
-      const tx = db.transaction(store, "readwrite");
-      const os = tx.objectStore(store);
-      for (const v of values) os.put(v);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
+  return runWriteTransaction(db, store, (os) => {
+    for (const v of values) os.put(v);
   });
 }
 
-/** Guarda uno o varios registros en un almacén del vault. */
-export async function storePut<T>(store: string, value: T | T[]): Promise<void> {
-  if (!isVaultStore(store)) return;
+/** Guarda uno o varios registros en un almacén del vault. Devuelve true solo si se confirma. */
+export async function storePut<T>(store: string, value: T | T[]): Promise<boolean> {
+  if (!isVaultStore(store)) return false;
   const values = Array.isArray(value) ? value : [value];
-  await putMany(store, values);
+  return putMany(store, values);
 }
 
-/** Elimina claves de un almacén del vault. */
-export async function storeDelete(store: string, keys: string | string[]): Promise<void> {
-  if (!isVaultStore(store)) return;
+/** Elimina claves de un almacén del vault. Devuelve true solo si se confirma. */
+export async function storeDelete(store: string, keys: string | string[]): Promise<boolean> {
+  if (!isVaultStore(store)) return false;
   const list = Array.isArray(keys) ? keys : [keys];
-  if (list.length === 0) return;
+  if (list.length === 0) return true;
   const db = await openDb();
   if (!db) {
     const bucket = fallbackBucket(store);
     for (const k of list) delete bucket[k];
-    persistFallback();
-    return;
+    return persistFallback();
   }
-  await new Promise<void>((resolve) => {
-    try {
-      if (!db.objectStoreNames.contains(store)) {
-        resolve();
-        return;
-      }
-      const tx = db.transaction(store, "readwrite");
-      const os = tx.objectStore(store);
-      for (const k of list) os.delete(k);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
-    } catch {
-      resolve();
-    }
+  return runWriteTransaction(db, store, (os) => {
+    for (const k of list) os.delete(k);
   });
 }

@@ -16,10 +16,14 @@ import {
   flushVault,
   getBacklinks,
   getVaultNote,
+  hasVaultSaveError,
   importMarkdown,
+  isVaultNoteSavePending,
   listVaultNotes,
   listVaultTags,
   notesForVersion,
+  onVaultSaveResult,
+  retryVaultNoteSave,
   saveVaultNoteNow,
   scheduleVaultNoteSave,
   searchVaultNotes,
@@ -41,6 +45,7 @@ import {
   ensureWordNotesLoaded,
   getWordNote,
   listWordNotes,
+  retryWordNoteSave,
   saveWordNote,
   searchWordNotes,
   wordNotesBacklinkingNote,
@@ -115,9 +120,10 @@ let versionFilter: string | null = null;
 let previewOn = true;
 let previewSeq = 0;
 let previewTimer = 0;
-let saveStatusTimer = 0;
 let toastTimer = 0;
 let wordSaveTimer = 0;
+let wordSaveSeq = 0;
+const wordSaveFailed = new Set<string>();
 let viewSeq = 0;
 
 /* Estado del popover de triggers */
@@ -381,6 +387,22 @@ function setHeader(text: string): void {
   if (newBtn) newBtn.style.display = mode === "list" ? "" : "none";
 }
 
+type SaveStatus = "saved" | "saving" | "error";
+
+function setSaveStatus(status: SaveStatus): void {
+  const el = byId("vault-save-status");
+  if (el) {
+    el.textContent = status === "saved" ? "Guardado" : status === "saving" ? "Guardando…" : "Error al guardar";
+    el.classList.toggle("vault-save-error", status === "error");
+  }
+  const retry = byId("vault-save-retry");
+  if (retry) retry.hidden = status !== "error";
+}
+
+function saveStatusHtml(): string {
+  return `<span class="vault-save-status" id="vault-save-status">Guardado</span><button type="button" class="vault-save-retry" id="vault-save-retry" data-vault-action="retry-save" hidden>Reintentar</button>`;
+}
+
 function renderEditor(note: VaultNote, focus: boolean): void {
   const scroll = byId("vault-scroll");
   if (!scroll) return;
@@ -388,7 +410,7 @@ function renderEditor(note: VaultNote, focus: boolean): void {
   scroll.innerHTML = `<div class="vault-editor" data-editor-id="${escapeAttr(note.id)}">
     <div class="vault-editor-top">
       <button type="button" class="lex-back" data-vault-action="back-to-list">${icon("arrow_back")} Notas</button>
-      <span class="vault-save-status" id="vault-save-status">Guardado</span>
+      ${saveStatusHtml()}
     </div>
     <div class="vault-editor-actions">
       <button type="button" class="m3-btn btn-tonal" data-vault-action="toggle-preview" aria-pressed="${previewOn ? "true" : "false"}">Vista previa</button>
@@ -431,6 +453,7 @@ function renderEditor(note: VaultNote, focus: boolean): void {
   });
   ta?.addEventListener("click", () => evaluateTrigger());
   ta?.addEventListener("keydown", onEditorKeydown);
+  setSaveStatus(hasVaultSaveError(note.id) ? "error" : "saved");
   if (focus) window.setTimeout(() => ta?.focus(), 40);
 }
 
@@ -443,7 +466,7 @@ function renderWordNoteEditor(note: WordNote, focus: boolean): void {
   scroll.innerHTML = `<div class="vault-editor word-note-editor" data-editor-word-id="${escapeAttr(note.id)}">
     <div class="vault-editor-top">
       <button type="button" class="lex-back" data-vault-action="back-to-list">${icon("arrow_back")} Notas</button>
-      <span class="vault-save-status" id="vault-save-status">Guardado</span>
+      ${saveStatusHtml()}
     </div>
     <div class="vault-editor-actions">
       <button type="button" class="m3-btn btn-tonal" data-vault-action="export-word">Exportar .md</button>
@@ -458,6 +481,7 @@ function renderWordNoteEditor(note: WordNote, focus: boolean): void {
     )}</textarea>
   </div>`;
   const ta = byId<HTMLTextAreaElement>("vault-word-input");
+  setSaveStatus(wordSaveFailed.has(note.id) ? "error" : "saved");
   if (focus) window.setTimeout(() => ta?.focus(), 40);
 }
 
@@ -466,36 +490,53 @@ function scheduleWordNoteSaveFromEditor(): void {
   const id = activeWordId;
   const body = byId<HTMLTextAreaElement>("vault-word-input")?.value ?? "";
   if (!body.trim()) return;
-  const status = byId("vault-save-status");
-  if (status) status.textContent = "Guardando…";
+  setSaveStatus("saving");
+  const seq = ++wordSaveSeq;
   if (wordSaveTimer) window.clearTimeout(wordSaveTimer);
   wordSaveTimer = window.setTimeout(() => {
     wordSaveTimer = 0;
     if (mode !== "word-editor" || activeWordId !== id) return;
     const current = byId<HTMLTextAreaElement>("vault-word-input")?.value ?? "";
     if (!current.trim()) return;
-    void persistWordNoteEditor(id, current).then(() => {
-      const st = byId("vault-save-status");
-      if (st && activeWordId === id) st.textContent = "Guardado";
+    void persistWordNoteEditor(id, current).then((ok) => {
+      if (seq !== wordSaveSeq || activeWordId !== id) return;
+      setSaveStatus(ok ? "saved" : "error");
     });
   }, 350);
 }
 
-async function persistWordNoteEditor(id: string, body: string): Promise<void> {
+async function persistWordNoteEditor(id: string, body: string, force = false): Promise<boolean> {
   const note = getWordNote(id);
-  if (!note || !body.trim() || body === note.body) return;
-  await saveWordNote({
-    id: note.id,
-    versionId: note.versionId,
-    bookFile: note.bookFile,
-    chapter: note.chapter,
-    verse: note.verse,
-    start: note.start,
-    end: note.end,
-    text: note.text,
-    body,
-  });
-  emit("wordnotes:changed");
+  if (!note || !body.trim()) return true;
+  if (!force && body === note.body) return true;
+  try {
+    if (force && body === note.body) {
+      const ok = await retryWordNoteSave(id);
+      if (!ok) {
+        wordSaveFailed.add(id);
+        return false;
+      }
+    } else {
+      await saveWordNote({
+        id: note.id,
+        versionId: note.versionId,
+        bookFile: note.bookFile,
+        chapter: note.chapter,
+        verse: note.verse,
+        start: note.start,
+        end: note.end,
+        text: note.text,
+        body,
+      });
+    }
+    wordSaveFailed.delete(id);
+    emit("wordnotes:changed");
+    return true;
+  } catch (err) {
+    console.error("No se pudo guardar la nota de palabra:", err);
+    wordSaveFailed.add(id);
+    return false;
+  }
 }
 
 async function flushWordEditor(): Promise<void> {
@@ -510,11 +551,44 @@ async function flushWordEditor(): Promise<void> {
   const ta = byId<HTMLTextAreaElement>("vault-word-input");
   const value = ta ? ta.value : note.body;
   if (!value.trim()) {
-    await deleteWordNote(id);
-    emit("wordnotes:changed");
+    const ok = await deleteWordNote(id);
+    if (ok) {
+      wordSaveFailed.delete(id);
+      emit("wordnotes:changed");
+    } else {
+      showVaultToast("Error al guardar");
+    }
     return;
   }
   if (value !== note.body) await persistWordNoteEditor(id, value);
+  else if (wordSaveFailed.has(id)) await persistWordNoteEditor(id, value, true);
+}
+
+async function retryActiveSave(): Promise<void> {
+  if (mode === "editor" && activeId) {
+    const id = activeId;
+    setSaveStatus("saving");
+    const ok = await retryVaultNoteSave(id);
+    if (mode !== "editor" || activeId !== id) return;
+    if (isVaultNoteSavePending(id)) setSaveStatus("saving");
+    else setSaveStatus(ok ? "saved" : "error");
+    return;
+  }
+  if (mode === "word-editor" && activeWordId) {
+    const id = activeWordId;
+    if (wordSaveTimer) {
+      window.clearTimeout(wordSaveTimer);
+      wordSaveTimer = 0;
+    }
+    const value = byId<HTMLTextAreaElement>("vault-word-input")?.value ?? "";
+    if (!value.trim()) return;
+    const seq = ++wordSaveSeq;
+    setSaveStatus("saving");
+    const note = getWordNote(id);
+    const ok = await persistWordNoteEditor(id, value, !!note && value === note.body);
+    if (seq !== wordSaveSeq || activeWordId !== id) return;
+    setSaveStatus(ok ? "saved" : "error");
+  }
 }
 
 function scheduleCurrentSave(): void {
@@ -525,13 +599,7 @@ function scheduleCurrentSave(): void {
   const note = scheduleVaultNoteSave({ id: activeId, title, bodyMd, ref });
   setHeader(displayTitle(note));
   renderEditorTags(note);
-  const status = byId("vault-save-status");
-  if (status) status.textContent = "Guardando…";
-  if (saveStatusTimer) window.clearTimeout(saveStatusTimer);
-  saveStatusTimer = window.setTimeout(() => {
-    const st = byId("vault-save-status");
-    if (st) st.textContent = "Guardado";
-  }, 480);
+  setSaveStatus("saving");
   if (previewTimer) window.clearTimeout(previewTimer);
   previewTimer = window.setTimeout(() => {
     previewTimer = 0;
@@ -787,9 +855,11 @@ async function leaveEditorToList(): Promise<void> {
   if (id) {
     const note = getVaultNote(id);
     if (note && !note.title.trim() && !note.bodyMd.trim() && !(note.ref || "").trim()) {
-      await deleteVaultNote(id);
+      const ok = await deleteVaultNote(id);
+      if (!ok) showVaultToast("Error al guardar");
     } else {
       await flushVault();
+      if (hasVaultSaveError(id)) showVaultToast("Error al guardar; los cambios quedan en el diario local.");
     }
   }
   await refreshList();
@@ -827,7 +897,10 @@ async function exportCurrentWordNote(): Promise<void> {
   const ta = byId<HTMLTextAreaElement>("vault-word-input");
   const note = getWordNote(id);
   if (!note) return;
-  if (ta && ta.value.trim() && ta.value !== note.body) await persistWordNoteEditor(id, ta.value);
+  if (ta && ta.value.trim()) {
+    if (ta.value !== note.body) await persistWordNoteEditor(id, ta.value);
+    else if (wordSaveFailed.has(id)) await persistWordNoteEditor(id, ta.value, true);
+  }
   const current = getWordNote(id);
   if (!current) return;
   downloadFile(`${slugify(wordNoteTitle(current))}.md`, wordNoteExportMarkdown(current));
@@ -1115,6 +1188,8 @@ function onScrollClick(e: MouseEvent): void {
     const action = actionEl.getAttribute("data-vault-action") || "";
     if (action === "back-to-list") {
       void leaveEditorToList();
+    } else if (action === "retry-save") {
+      void retryActiveSave();
     } else if (action === "new") {
       void openNewNote();
     } else if (action === "import") {
@@ -1138,7 +1213,12 @@ function onScrollClick(e: MouseEvent): void {
           window.clearTimeout(wordSaveTimer);
           wordSaveTimer = 0;
         }
-        await deleteWordNote(id);
+        const ok = await deleteWordNote(id);
+        if (!ok) {
+          showVaultToast("Error al guardar");
+          return;
+        }
+        wordSaveFailed.delete(id);
         emit("wordnotes:changed");
         activeWordId = null;
         await refreshList();
@@ -1164,7 +1244,11 @@ function onScrollClick(e: MouseEvent): void {
       const id = activeId;
       if (!id) return;
       void (async () => {
-        await deleteVaultNote(id);
+        const ok = await deleteVaultNote(id);
+        if (!ok) {
+          showVaultToast("Error al guardar");
+          return;
+        }
         activeId = null;
         await refreshList();
       })();
@@ -1259,6 +1343,15 @@ function createVaultView(): VaultViewController {
       scroll?.addEventListener("click", onScrollClick);
       scroll?.addEventListener("input", onScrollInput);
       scroll?.addEventListener("change", onScrollChange);
+
+      onVaultSaveResult(({ id, ok }) => {
+        if (mode !== "editor" || activeId !== id) return;
+        if (isVaultNoteSavePending(id)) {
+          setSaveStatus("saving");
+          return;
+        }
+        setSaveStatus(ok ? "saved" : "error");
+      });
 
       const pop = popoverEl();
       pop?.addEventListener("mousedown", (e) => e.preventDefault());
