@@ -71,11 +71,16 @@ export function simplePluralVariants(token: string): string[] {
   return [...out];
 }
 
+const tokenVariantsCache = new Map<string, Set<string>>();
+
 function tokenVariants(token: string): Set<string> {
+  const cached = tokenVariantsCache.get(token);
+  if (cached) return cached;
   const out = new Set<string>();
   for (const v of simplePluralVariants(token)) {
     for (const w of simplePluralVariants(v)) out.add(w);
   }
+  tokenVariantsCache.set(token, out);
   return out;
 }
 
@@ -178,7 +183,243 @@ function etStarts(entryTokens: string[], qt: string): boolean {
   return entryTokens.some((et) => variants.some((v) => et.startsWith(v)));
 }
 
-/** Busca por relevancia. Determinista y sin estado. */
+interface PreparedDictionaryEntry {
+  entry: DictionarySearchEntry;
+  titleRaw: string;
+  titleNorm: string;
+  aliasesRaw: string[];
+  aliasesNorm: string[];
+  tokens: string[];
+  tokenVariantSet: Set<string>;
+  penalty: number;
+}
+
+interface PreparedDictionaryIndex {
+  entries: PreparedDictionaryEntry[];
+  byTitleRaw: Map<string, number[]>;
+  byAliasRaw: Map<string, number[]>;
+  byTitleNorm: Map<string, number[]>;
+  byAliasNorm: Map<string, number[]>;
+  byTokenVariant: Map<string, number[]>;
+  tokenPostings: Map<string, number[]>;
+  sortedTokens: string[];
+  bySubstring3: Map<string, number[]>;
+}
+
+interface DictionaryQueryInfo {
+  qRaw: string;
+  qNorm: string;
+  targetTokens: string[];
+  tokenVariants: Set<string>[];
+  simpleVariants: string[][];
+}
+
+const preparedIndexCache = new WeakMap<DictionarySearchEntry[], PreparedDictionaryIndex>();
+
+function addPosting(map: Map<string, number[]>, key: string, index: number): void {
+  const list = map.get(key);
+  if (!list) {
+    map.set(key, [index]);
+    return;
+  }
+  if (list[list.length - 1] !== index) list.push(index);
+}
+
+function addSubstringPostings(map: Map<string, number[]>, text: string, index: number): void {
+  if (text.length < 3) return;
+  for (let i = 0; i <= text.length - 3; i++) {
+    addPosting(map, text.slice(i, i + 3), index);
+  }
+}
+
+function prepareDictionaryIndex(index: DictionarySearchEntry[]): PreparedDictionaryIndex {
+  const prepared: PreparedDictionaryIndex = {
+    entries: [],
+    byTitleRaw: new Map(),
+    byAliasRaw: new Map(),
+    byTitleNorm: new Map(),
+    byAliasNorm: new Map(),
+    byTokenVariant: new Map(),
+    tokenPostings: new Map(),
+    sortedTokens: [],
+    bySubstring3: new Map(),
+  };
+  for (let i = 0; i < index.length; i++) {
+    const entry = index[i];
+    const titleRaw = rawKey(entry.t);
+    const titleNorm = entry.nt || normalizeDictionaryText(entry.t);
+    const aliasesRaw = (entry.a || []).map(rawKey);
+    const aliasesNorm = entry.na || (entry.a || []).map(normalizeDictionaryText).filter(Boolean);
+    const tokens = tokensOfEntry(entry);
+    const tokenVariantSet = new Set<string>();
+    for (const token of tokens) {
+      addPosting(prepared.tokenPostings, token, i);
+      for (const variant of tokenVariants(token)) {
+        tokenVariantSet.add(variant);
+        addPosting(prepared.byTokenVariant, variant, i);
+      }
+    }
+    addPosting(prepared.byTitleRaw, titleRaw, i);
+    for (const alias of aliasesRaw) addPosting(prepared.byAliasRaw, alias, i);
+    addPosting(prepared.byTitleNorm, titleNorm, i);
+    for (const alias of aliasesNorm) {
+      addPosting(prepared.byAliasNorm, alias, i);
+      addSubstringPostings(prepared.bySubstring3, alias, i);
+    }
+    addSubstringPostings(prepared.bySubstring3, titleNorm, i);
+    prepared.entries.push({
+      entry,
+      titleRaw,
+      titleNorm,
+      aliasesRaw,
+      aliasesNorm,
+      tokens,
+      tokenVariantSet,
+      penalty: typePenalty(entry.ty),
+    });
+  }
+  prepared.sortedTokens = [...prepared.tokenPostings.keys()].sort();
+  return prepared;
+}
+
+function prepareQuery(query: string): DictionaryQueryInfo | null {
+  const qRaw = rawKey(query);
+  const qNorm = normalizeDictionaryText(query);
+  if (!qNorm) return null;
+  const qTokens = tokenizeDictionaryText(qNorm);
+  const significant = qTokens.filter((t) => !STOP_WORDS.has(t));
+  const targetTokens = significant.length ? significant : qTokens;
+  return {
+    qRaw,
+    qNorm,
+    targetTokens,
+    tokenVariants: targetTokens.map((token) => tokenVariants(token)),
+    simpleVariants: targetTokens.map((token) => simplePluralVariants(token)),
+  };
+}
+
+function collectCandidates(prepared: PreparedDictionaryIndex, q: DictionaryQueryInfo): number[] {
+  const candidates = new Set<number>();
+  const addPostings = (list: number[] | undefined): void => {
+    if (!list) return;
+    for (const idx of list) candidates.add(idx);
+  };
+  const addTokenPrefix = (prefix: string): void => {
+    const tokens = prepared.sortedTokens;
+    let lo = 0;
+    let hi = tokens.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (tokens[mid] < prefix) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < tokens.length && tokens[i].startsWith(prefix); i++) {
+      addPostings(prepared.tokenPostings.get(tokens[i]));
+    }
+  };
+  addPostings(prepared.byTitleRaw.get(q.qRaw));
+  addPostings(prepared.byAliasRaw.get(q.qRaw));
+  addPostings(prepared.byTitleNorm.get(q.qNorm));
+  addPostings(prepared.byAliasNorm.get(q.qNorm));
+  if (q.qNorm.length >= 3) {
+    addPostings(prepared.bySubstring3.get(q.qNorm.slice(0, 3)));
+    addTokenPrefix(q.qNorm);
+  }
+  for (let i = 0; i < q.targetTokens.length; i++) {
+    for (const variant of q.tokenVariants[i]) addPostings(prepared.byTokenVariant.get(variant));
+    if (q.targetTokens[i].length >= 3) {
+      for (const variant of q.simpleVariants[i]) addTokenPrefix(variant);
+    }
+  }
+  return [...candidates].sort((a, b) => a - b);
+}
+
+function scorePreparedEntry(
+  prepared: PreparedDictionaryEntry,
+  q: DictionaryQueryInfo
+): Omit<DictionarySearchResult, "id" | "title" | "type"> | null {
+  let base = 0;
+  let matchedBy: DictionarySearchResult["matchedBy"] = "partial";
+  if (prepared.titleRaw === q.qRaw) {
+    base = SCORES.canonicalExact;
+    matchedBy = "title-exact";
+  } else if (prepared.aliasesRaw.includes(q.qRaw)) {
+    base = SCORES.aliasExact;
+    matchedBy = "alias-exact";
+  } else if (prepared.titleNorm === q.qNorm) {
+    base = SCORES.normalizedTitleExact;
+    matchedBy = "title-normalized";
+  } else if (prepared.aliasesNorm.includes(q.qNorm)) {
+    base = SCORES.normalizedAliasExact;
+    matchedBy = "alias-normalized";
+  } else {
+    const targetTokens = q.targetTokens;
+    const matched: string[] = [];
+    for (let i = 0; i < targetTokens.length; i++) {
+      let hit = false;
+      for (const variant of q.tokenVariants[i]) {
+        if (prepared.tokenVariantSet.has(variant)) {
+          hit = true;
+          break;
+        }
+      }
+      if (hit) matched.push(targetTokens[i]);
+    }
+    const allTokensMatch = targetTokens.length > 0 && matched.length === targetTokens.length;
+    if (allTokensMatch) {
+      const startsWithQuery =
+        prepared.titleNorm.startsWith(q.qNorm) || prepared.aliasesNorm.some((alias) => alias.startsWith(q.qNorm));
+      let firstTokenMatches = false;
+      if (targetTokens.length > 0 && prepared.tokens.length > 0) {
+        const entryFirst = tokenVariants(prepared.tokens[0]);
+        for (const variant of q.tokenVariants[0]) {
+          if (entryFirst.has(variant)) {
+            firstTokenMatches = true;
+            break;
+          }
+        }
+      }
+      base = SCORES.multiToken + (startsWithQuery ? 6 : firstTokenMatches ? 3 : 0);
+      matchedBy = "tokens";
+    } else {
+      const containsSubstring =
+        q.qNorm.length >= 3 &&
+        (prepared.titleNorm.includes(q.qNorm) ||
+          prepared.aliasesNorm.some((alias) => alias.includes(q.qNorm)) ||
+          prepared.tokens.some((et) => et.startsWith(q.qNorm)));
+      let tokenMatch = false;
+      for (let i = 0; i < targetTokens.length; i++) {
+        const qt = targetTokens[i];
+        if (qt.length >= 2) {
+          for (const variant of q.tokenVariants[i]) {
+            if (prepared.tokenVariantSet.has(variant)) {
+              tokenMatch = true;
+              break;
+            }
+          }
+        }
+        if (tokenMatch) break;
+        if (qt.length >= 3) {
+          for (const variant of q.simpleVariants[i]) {
+            if (prepared.tokens.some((et) => et.startsWith(variant))) {
+              tokenMatch = true;
+              break;
+            }
+          }
+        }
+        if (tokenMatch) break;
+      }
+      if (!containsSubstring && !tokenMatch) return null;
+      const covered = targetTokens.length ? matched.length / targetTokens.length : 0;
+      const firstMatches = targetTokens.length > 0 && matched.some((m) => tokensEquivalent(m, targetTokens[0]));
+      base = Math.min(SCORES.multiToken - 1, Math.round(SCORES.partial + covered * 12 + (firstMatches ? 8 : 0)));
+      matchedBy = "partial";
+    }
+  }
+  return { score: base - prepared.penalty, matchedBy, target: prepared.entry.tg };
+}
+
+/** Busca por relevancia. Determinista; el índice preparado se cachea por array. */
 export function searchDictionary(
   index: DictionarySearchEntry[],
   query: string,
@@ -187,28 +428,40 @@ export function searchDictionary(
   const q = String(query ?? "").trim();
   if (!q) return [];
   const limit = options.limit ?? 50;
-  const results: DictionarySearchResult[] = [];
-  for (const entry of index) {
-    const scored = scoreDictionaryEntry(entry, q);
-    if (!scored || scored.score <= 0) continue;
-    results.push({
-      id: entry.id,
-      title: entry.t,
-      type: entry.ty,
-      score: scored.score,
-      matchedBy: scored.matchedBy,
-      target: scored.target,
+  const qInfo = prepareQuery(q);
+  if (!qInfo) return [];
+  let prepared = preparedIndexCache.get(index);
+  if (!prepared) {
+    prepared = prepareDictionaryIndex(index);
+    preparedIndexCache.set(index, prepared);
+  }
+  const candidates = collectCandidates(prepared, qInfo);
+  const scored: Array<{ result: DictionarySearchResult; index: number; titleStarts: number }> = [];
+  for (const idx of candidates) {
+    const preparedEntry = prepared.entries[idx];
+    const scoredEntry = scorePreparedEntry(preparedEntry, qInfo);
+    if (!scoredEntry || scoredEntry.score <= 0) continue;
+    scored.push({
+      result: {
+        id: preparedEntry.entry.id,
+        title: preparedEntry.entry.t,
+        type: preparedEntry.entry.ty,
+        score: scoredEntry.score,
+        matchedBy: scoredEntry.matchedBy,
+        target: scoredEntry.target,
+      },
+      index: idx,
+      titleStarts: normalizeDictionaryText(preparedEntry.entry.t).startsWith(qInfo.qNorm) ? 1 : 0,
     });
   }
-  const qNorm = normalizeDictionaryText(q);
-  results.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    const aStarts = normalizeDictionaryText(a.title).startsWith(qNorm) ? 1 : 0;
-    const bStarts = normalizeDictionaryText(b.title).startsWith(qNorm) ? 1 : 0;
-    if (bStarts !== aStarts) return bStarts - aStarts;
-    return a.title.localeCompare(b.title, "es", { sensitivity: "base" });
+  scored.sort((a, b) => {
+    if (b.result.score !== a.result.score) return b.result.score - a.result.score;
+    if (b.titleStarts !== a.titleStarts) return b.titleStarts - a.titleStarts;
+    const cmp = a.result.title.localeCompare(b.result.title, "es", { sensitivity: "base" });
+    if (cmp !== 0) return cmp;
+    return a.index - b.index;
   });
-  return results.slice(0, limit);
+  return scored.slice(0, limit).map((x) => x.result);
 }
 
 /** ¿La palabra seleccionada es una sola palabra (sin frases ni espacios)? */
