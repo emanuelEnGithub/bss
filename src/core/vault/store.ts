@@ -517,6 +517,7 @@ export async function deleteVaultNote(id: string): Promise<boolean> {
     notesCache.set(id, note);
     linksCache = linksCache.concat(oldLinks);
     tagsCache = recomputeTags();
+    writeJournalEntry(note);
   }
   return ok;
 }

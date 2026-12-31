@@ -35,6 +35,9 @@ globalThis.window = globalThis;
 const fake = {
   stores: new Map(),
   mode: "ok", // ok | abort | error | throw
+  failStores: new Set(),
+  openCount: 0,
+  lastDb: null,
 };
 
 function keyOf(value, explicitKey) {
@@ -47,60 +50,67 @@ function bucket(name) {
   return fake.stores.get(name);
 }
 
-const fakeDb = {
-  objectStoreNames: { contains: () => true },
-  transaction(name, mode) {
-    if (fake.mode === "throw") throw new Error("conexión cerrada");
-    const tx = { oncomplete: null, onerror: null, onabort: null };
-    let settled = false;
-    const finish = (ok) => {
-      if (settled) return;
-      settled = true;
-      if (ok) tx.oncomplete?.();
-      else {
-        tx.onerror?.();
-        tx.onabort?.();
-      }
-    };
-    const write = (apply) => {
-      if (fake.mode === "ok") apply();
-      const ok = fake.mode === "ok";
-      queueMicrotask(() => finish(ok));
-      return {};
-    };
-    tx.objectStore = () => ({
-      put(value, key) {
-        return write(() => bucket(name).set(keyOf(value, key), value));
-      },
-      delete(key) {
-        return write(() => bucket(name).delete(String(key)));
-      },
-      getAll() {
-        const req = {};
-        queueMicrotask(() => {
-          req.result = [...bucket(name).values()];
-          req.onsuccess?.();
-        });
-        return req;
-      },
-      get(key) {
-        const req = {};
-        queueMicrotask(() => {
-          req.result = bucket(name).get(String(key));
-          req.onsuccess?.();
-        });
-        return req;
-      },
-    });
-    return tx;
-  },
-};
+function makeFakeDb() {
+  const db = {
+    objectStoreNames: { contains: () => true },
+    onclose: null,
+    onversionchange: null,
+    transaction(name, mode) {
+      if (fake.mode === "throw") throw new DOMException("conexión cerrada", "InvalidStateError");
+      const tx = { oncomplete: null, onerror: null, onabort: null };
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (ok) tx.oncomplete?.();
+        else {
+          tx.onerror?.();
+          tx.onabort?.();
+        }
+      };
+      const write = (apply) => {
+        const ok = fake.mode === "ok" && !fake.failStores.has(name);
+        if (ok) apply();
+        queueMicrotask(() => finish(ok));
+        return {};
+      };
+      tx.objectStore = () => ({
+        put(value, key) {
+          return write(() => bucket(name).set(keyOf(value, key), value));
+        },
+        delete(key) {
+          return write(() => bucket(name).delete(String(key)));
+        },
+        getAll() {
+          const req = {};
+          queueMicrotask(() => {
+            req.result = [...bucket(name).values()];
+            req.onsuccess?.();
+          });
+          return req;
+        },
+        get(key) {
+          const req = {};
+          queueMicrotask(() => {
+            req.result = bucket(name).get(String(key));
+            req.onsuccess?.();
+          });
+          return req;
+        },
+      });
+      return tx;
+    },
+  };
+  fake.lastDb = db;
+  return db;
+}
 
 globalThis.indexedDB = {
   open() {
+    fake.openCount += 1;
     const req = {};
     queueMicrotask(() => {
-      req.result = fakeDb;
+      req.result = makeFakeDb();
       req.onsuccess?.();
     });
     return req;
@@ -116,6 +126,7 @@ const {
   storePut,
 } = await import("../src/core/cache/idb.ts");
 const {
+  deleteVaultNote,
   ensureVaultLoaded,
   flushVault,
   getVaultNote,
@@ -143,6 +154,9 @@ const {
 function reset() {
   fake.stores.clear();
   fake.mode = "ok";
+  fake.failStores.clear();
+  fake.openCount = 0;
+  fake.lastDb = null;
   storage.clear();
 }
 
@@ -272,4 +286,45 @@ test("highlightStore: registra el fallo y el reintento confirma la escritura", a
   assert.equal(await retryFailedHighlightWrites(), true);
   assert.equal(hasFailedHighlightWrites(), false);
   assert.equal(bucket(STORE_HIGHLIGHTS).get("rv1909|seg-hl")?.segmentId, "seg-hl");
+});
+
+test("idb: reabre la conexión tras error de transacción o cierre del IDBDatabase", async () => {
+  reset();
+  assert.equal(await storePut(STORE_NOTES, { id: "n-conn", title: "conexión" }), true);
+  const opens = fake.openCount;
+
+  fake.mode = "throw";
+  assert.equal(await storePut(STORE_NOTES, { id: "n-conn2" }), false);
+  fake.mode = "ok";
+  assert.equal(await storePut(STORE_NOTES, { id: "n-conn2" }), true);
+  assert.equal(fake.openCount, opens + 1, "reabre tras InvalidStateError");
+  assert.equal(bucket(STORE_NOTES).get("n-conn2")?.id, "n-conn2");
+
+  assert.ok(fake.lastDb, "hay una conexión abierta");
+  fake.lastDb.onclose?.();
+  assert.equal(await storePut(STORE_NOTES, { id: "n-conn3" }), true);
+  assert.equal(fake.openCount, opens + 2, "reabre tras onclose");
+  assert.equal(bucket(STORE_NOTES).get("n-conn3")?.id, "n-conn3");
+});
+
+test("vault: un borrado parcialmente fallido restaura la nota y la conserva en el diario", async () => {
+  reset();
+  await ensureVaultLoaded();
+  await saveVaultNoteNow({ id: "n-del", title: "Borrar", bodyMd: "contenido #estudio" });
+  assert.equal(storage.getItem("bbs-vault-journal"), null);
+
+  fake.failStores.add("note_tags");
+  assert.equal(await deleteVaultNote("n-del"), false);
+  assert.equal(getVaultNote("n-del")?.bodyMd, "contenido #estudio", "la nota vuelve a memoria");
+  assert.equal(bucket(STORE_NOTES).has("n-del"), false, "la nota sí llegó a borrarse de IndexedDB");
+  assert.match(
+    storage.getItem("bbs-vault-journal") || "",
+    /n-del/,
+    "el diario conserva la nota para sobrevivir a una recarga"
+  );
+
+  fake.failStores.clear();
+  assert.equal(await deleteVaultNote("n-del"), true);
+  assert.equal(getVaultNote("n-del"), undefined);
+  assert.equal(storage.getItem("bbs-vault-journal"), null);
 });

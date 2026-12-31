@@ -47,9 +47,24 @@ const VAULT_STORES = [
 type VaultStore = (typeof VAULT_STORES)[number];
 
 let dbPromise: Promise<IDBDatabase | null> | null = null;
+let currentDb: IDBDatabase | null = null;
 
 function isVaultStore(store: string): store is VaultStore {
   return (VAULT_STORES as readonly string[]).includes(store);
+}
+
+function forgetDb(db: IDBDatabase): void {
+  if (currentDb !== db) return;
+  currentDb = null;
+  dbPromise = null;
+}
+
+function dropDb(db: IDBDatabase): void {
+  if (currentDb !== db) return;
+  forgetDb(db);
+  try {
+    db.close();
+  } catch {}
 }
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -98,13 +113,11 @@ function openDb(): Promise<IDBDatabase | null> {
         };
         req.onsuccess = () => {
           const db = req.result;
+          currentDb = db;
           // Si otra pestaña necesita actualizar el esquema, ceder la conexión.
-          db.onversionchange = () => {
-            try {
-              db.close();
-            } catch {}
-            dbPromise = null;
-          };
+          db.onversionchange = () => dropDb(db);
+          // Si el navegador cierra la conexión, la próxima escritura reabre la base.
+          db.onclose = () => forgetDb(db);
           resolve(db);
         };
         req.onerror = () => resolve(null);
@@ -166,9 +179,16 @@ function runWriteTransaction(
       const tx = db.transaction(storeName, "readwrite");
       fn(tx.objectStore(storeName));
       tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
+      tx.onerror = () => {
+        dropDb(db);
+        resolve(false);
+      };
+      tx.onabort = () => {
+        dropDb(db);
+        resolve(false);
+      };
     } catch {
+      dropDb(db);
       resolve(false);
     }
   });
@@ -211,9 +231,16 @@ export async function idbClearKv(): Promise<boolean> {
       const tx = db.transaction(STORE, "readwrite");
       tx.objectStore(STORE).clear();
       tx.oncomplete = () => resolve(true);
-      tx.onerror = () => resolve(false);
-      tx.onabort = () => resolve(false);
+      tx.onerror = () => {
+        dropDb(db);
+        resolve(false);
+      };
+      tx.onabort = () => {
+        dropDb(db);
+        resolve(false);
+      };
     } catch {
+      dropDb(db);
       resolve(false);
     }
   });
