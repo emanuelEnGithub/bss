@@ -16,6 +16,7 @@ import { clearSearchCache } from "../../core/search/lexical.ts";
 import { preferences, type PrefKey, type PrefSection } from "../../core/preferences.ts";
 import { icon } from "../../ui/icons.ts";
 import { applyVisualPreferences } from "./apply.ts";
+import { exportBackup, startBackupImport } from "./backup.ts";
 
 export type ConfigSectionId = "appearance" | "study" | "plans" | "accessibility" | "app";
 
@@ -43,6 +44,8 @@ interface ActionItem {
   label: string;
   desc: string;
   danger?: boolean;
+  group?: string;
+  buttonLabel?: string;
 }
 
 interface GroupDef {
@@ -363,6 +366,20 @@ const SECTIONS: SectionDef[] = [
       },
     ],
     actions: [
+      {
+        id: "backup-export",
+        label: "Copia de seguridad",
+        desc: "Exporta notas, resaltados, planes, sesiones, marcas y preferencias en un único archivo JSON",
+        group: "Datos",
+        buttonLabel: "Exportar",
+      },
+      {
+        id: "backup-import",
+        label: "Restaurar copia de seguridad",
+        desc: "Importa un archivo JSON con vista previa y modo fusionar o reemplazar",
+        group: "Datos",
+        buttonLabel: "Restaurar",
+      },
       { id: "licenses", label: "Licencias y atribuciones", desc: "Créditos de datos, iconos y licencia del proyecto" },
       { id: "diag", label: "Diagnóstico", desc: "Estado interno de la aplicación (?debug=1)" },
       { id: "clear-cache", label: "Limpiar cachés", desc: "Datos temporales del buscador y de los capítulos" },
@@ -452,7 +469,9 @@ function actionRowHtml(action: ActionItem): string {
     </div>
     <button type="button" class="m3-btn ${action.danger ? "btn-text config-danger-btn" : "btn-tonal"}" data-config-action="${escapeHtml(
       action.id
-    )}">${action.danger ? "Restablecer" : action.id === "clear-cache" ? "Limpiar" : "Abrir"}</button>
+    )}">${escapeHtml(
+      action.buttonLabel ?? (action.danger ? "Restablecer" : action.id === "clear-cache" ? "Limpiar" : "Abrir")
+    )}</button>
   </article>`;
 }
 
@@ -501,8 +520,15 @@ function sectionHtml(section: SectionDef): string {
   }
   const actions = (section.actions || []).filter((a) => a.id !== "diag" || isDebug());
   if (actions.length) {
-    parts.push(`<h3 class="config-group-title">Información y mantenimiento</h3>`);
-    parts.push(...actions.map(actionRowHtml));
+    let currentGroup = "";
+    for (const action of actions) {
+      const group = action.group || "Información y mantenimiento";
+      if (group !== currentGroup) {
+        currentGroup = group;
+        parts.push(`<h3 class="config-group-title">${escapeHtml(group)}</h3>`);
+      }
+      parts.push(actionRowHtml(action));
+    }
     if (actions.some((a) => a.id === "clear-cache")) {
       parts.push(`<div class="config-cache-status" id="config-cache-status" role="status" aria-live="polite"></div>`);
     }
@@ -682,7 +708,11 @@ function onConfigClick(e: MouseEvent): void {
   const actionBtn = target.closest<HTMLElement>("[data-config-action]");
   if (actionBtn) {
     const action = actionBtn.getAttribute("data-config-action");
-    if (action === "licenses") {
+    if (action === "backup-export") {
+      void exportBackup();
+    } else if (action === "backup-import") {
+      startBackupImport(() => renderConfigContent());
+    } else if (action === "licenses") {
       openLicensesSheet();
     } else if (action === "diag") {
       runAction("settings:diag");
