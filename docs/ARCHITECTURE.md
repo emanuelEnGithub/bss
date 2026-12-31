@@ -75,7 +75,7 @@ Claves de almacenamiento local: `bss:preferences.v1` (preferencias centrales), `
 - `verse:selected` `{ segmentId }`: emitido al seleccionar/deseleccionar o resolver el versículo objetivo.
 - `wordnotes:changed`: emitido al cargar/guardar/eliminar una nota de palabra; la feature `highlights` repinta los subrayados `.word-note-mark`.
 - `chaptermarks:changed` `{ key, versionId, bookFile, chapter }`: emitido por la feature `reading` tras marcar/desmarcar un capítulo como leído o favorito; la vista Lectura refresca los botones del capítulo actual.
-- `versions:loaded`: emitido por el arranque cuando termina `ensureVersions()`; Lectura refresca la cabecera.
+- `versions:loaded`: emitido cuando termina `ensureVersions()` (al entrar en Lectura o abrir el selector de versión); Lectura refresca la cabecera.
 - `reading:detector-state` `{ state, since }`: transición del detector (`READING` | `IDLE` | `STUDYING` | `INACTIVE`); Home actualiza el indicador del detector.
 - `reading:session-updated` `{ sessionId, open }`: tras cada volcado/cierre de sesión del detector; Estadísticas y Home refrescan con debounce.
 - `plans:changed`: emitido por la feature `plans` tras cualquier mutación del store de planes (crear/editar/eliminar plan, pausar/reanudar, marcar/desmarcar lectura, añadir/editar/eliminar lectura); Home, Planes y Estadísticas se refrescan con él.
