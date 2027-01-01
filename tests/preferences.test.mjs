@@ -29,7 +29,7 @@ class FakeStorage {
 
 test("preferencias: valores por defecto y claves esperadas", () => {
   const store = new PreferenceStore(new FakeStorage());
-  assert.equal(store.get("appearance.theme"), "dark");
+  assert.equal(store.get("appearance.theme"), "light");
   assert.equal(store.get("appearance.uiFont"), "dmsans");
   assert.equal(store.get("appearance.density"), "comfortable");
   assert.equal(store.get("appearance.animations"), true);
@@ -64,11 +64,11 @@ test("preferencias: validación de tipos y rangos", () => {
   assert.equal(isValidPrefValue("stats.defaultPeriod", "year"), false);
 
   assert.equal(normalizePrefValue("accessibility.scale", 200), 100);
-  assert.equal(normalizePrefValue("appearance.theme", "claro"), "dark");
+  assert.equal(normalizePrefValue("appearance.theme", "claro"), "light");
   assert.equal(normalizePrefValue("stats.defaultPeriod", "30d"), "30d");
 
   const store = new PreferenceStore(new FakeStorage());
-  assert.equal(store.set("appearance.theme", "neon"), "dark");
+  assert.equal(store.set("appearance.theme", "neon"), "light");
   assert.equal(store.set("reading.detectorWindowSec", 999), 30);
   assert.equal(store.set("reading.detectorWindowSec", 60), 60);
   assert.equal(store.set("reading.detectorWindowSec", 60), 60);
@@ -77,7 +77,7 @@ test("preferencias: validación de tipos y rangos", () => {
     [PREFS_STORAGE_KEY]: JSON.stringify({ v: 1, values: { "appearance.theme": "raro", "accessibility.scale": "mucho" } }),
   });
   const store2 = new PreferenceStore(corrupt);
-  assert.equal(store2.get("appearance.theme"), "dark");
+  assert.equal(store2.get("appearance.theme"), "light");
   assert.equal(store2.get("accessibility.scale"), 100);
 });
 
@@ -112,26 +112,26 @@ test("preferencias: suscripción por clave y global", () => {
   const seenAll = [];
   const offTheme = store.subscribe("appearance.theme", (v) => seenTheme.push(v));
   const offAll = store.subscribeAll((keys) => seenAll.push(keys));
-  store.set("appearance.theme", "light");
-  store.set("appearance.theme", "light");
+  store.set("appearance.theme", "dark");
+  store.set("appearance.theme", "dark");
   store.set("accessibility.contrast", "high");
-  assert.deepEqual(seenTheme, ["light"]);
+  assert.deepEqual(seenTheme, ["dark"]);
   assert.deepEqual(seenAll, [["appearance.theme"], ["accessibility.contrast"]]);
   offTheme();
   offAll();
-  store.set("appearance.theme", "dark");
-  assert.deepEqual(seenTheme, ["light"]);
+  store.set("appearance.theme", "light");
+  assert.deepEqual(seenTheme, ["dark"]);
 });
 
 test("preferencias: reset global y por sección", () => {
   const store = new PreferenceStore(new FakeStorage());
-  store.set("appearance.theme", "light");
+  store.set("appearance.theme", "dark");
   store.set("stats.defaultPeriod", "30d");
   store.set("reading.detectorEnabled", false);
   const changed = [];
   store.subscribeAll((keys) => changed.push(keys));
   store.resetSection("appearance");
-  assert.equal(store.get("appearance.theme"), "dark");
+  assert.equal(store.get("appearance.theme"), "light");
   assert.equal(store.get("stats.defaultPeriod"), "30d");
   assert.equal(store.get("reading.detectorEnabled"), false);
   assert.deepEqual(changed[0], ["appearance.theme"]);
@@ -158,6 +158,6 @@ test("preferencias: persistencia tras reinicio simulado", () => {
   // Un reset persiste en el siguiente arranque.
   restarted.resetSection("appearance");
   const third = new PreferenceStore(storage);
-  assert.equal(third.get("appearance.theme"), "dark");
+  assert.equal(third.get("appearance.theme"), "light");
   assert.equal(third.get("accessibility.scale"), 120);
 });

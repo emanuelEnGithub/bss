@@ -15,7 +15,8 @@ import { getLastRead, lastReadLabel, dayKey, loadActivity } from "../../app/pref
 import { openSheetView, closeSheet } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import { icon } from "../../ui/icons.ts";
-import { openDrawer } from "../../ui/drawer.ts";
+import { initDashboard, renderGreeting, renderResumeButton, renderStreakCard } from "./dashboard.ts";
+import { initPaperReading, openPaperSheet, renderPaperBadge } from "./paper.ts";
 import {
   hasAction,
   registerAction,
@@ -385,6 +386,10 @@ function renderHome(): void {
     note.textContent = total === 0 ? "Aún no hay actividad" : `${total} capítulo(s) en 7 días`;
   }
   renderHomePlanCard();
+  renderGreeting();
+  renderResumeButton();
+  void renderStreakCard();
+  renderPaperBadge();
 
   syncDetector();
   renderDetectorUi();
@@ -434,9 +439,9 @@ function showToastSheet(title: string, html: string): void {
 }
 
 function initHome(): void {
-  byId("home-menu-btn")?.addEventListener("click", () => openDrawer());
-  byId("home-account-btn")?.addEventListener("click", openAccountSheet);
-  byId("home-settings-btn")?.addEventListener("click", () => runAction("settings:open"));
+  initDashboard();
+  initPaperReading();
+  byId("home-paper-btn")?.addEventListener("click", () => openPaperSheet());
   byId("home-last-btn")?.addEventListener("click", () => void openLastRead());
   byId("home-tools-btn")?.addEventListener("click", () => runAction("tools:openTools", "home"));
   byId("home-news-btn")?.addEventListener("click", openNewsSheet);
@@ -476,6 +481,7 @@ function initHome(): void {
     }
   });
   onStatsChanged(() => {
+    void renderStreakCard();
     if (state.currentView === "home") {
       syncDetector();
       renderDetectorUi();
@@ -495,19 +501,6 @@ function openNewsSheet(): void {
     .map((n) => `<div class="news-item"><h4>${escapeHtml(n.title)}</h4><p>${escapeHtml(n.body)}</p></div>`)
     .join("");
   openSheetView("Noticias", html);
-}
-
-function openAccountSheet(): void {
-  openSheetView(
-    "Cuenta",
-    `<p class="sheet-placeholder">Sesión local · sin inicio de sesión.</p>
-     <div class="diag-list">
-       <div class="diag-row"><span>Estado</span><span>Sin sesión</span></div>
-       <div class="diag-row"><span>Última lectura</span><span>${escapeHtml(lastReadLabel())}</span></div>
-       <div class="diag-row"><span>Datos</span><span>Solo en este dispositivo</span></div>
-     </div>
-     <p class="sheet-placeholder" style="margin-top:12px">Tus notas, estadísticas y ajustes se guardan en el almacenamiento local del navegador.</p>`
-  );
 }
 
 function openChatSheet(): void {

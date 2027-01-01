@@ -35,6 +35,7 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
   for (const id of [
     "view-home",
     "view-lectura",
+    "view-recursos",
     "view-buscador",
     "view-vault",
     "read-drawer-btn",
@@ -51,6 +52,9 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
     "home-tools-btn",
     "search-input",
     "search-results",
+    "bottom-nav",
+    "streak-card",
+    "recursos-grid",
   ]) {
     assert.ok(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
   }
@@ -67,15 +71,30 @@ test("cabecera de Lectura despejada: hamburguesa + BSS | Buscar; subbarra debajo
   for (const old of ["read-version-btn", "read-book-btn", "read-chapter-btn", "read-version-arrow", "read-book-arrow", "read-chapter-arrow"]) {
     assert.equal(pos(old), -1, `el selector antiguo ${old} debe estar eliminado`);
   }
-  for (const dock of ["dock-chat", "dock-prev", "dock-selector", "dock-next", "dock-immersive"]) {
+  for (const dock of ["dock-menu", "dock-prev", "dock-selector", "dock-next", "dock-immersive"]) {
     assert.ok(pos(dock) >= 0, `falta ${dock} en el dock`);
   }
+  assert.equal(pos("dock-chat"), -1, "el dock de lectura ya no incluye Chat IA: el menú es solo Notas");
   assert.equal(pos("dock-tools"), -1, "el dock antiguo debe estar eliminado");
   assert.equal(pos("dock-settings"), -1, "el dock antiguo debe estar eliminado");
-  assert.ok(pos("dock-chat") < pos("dock-prev"));
+  assert.ok(pos("dock-menu") < pos("dock-prev"));
   assert.ok(pos("dock-prev") < pos("dock-selector"));
   assert.ok(pos("dock-selector") < pos("dock-next"));
   assert.ok(pos("dock-next") < pos("dock-immersive"));
+});
+
+test("navegación inferior global: una sola barra persistente con 4 pestañas y perfil deshabilitado", () => {
+  const html = read("index.html");
+  assert.equal((html.match(/id="bottom-nav"/g) || []).length, 1, "debe existir una única barra inferior");
+  const tabs = [...html.matchAll(/data-nav-tab="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(tabs, ["home", "lectura", "recursos", "config"]);
+  assert.match(html, /id="home-account-btn"[^>]*\bdisabled\b/, "el botón de perfil debe estar deshabilitado");
+  assert.ok(!html.includes("home-menu-btn"), "Inicio ya no usa el botón de menú lateral en la cabecera");
+  assert.ok(html.includes('id="view-recursos"'));
+  assert.ok(html.includes('id="recursos-search-btn"'));
+  assert.ok(html.includes('id="config-search-btn"'));
+  const boot = read("src/app/boot.ts");
+  assert.match(boot, /initBottomNav\(\)/);
 });
 
 test("buscador: worker compatible con Vite 6, base URL y error real en consola", () => {

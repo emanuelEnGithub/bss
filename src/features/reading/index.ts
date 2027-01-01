@@ -26,7 +26,7 @@ import {
   passageUnavailableMessage,
   resolveSegmentIdByNumber,
 } from "../../app/data.ts";
-import { saveLastRead, recordActivity } from "../../app/prefs.ts";
+import { getLastRead, saveLastRead, recordActivity } from "../../app/prefs.ts";
 import { closeSheet, openSheetView } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import {
@@ -101,12 +101,12 @@ function buildVersesHtml(segments: Segment[]): string {
     .join("");
 }
 
-/** Subbarra centrada: `<Versión> · <Libro> <Capítulo>`. */
+/** Chip centrado de lectura: `<Versión corta> · <Libro> <Capítulo>`. */
 function setReadingHeader(bookName: string, chapter: number | null): void {
   const sub = byId("read-subbar");
   if (!sub) return;
-  const versionName = versionInfo(state.currentVersionId)?.name || "Reina Valera 1909";
-  sub.textContent = chapter !== null ? `${versionName} · ${bookName} ${chapter}` : `${versionName} · ${bookName}`;
+  const versionShort = versionInfo(state.currentVersionId)?.shortName || "RV1909";
+  sub.textContent = chapter !== null ? `${versionShort} · ${bookName} ${chapter}` : `${versionShort} · ${bookName}`;
 }
 
 function setDockNav(prev: { file: string; chapter: number } | null, next: { file: string; chapter: number } | null): void {
@@ -537,15 +537,57 @@ function onVersesClick(e: Event): void {
   if (id) toggleSegment(id);
 }
 
+/** Menú de herramientas de lectura: por ahora solo Notas. */
+function openReadingMenu(): void {
+  openSheetView(
+    "Menú de lectura",
+    `<div class="read-menu">
+      <button type="button" class="read-menu-item" data-reading-tool="notas">
+        <span class="read-menu-ico" aria-hidden="true">${icon("notes", { size: 24 })}</span>
+        <span class="read-menu-text">
+          <span class="read-menu-label">Notas</span>
+          <span class="read-menu-desc">Abrir tus notas y estudios guardados</span>
+        </span>
+        ${icon("chevron_right", { size: 20 })}
+      </button>
+    </div>`,
+    {
+      click: (e) => {
+        if ((e.target as Element).closest('[data-reading-tool="notas"]')) {
+          closeSheet();
+          runAction("vault:open");
+        }
+      },
+    }
+  );
+}
+
+function preloadReadingData(): void {
+  void ensureBooks()
+    .then((books) => {
+      if (state.chapterCache.size > 0) return;
+      const last = getLastRead();
+      const target =
+        last && bookEntry(last.file)
+          ? { file: last.file, chapter: last.chapter }
+          : books[0]
+            ? { file: books[0].file, chapter: books[0].chapters[0] }
+            : null;
+      if (target) void loadChapter(target.file, target.chapter).catch(() => {});
+    })
+    .catch(() => {});
+}
+
 function initReading(): void {
   void ensureChapterMarksLoaded();
+  preloadReadingData();
   byId("read-home-btn")?.addEventListener("click", () => showView("home"));
   byId("read-search-btn")?.addEventListener("click", () => runAction("search:open", state.currentView));
 
   byId("verses-container")?.addEventListener("click", onVersesClick);
   initChapterSwipe();
 
-  byId("dock-chat")?.addEventListener("click", () => runAction("home:chat"));
+  byId("dock-menu")?.addEventListener("click", () => openReadingMenu());
   byId("dock-selector")?.addEventListener("click", () => openReadingPicker());
   byId("dock-immersive")?.addEventListener("click", () => runAction("reading:immersive"));
   byId("dock-prev")?.addEventListener("click", () => {

@@ -565,18 +565,26 @@ function searchHtml(needle: string): string {
     .join("")}</div>`;
 }
 
+function syncConfigChrome(): void {
+  const section = sectionById(activeSection);
+  const title = byId("config-title");
+  if (title) title.textContent = section ? section.title : "Configuración";
+  const back = byId("config-back-btn");
+  if (back) back.hidden = !section;
+}
+
 export function renderConfigContent(): void {
   const content = byId("config-content");
   if (!content) return;
   const needle = normalizeText(query.trim());
   if (needle.length > 0) {
     content.innerHTML = searchHtml(needle);
+    syncConfigChrome();
     return;
   }
   const section = sectionById(activeSection);
   content.innerHTML = section ? sectionHtml(section) : rootHtml();
-  const title = byId("config-title");
-  if (title) title.textContent = section ? section.title : "Configuración";
+  syncConfigChrome();
 }
 
 function openResetConfirm(scope: "all" | ConfigSectionId): void {
@@ -752,10 +760,8 @@ export function handleConfigLayerBack(): void {
 
 export function showConfigView(): void {
   if (!initialized) return;
-  if (activeSection && !query) renderConfigContent();
-  else renderConfigContent();
-  const title = byId("config-title");
-  if (title) title.textContent = activeSection ? sectionById(activeSection)?.title || "Configuración" : "Configuración";
+  renderConfigContent();
+  syncConfigChrome();
 }
 
 export function hideConfigView(): void {
@@ -770,6 +776,8 @@ export function initConfigView(): void {
   if (initialized) return;
   initialized = true;
   byId("config-back-btn")?.addEventListener("click", () => backFromConfig());
+  byId("config-home-btn")?.addEventListener("click", () => showView("home"));
+  byId("config-search-btn")?.addEventListener("click", () => runAction("search:open", "config"));
   const content = byId("config-content");
   content?.addEventListener("click", (e) => onConfigClick(e));
   const input = byId<HTMLInputElement>("config-search-input");

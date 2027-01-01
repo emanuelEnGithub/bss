@@ -6,6 +6,10 @@ body.immersive-active #view-lectura > .read-dock {
   visibility: hidden;
 }
 
+body.immersive-active .bottom-nav {
+  visibility: hidden;
+}
+
 .imm-root {
   position: fixed;
   inset: 0;

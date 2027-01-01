@@ -165,10 +165,16 @@ function copyDailyStat(s: ReadingDailyStat): ReadingDailyStat {
 }
 
 export function newReadingSessionId(now: number = Date.now()): string {
-  const rand =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
+  let rand: string;
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    rand = crypto.randomUUID().slice(0, 8);
+  } else if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
+    const bytes = new Uint8Array(4);
+    crypto.getRandomValues(bytes);
+    rand = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  } else {
+    rand = now.toString(36).slice(-8);
+  }
   return `rs_${now.toString(36)}_${rand}`;
 }
 

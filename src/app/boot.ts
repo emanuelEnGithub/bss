@@ -8,6 +8,7 @@ import { initSheetChrome } from "./sheet.ts";
 import { state } from "./state.ts";
 import { ensureIconSprite } from "../ui/icons.ts";
 import { initDrawer } from "../ui/drawer.ts";
+import { initBottomNav } from "../ui/bottomNav.ts";
 
 export function initApp(): void {
   void ensureIconSprite();
@@ -18,6 +19,7 @@ export function initApp(): void {
   initHistory();
   registerModules();
   runInits();
+  initBottomNav();
 
   window.addEventListener("pagehide", () => void flushVault());
   document.addEventListener("visibilitychange", () => {
