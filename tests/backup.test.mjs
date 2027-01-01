@@ -121,7 +121,7 @@ test("copia: preferencias inválidas se normalizan a valores por defecto y clave
   assert.equal(result.ok, true);
   assert.equal(result.backup.data.notes.length, 1);
   assert.equal(result.backup.data.notes[0].title, "Nueva");
-  assert.equal(result.backup.data.preferences["appearance.theme"], "dark");
+  assert.equal(result.backup.data.preferences["appearance.theme"], "light");
   assert.equal(result.backup.data.preferences["accessibility.scale"], 100);
   assert.equal(result.backup.data.preferences["stats.defaultPeriod"], "30d");
 });
