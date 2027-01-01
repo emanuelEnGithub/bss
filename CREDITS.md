@@ -212,3 +212,26 @@ Si una descarga falla, la app muestra un placeholder local (`placeholder.svg`).
 - `public/data/intros/images/66-1.jpg` — «El Apocalipsis, icono bizantino». Autor: Desconocido Unknown author. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Apokalipsis_XVI.jpg).
 - `public/data/intros/images/66-2.jpg` — «Los cuatro jinetes del Apocalipsis, por Alberto Durero». Autor: Alberto Durero. Licencia: Public domain. [Archivo original](https://commons.wikimedia.org/wiki/File:Durer_Revelation_Four_Riders.jpg).
 <!-- INTRO-IMAGES:END -->
+
+## Buscador bíblico — MCR 3.0 (datos lingüísticos del español)
+
+- **Multilingual Central Repository (MCR) 3.0** — IXA Group, Universidad del País Vasco.
+  Sitio oficial: <https://adimen.ehu.eus/web/MCR/>.
+- Datos utilizados: **lemas y synsets del español** (`wn-data-spa.tab`), distribuidos por
+  **Open Multilingual Wordnet (OMW) 1.4** en el paquete `omw-1.4.zip` de NLTK
+  (`omw-1.4/mcr/wn-data-spa.tab`), descargado de
+  <https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-1.4.zip>.
+- **Licencia de los datos españoles: Creative Commons Attribution 3.0 Unported (CC BY 3.0)** —
+  <https://creativecommons.org/licenses/by/3.0/>. Copia de licencia y cita original en
+  `utils/sources/mcr30/LICENSE` y `utils/sources/mcr30/citation.bib`.
+  La licencia del software UKB (que permite consultar MCR) no se aplica a estos datos.
+- Atribución y cita requerida:
+  González-Agirre, A., Laparra, E. y Rigau, G. (2012). *Multilingual Central Repository
+  version 3.0: upgrading a very large lexical knowledge base*. Proceedings of the 6th
+  Global WordNet Conference (GWC 2012), Matsue.
+- Datos incorporados en la app (generados por `utils/build-mcr-es.mjs`): únicamente lemas
+  normalizados y términos del mismo synset (sinónimos) en `public/data/linguistic/mcr-es/`.
+  No se incluye la base MCR completa ni el WordNet inglés.
+- Limitación conocida: la tabla OMW de MCR 3.0 utilizada no contiene enlaces derivativos;
+  la búsqueda amplia usa reglas morfológicas españolas explícitas y verificadas contra el
+  corpus y los lemas MCR (ver `docs/MCR_SEARCH_REPORT.md`).

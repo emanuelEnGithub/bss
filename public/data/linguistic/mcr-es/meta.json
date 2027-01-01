@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "source": "Multilingual Central Repository (MCR) 3.0",
+  "distribution": "Open Multilingual Wordnet 1.4 (NLTK omw-1.4, mcr/wn-data-spa.tab)",
+  "sourceUrl": "https://adimen.ehu.eus/web/MCR/",
+  "distributionUrl": "https://omwn.org/",
+  "language": "es",
+  "license": "CC BY 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "citation": "González-Agirre, Laparra & Rigau (2012). Multilingual Central Repository version 3.0: upgrading a very large lexical knowledge base. GWC 2012.",
+  "attribution": "Datos léxicos derivados de MCR 3.0 (IXA Group, Universidad del País Vasco), distribuidos bajo CC BY 3.0.",
+  "lemmaCount": 35919,
+  "synsetCount": 38340,
+  "pairCount": 57221,
+  "shardCount": 330,
+  "shardPrefix": 2,
+  "relations": [
+    "mismo synset: sinónimos (relación lemma de OMW)"
+  ],
+  "relationTypes": {
+    "synonymSameSynset": true,
+    "derivational": false,
+    "hierarchical": false,
+    "associative": false
+  },
+  "derivationalRelations": 0,
+  "synsetStats": {
+    "withSynonyms": 12360,
+    "singleTerm": 25980,
+    "maxTerms": 27,
+    "sizeDistribution": {
+      "1": 25980,
+      "2": 8508,
+      "3": 2374,
+      "4": 884,
+      "5": 326,
+      "6": 137,
+      "7": 61,
+      "8": 31,
+      "9": 14,
+      "10": 10,
+      "11": 3,
+      "12": 4,
+      "13": 2,
+      "14": 1,
+      "15": 2,
+      "17": 1,
+      "19": 1,
+      "27": 1
+    }
+  },
+  "pairStats": {
+    "singleWord": 43033,
+    "multiWord": 14188
+  },
+  "homographRiskCount": 152,
+  "qualityFile": "quality.json",
+  "qualitySchema": "lema -> [nºSentidos, categorías MCR, formaOriginal]"
+}

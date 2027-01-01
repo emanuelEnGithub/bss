@@ -1,51 +1,37 @@
-import { normalizeQuery, tokenizeNormalized } from "./text.ts";
+/**
+ * Cliente del Web Worker de búsqueda bíblica.
+ * El hilo principal construye el SearchPlan (normalización, frase, expansión),
+ * envía el plan al worker y recibe los resultados ya puntuados y deduplicados.
+ * Cada búsqueda tiene un jobId: al lanzar otra o abortar, se cancela la anterior
+ * y sus resultados tardíos se ignoran.
+ */
+import { normalizeQuery } from "./text.ts";
 import SearchWorker from "../../workers/search.worker.ts?worker";
+import type { SearchPlan, SearchResponse } from "./types.ts";
 
 export { normalizeQuery };
 
-export interface SearchItem {
-  id: string;
-  ref: string;
-  number: number;
-  chapter: number;
-  text: string;
-  norm: string;
-}
-
-export interface SearchMatch {
-  id: string;
-  ref: string;
-  number: number;
-  chapter: number;
-  text: string;
-  bookFile: string;
-}
-
-export interface LexicalSearchOptions {
-  onBatch: (results: SearchMatch[], progress: { done: number; total: number }) => void;
+export interface SearchOptions {
   signal?: AbortSignal;
 }
 
-/**
- * Cliente del Web Worker de búsqueda (src/workers/search.worker.ts).
- * El hilo principal nunca descarga ni parsea el índice: solo envía la consulta y renderiza lotes.
- * Cada búsqueda tiene un jobId; al lanzar otra o abortar, el worker cancela la anterior y
- * sus resultados tardíos se ignoran.
- */
-
 interface PendingJob {
   jobId: number;
-  onBatch: LexicalSearchOptions["onBatch"];
-  results: SearchMatch[];
-  resolve: (results: SearchMatch[]) => void;
+  resolve: (response: SearchResponse) => void;
   reject: (err: Error) => void;
   cleanup: () => void;
 }
+
+let worker: Worker | null = null;
+let workerFailed = false;
+let jobSeq = 0;
+const pending = new Map<number, PendingJob>();
 
 /** Cierra el worker y descarta los trabajos pendientes (limpieza de cachés). */
 export function clearSearchCache(): void {
   for (const job of pending.values()) {
     job.cleanup();
+    job.reject(new Error("Buscador reiniciado"));
   }
   pending.clear();
   if (worker) {
@@ -55,11 +41,6 @@ export function clearSearchCache(): void {
   workerFailed = false;
   jobSeq = 0;
 }
-
-let worker: Worker | null = null;
-let workerFailed = false;
-let jobSeq = 0;
-const pending = new Map<number, PendingJob>();
 
 function failAllPending(message: string) {
   for (const job of pending.values()) {
@@ -85,21 +66,22 @@ function ensureWorker(): Worker | null {
     const msg = ev.data as {
       type?: string;
       jobId?: number;
-      results?: SearchMatch[];
-      progress?: { done: number; total: number };
+      results?: SearchResponse["results"];
       total?: number;
+      truncated?: boolean;
       message?: string;
     };
     if (!msg || typeof msg.jobId !== "number") return;
     const job = pending.get(msg.jobId);
     if (!job) return;
-    if (msg.type === "batch") {
-      if (Array.isArray(msg.results)) job.results.push(...msg.results);
-      job.onBatch(job.results.slice(), msg.progress ?? { done: 0, total: 66 });
-    } else if (msg.type === "done") {
+    if (msg.type === "done") {
       pending.delete(job.jobId);
       job.cleanup();
-      job.resolve(job.results);
+      job.resolve({
+        results: Array.isArray(msg.results) ? msg.results : [],
+        total: Number(msg.total ?? msg.results?.length ?? 0),
+        truncated: !!msg.truncated,
+      });
     } else if (msg.type === "error") {
       pending.delete(job.jobId);
       job.cleanup();
@@ -118,19 +100,12 @@ function ensureWorker(): Worker | null {
   return worker;
 }
 
-/**
- * Busca una palabra o frase. Devuelve todos los resultados al terminar.
- * onBatch recibe el acumulado y el progreso (libros procesados / 66).
- */
-export function searchLexical(query: string, { onBatch, signal }: LexicalSearchOptions): Promise<SearchMatch[]> {
-  return new Promise<SearchMatch[]>((resolve, reject) => {
-    if (signal?.aborted) {
-      resolve([]);
-      return;
-    }
-    const qnorm = normalizeQuery(query);
-    if (qnorm.length < 2 || tokenizeNormalized(qnorm).length === 0) {
-      resolve([]);
+/** Ejecuta un plan de búsqueda en el worker y devuelve los resultados. */
+export function searchBible(plan: SearchPlan, { signal }: SearchOptions = {}): Promise<SearchResponse> {
+  return new Promise<SearchResponse>((resolve, reject) => {
+    const empty: SearchResponse = { results: [], total: 0, truncated: false };
+    if (signal?.aborted || plan.terms.length === 0 || plan.tokens.length === 0) {
+      resolve(empty);
       return;
     }
     const w = ensureWorker();
@@ -141,8 +116,6 @@ export function searchLexical(query: string, { onBatch, signal }: LexicalSearchO
     const jobId = ++jobSeq;
     const job: PendingJob = {
       jobId,
-      onBatch,
-      results: [],
       resolve,
       reject,
       cleanup: () => {},
@@ -155,11 +128,11 @@ export function searchLexical(query: string, { onBatch, signal }: LexicalSearchO
       } catch {
         /* ignore */
       }
-      resolve([]);
+      resolve(empty);
     };
     signal?.addEventListener("abort", onAbort, { once: true });
     job.cleanup = () => signal?.removeEventListener("abort", onAbort);
     pending.set(jobId, job);
-    w.postMessage({ type: "search", jobId, query });
+    w.postMessage({ type: "search", jobId, plan });
   });
 }

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "generated": "determinista",
+  "versions": [
+    {
+      "id": "rv1909",
+      "books": 66,
+      "verses": 31084,
+      "tokens": 27411,
+      "invShards": 211,
+      "bytes": 10354618
+    },
+    {
+      "id": "rv1865",
+      "books": 66,
+      "verses": 31098,
+      "tokens": 25616,
+      "invShards": 193,
+      "bytes": 10310702
+    },
+    {
+      "id": "oso1569",
+      "books": 66,
+      "verses": 31102,
+      "tokens": 24476,
+      "invShards": 202,
+      "bytes": 10377283
+    },
+    {
+      "id": "vbl",
+      "books": 66,
+      "verses": 31086,
+      "tokens": 25829,
+      "invShards": 294,
+      "bytes": 10841860
+    },
+    {
+      "id": "blm",
+      "books": 66,
+      "verses": 31098,
+      "tokens": 25823,
+      "invShards": 199,
+      "bytes": 10390966
+    },
+    {
+      "id": "bes",
+      "books": 66,
+      "verses": 31102,
+      "tokens": 20084,
+      "invShards": 194,
+      "bytes": 10136463
+    }
+  ],
+  "lexicon": {
+    "count": 51093,
+    "bytes": 1385329
+  },
+  "totalBytes": 62411892
+}

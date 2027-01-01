@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.mjs",
     "test:smoke": "node tests/smoke-http.mjs",
-    "test:smoke:browser": "node tests/smoke-browser.mjs"
+    "test:smoke:browser": "node tests/smoke-browser.mjs",
+    "audit:linguistic": "node --import tsx utils/audit-linguistic.mjs",
+    "evaluate:linguistic": "node --import tsx utils/evaluate-linguistic-corpus.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",

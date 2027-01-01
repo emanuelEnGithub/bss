@@ -654,7 +654,7 @@ test("cableado estático: bridge con IntersectionObserver/visibilidad/acciones y
   assert.match(idb, /STORE_READING_SESSIONS = "reading_sessions"/);
   assert.match(idb, /STORE_READING_DAILY_STATS = "reading_daily_stats"/);
   assert.match(idb, /createIndex\("byStart",\s*"startedAt"/);
-  assert.match(idb, /DB_VERSION = 5/);
+  assert.match(idb, /DB_VERSION = 6/);
   assert.match(detector, /export const DEFAULT_DETECTOR_CONFIG/);
   assert.match(detector, /export function configureReadingDetector/);
   assert.match(detector, /export function getDetectorConfig/);
