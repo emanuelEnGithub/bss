@@ -1,43 +1,22 @@
 /**
- * Web Worker de búsqueda léxica RV1909 con índice invertido.
+ * Web Worker del buscador bíblico (índice por versión, índice invertido por prefijo).
  *
- * Datos (utils/build-search-index.mjs):
- *   /data/rv1909/search/inv/{prefix}.json       token normalizado → [ids de versículos]
- *   /data/rv1909/search/verses/{bookFile}.json  [[id, ref, chapter, number, text], ...]
+ * Datos generados por utils/build-search-index-v2.mjs:
+ *   /data/search/{versionId}/inv/{prefijo}.json   token → [ids canónicos]
+ *   /data/search/{versionId}/verses/{libro}.json  [[id, ref, chapter, number, text], ...]
  *
- * - Una palabra: lookup directo en el shard de su prefijo; se unen las posting lists de los
- *   tokens que empiezan por la palabra (así «Espíritu» también encuentra «espíritus»).
- *   Solo se cargan los libros con resultados.
- * - Frase: se unen las posting lists por prefijo de cada token, se cruza desde la más corta
- *   y se verifica la frase normalizada en el texto normalizado (solo sobre esos candidatos).
- * Shards y versículos se cachean en memoria del worker y en IndexedDB; los libros con
- * candidatos se cargan en paralelo por tandas.
+ * El worker solo descarga shards y versículos de los libros con candidatos;
+ * la puntuación, deduplicación y filtros viven en src/core/search/engine.ts.
  */
 import { idbGet, idbSet } from "../core/cache/idb.ts";
-import { invPrefix, normalizeQuery, tokenizeNormalized } from "../core/search/text.ts";
+import { invPrefix } from "../core/search/text.ts";
+import { executeSearch, type SearchRepository } from "../core/search/engine.ts";
+import type { SearchPlan, VerseRow } from "../core/search/types.ts";
 
-// Respeta la base de la app (raíz o subruta) en lugar de asumir "/".
-const BASE = new URL(`${import.meta.env.BASE_URL || "/"}data/rv1909/search`, self.location.origin).href.replace(/\/+$/, "");
-const TOTAL_BOOKS = 66;
-const MAX_BATCH = 60;
-const BOOK_CONCURRENCY = 8;
-
-interface VerseRow {
-  id: number;
-  ref: string;
-  chapter: number;
-  number: number;
-  text: string;
-}
-
-interface SearchMatch {
-  id: string;
-  ref: string;
-  number: number;
-  chapter: number;
-  text: string;
-  bookFile: string;
-}
+const BASE = new URL(
+  `${import.meta.env.BASE_URL || "/"}data/search`,
+  self.location.origin
+).href.replace(/\/+$/, "");
 
 const ctx = self as unknown as {
   postMessage: (msg: unknown) => void;
@@ -45,21 +24,10 @@ const ctx = self as unknown as {
 };
 
 const invMemory = new Map<string, Record<string, number[]> | null>();
-const versesMemory = new Map<string, Map<number, VerseRow>>();
-
+const verseMemory = new Map<string, Map<number, VerseRow>>();
 let currentJob = 0;
-let currentController: AbortController | null = null;
 
-function isAborted(jobId: number, signal: AbortSignal): boolean {
-  return signal.aborted || jobId !== currentJob;
-}
-
-/**
- * Descarga un JSON y devuelve undefined si el recurso no existe. Algunos servidores
- * (preview de Vite, hosting SPA) responden 200 con index.html en rutas ausentes; en ese
- * caso el parseo falla y se trata como shard inexistente en vez de romper la búsqueda.
- */
-async function fetchJsonMaybe<T>(url: string, signal: AbortSignal): Promise<T | undefined> {
+async function fetchJsonMaybe<T>(url: string, signal?: AbortSignal): Promise<T | undefined> {
   const res = await fetch(url, { signal });
   if (res.status === 404) return undefined;
   if (!res.ok) throw new Error(`HTTP ${res.status} cargando datos del buscador`);
@@ -71,185 +39,89 @@ async function fetchJsonMaybe<T>(url: string, signal: AbortSignal): Promise<T | 
   }
 }
 
-async function loadInvShard(prefix: string, signal: AbortSignal): Promise<Record<string, number[]> | null> {
-  if (invMemory.has(prefix)) return invMemory.get(prefix) ?? null;
-  const idbKey = `search:inv:${prefix}`;
+async function loadInvShard(versionId: string, prefix: string): Promise<Record<string, number[]>> {
+  const key = `${versionId}:${prefix}`;
+  if (invMemory.has(key)) return invMemory.get(key) ?? {};
+  const idbKey = `search2:inv:${key}`;
   const stored = await idbGet<Record<string, number[]>>(idbKey);
-  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
   if (stored && typeof stored === "object" && !Array.isArray(stored)) {
-    invMemory.set(prefix, stored);
+    invMemory.set(key, stored);
     return stored;
   }
   const data = await fetchJsonMaybe<Record<string, number[]>>(
-    `${BASE}/inv/${encodeURIComponent(prefix)}.json`,
-    signal
+    `${BASE}/${encodeURIComponent(versionId)}/inv/${encodeURIComponent(prefix)}.json`
   );
-  if (!data || typeof data !== "object" || Array.isArray(data)) {
-    invMemory.set(prefix, null);
-    return null;
-  }
-  invMemory.set(prefix, data);
-  void idbSet(idbKey, data);
-  return data;
+  const value = data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  invMemory.set(key, value);
+  void idbSet(idbKey, value);
+  return value;
 }
 
-async function loadVerses(bookFile: string, signal: AbortSignal): Promise<Map<number, VerseRow>> {
-  const cached = versesMemory.get(bookFile);
-  if (cached) return cached;
-  const idbKey = `search:verses:${bookFile}`;
-  let tuples = await idbGet<[number, string, number, number, string][]>(idbKey);
-  if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-  if (!Array.isArray(tuples)) {
-    const data = await fetchJsonMaybe<[number, string, number, number, string][]>(
-      `${BASE}/verses/${encodeURIComponent(bookFile)}.json`,
-      signal
-    );
-    tuples = Array.isArray(data) ? data : [];
-    if (Array.isArray(data)) void idbSet(idbKey, tuples);
-  }
+function parseRows(tuples: unknown): Map<number, VerseRow> {
   const map = new Map<number, VerseRow>();
+  if (!Array.isArray(tuples)) return map;
   for (const t of tuples) {
     if (!Array.isArray(t)) continue;
-    map.set(Number(t[0]), {
-      id: Number(t[0]),
+    const id = Number(t[0]);
+    if (!Number.isFinite(id)) continue;
+    map.set(id, {
+      id,
       ref: String(t[1] ?? ""),
       chapter: Number(t[2] ?? 0),
       number: Number(t[3] ?? 0),
       text: String(t[4] ?? ""),
     });
   }
-  versesMemory.set(bookFile, map);
   return map;
 }
 
-/** El id numérico contiene libro(2), capítulo(3) y versículo(3): 100 + BB + CCC + VVV. */
-function bookOfId(id: number): string {
-  return String(id).slice(3, 5);
+async function loadVerses(versionId: string, bookFile: string): Promise<Map<number, VerseRow>> {
+  const key = `${versionId}:${bookFile}`;
+  const cached = verseMemory.get(key);
+  if (cached) return cached;
+  const idbKey = `search2:verses:${key}`;
+  let tuples = await idbGet<unknown>(idbKey);
+  if (!Array.isArray(tuples)) {
+    tuples = await fetchJsonMaybe<unknown>(
+      `${BASE}/${encodeURIComponent(versionId)}/verses/${encodeURIComponent(bookFile)}.json`
+    );
+    if (Array.isArray(tuples)) void idbSet(idbKey, tuples);
+  }
+  const map = parseRows(tuples);
+  verseMemory.set(key, map);
+  return map;
 }
 
-async function runSearch(jobId: number, rawQuery: string, signal: AbortSignal): Promise<void> {
-  const qnorm = normalizeQuery(rawQuery);
-  const tokens = tokenizeNormalized(qnorm);
-  const post = (msg: Record<string, unknown>) => {
-    if (!isAborted(jobId, signal)) ctx.postMessage({ ...msg, jobId });
-  };
+const repository: SearchRepository = {
+  async getPostings(versionId, token) {
+    const bucket = await loadInvShard(versionId, invPrefix(token));
+    const ids = bucket[token];
+    return Array.isArray(ids) ? ids : [];
+  },
+  getVerses: loadVerses,
+};
 
-  if (qnorm.length < 2 || tokens.length === 0) {
-    post({ type: "done", total: 0 });
-    return;
-  }
-
-  // 1) Posting lists de cada token (un solo shard por prefijo de 2 caracteres).
-  //    Se incluyen los tokens que empiezan por el token buscado (búsqueda por palabra).
-  const uniqueTokens = [...new Set(tokens)];
-  const lists = await Promise.all(
-    uniqueTokens.map(async (token) => {
-      const bucket = await loadInvShard(invPrefix(token), signal);
-      const ids = new Set<number>();
-      if (bucket) {
-        for (const key of Object.keys(bucket)) {
-          if (key.startsWith(token)) {
-            for (const id of bucket[key]) ids.add(id);
-          }
-        }
-      }
-      return ids;
-    })
-  );
-  if (isAborted(jobId, signal)) return;
-  if (lists.some((l) => l.size === 0)) {
-    post({ type: "done", total: 0 });
-    return;
-  }
-
-  // 2) Candidatos: posting list directa (palabra) o intersección desde la más corta (frase).
-  let candidates: number[];
-  if (uniqueTokens.length === 1) {
-    candidates = [...lists[0]];
-  } else {
-    let shortest = 0;
-    for (let i = 1; i < lists.length; i++) {
-      if (lists[i].size < lists[shortest].size) shortest = i;
-    }
-    const others = lists.filter((_, i) => i !== shortest);
-    candidates = [...lists[shortest]].filter((id) => others.every((s) => s.has(id)));
-  }
-  candidates.sort((a, b) => a - b);
-  if (candidates.length === 0) {
-    post({ type: "done", total: 0 });
-    return;
-  }
-
-  // 3) Agrupar por libro y cargar solo los libros con candidatos.
-  const byBook = new Map<string, number[]>();
-  for (const id of candidates) {
-    const bf = bookOfId(id);
-    const list = byBook.get(bf);
-    if (list) list.push(id);
-    else byBook.set(bf, [id]);
-  }
-  const isPhrase = uniqueTokens.length > 1;
-  let done = 0;
-  let total = 0;
-  let pendingBatch: SearchMatch[] = [];
-  const flush = (force: boolean) => {
-    if (pendingBatch.length === 0) return;
-    if (!force && pendingBatch.length < MAX_BATCH) return;
-    post({ type: "batch", results: pendingBatch, progress: { done, total: TOTAL_BOOKS } });
-    pendingBatch = [];
-  };
-
-  const entries = [...byBook.entries()].sort(([a], [b]) => a.localeCompare(b));
-  for (let i = 0; i < entries.length; i += BOOK_CONCURRENCY) {
-    if (isAborted(jobId, signal)) return;
-    const chunk = entries.slice(i, i + BOOK_CONCURRENCY);
-    // Carga en paralelo los libros de esta tanda (el worker no bloquea la UI).
-    await Promise.all(chunk.map(([bookFile]) => loadVerses(bookFile, signal)));
-    if (isAborted(jobId, signal)) return;
-    for (const [bookFile, ids] of chunk) {
-      const verses = versesMemory.get(bookFile);
-      if (verses) {
-        for (const id of ids) {
-          const row = verses.get(id);
-          if (!row) continue;
-          if (isPhrase && !normalizeQuery(row.text).includes(qnorm)) continue;
-          pendingBatch.push({
-            id: String(id),
-            ref: row.ref,
-            number: row.number,
-            chapter: row.chapter,
-            text: row.text,
-            bookFile,
-          });
-          total += 1;
-          flush(false);
-        }
-      }
-      done += 1;
-    }
-    flush(false);
-  }
-  flush(true);
-  post({ type: "done", total, progress: { done: TOTAL_BOOKS, total: TOTAL_BOOKS } });
+async function runSearch(jobId: number, plan: SearchPlan): Promise<void> {
+  const response = await executeSearch(plan, repository);
+  if (jobId !== currentJob) return;
+  ctx.postMessage({ type: "done", jobId, ...response });
 }
 
 ctx.onmessage = (ev: MessageEvent) => {
-  const msg = ev.data as { type?: string; jobId?: number; query?: string };
+  const msg = ev.data as { type?: string; jobId?: number; plan?: SearchPlan };
   if (!msg || typeof msg.jobId !== "number") return;
-  if (msg.type === "search") {
-    currentController?.abort();
-    const ctrl = new AbortController();
-    currentController = ctrl;
+  if (msg.type === "search" && msg.plan) {
     currentJob = msg.jobId;
-    runSearch(msg.jobId, String(msg.query ?? ""), ctrl.signal).catch((err) => {
-      if (ctrl.signal.aborted || msg.jobId !== currentJob) return;
+    const jobId = msg.jobId;
+    runSearch(jobId, msg.plan).catch((err) => {
+      if (jobId !== currentJob) return;
       ctx.postMessage({
         type: "error",
-        jobId: msg.jobId,
+        jobId,
         message: String((err as Error)?.message || err),
       });
     });
   } else if (msg.type === "cancel" && msg.jobId === currentJob) {
-    currentController?.abort();
+    currentJob = 0;
   }
 };

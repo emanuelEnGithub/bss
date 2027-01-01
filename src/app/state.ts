@@ -1,16 +1,10 @@
 import { DEFAULT_VERSION_ID, type VersionInfo } from "../core/versionLoader.ts";
+import type { SearchResult } from "../core/search/types.ts";
 
 export type Segment = { id: string; ref: string; text: string; number: number };
 export type BookEntry = { file: string; bookName: string; chapters: number[] };
 export type ViewName = "home" | "lectura" | "buscador" | "vault" | "planes" | "stats" | "config" | "diccionario";
-export type SearchResult = {
-  id: string;
-  ref: string;
-  number: number;
-  chapter: number;
-  text: string;
-  bookFile: string;
-};
+export type { SearchResult };
 
 export const CORPUS_TITLE = "Reina Valera 1909";
 export const LOAD_TIMEOUT_MS = 10000;

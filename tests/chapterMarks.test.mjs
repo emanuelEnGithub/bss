@@ -51,12 +51,12 @@ const {
 const root = path.resolve(import.meta.dirname, "..");
 const idbSource = readFileSync(path.join(root, "src/core/cache/idb.ts"), "utf8");
 
-test("almacen chapter_marks en bbs-cache v5, fuera de kv y con respaldo", () => {
-  assert.equal(DB_VERSION, 5);
+test("almacen chapter_marks en bbs-cache v6, fuera de kv y con respaldo", () => {
+  assert.equal(DB_VERSION, 6);
   assert.equal(STORE_CHAPTER_MARKS, "chapter_marks");
-  assert.match(idbSource, /export const DB_VERSION = 5;/);
+  assert.match(idbSource, /export const DB_VERSION = 6;/);
   assert.match(idbSource, /export const STORE_CHAPTER_MARKS = "chapter_marks";/);
-  assert.match(idbSource, /STORE_CHAPTER_MARKS,\s*\] as const;/);
+  assert.match(idbSource, /STORE_CHAPTER_MARKS,[\s\S]*?\] as const;/);
   assert.match(idbSource, /if \(!db\.objectStoreNames\.contains\(STORE_CHAPTER_MARKS\)\)\s*\{\s*db\.createObjectStore\(STORE_CHAPTER_MARKS, \{ keyPath: "key" \}\);/);
   assert.match(idbSource, /if \(store === STORE_CHAPTER_MARKS\) return String\(value\?\.key \?\? ""\);/);
 });

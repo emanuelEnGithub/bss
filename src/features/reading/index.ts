@@ -718,6 +718,21 @@ export function register(): void {
   registerAction("reading:navigate", (file: string, chapter: number, target: string | number | null) =>
     navigateToVerse(file, chapter, target)
   );
+  // Navegación desde el buscador con la versión del resultado (reutiliza goToChapter).
+  registerAction(
+    "reading:openVersion",
+    async (file: string, chapter: number, target: string | number | null, versionId?: string) => {
+      if (versionId && versionId !== state.currentVersionId) {
+        state.currentVersionId = versionId;
+        emit("version:changed", { id: versionId });
+        try {
+          localStorage.setItem(VERSION_KEY, versionId);
+        } catch {}
+        state.selectedSegmentId = null;
+      }
+      await navigateToVerse(file, chapter, target);
+    }
+  );
   registerAction("reading:load", () => cargarLectura());
   registerAction("reading:immersive", () => openImmersive({ goToChapter }));
   registerDetectorBridge();
