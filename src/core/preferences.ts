@@ -66,7 +66,7 @@ interface PrefSpec<K extends PrefKey = PrefKey> {
 }
 
 export const DEFAULT_PREFERENCES: Readonly<PreferencesShape> = Object.freeze({
-  "appearance.theme": "dark",
+  "appearance.theme": "light",
   "appearance.uiFont": "dmsans",
   "appearance.density": "comfortable",
   "appearance.animations": true,
@@ -101,7 +101,7 @@ export const DEFAULT_PREFERENCES: Readonly<PreferencesShape> = Object.freeze({
 });
 
 const SPECS: { [K in PrefKey]: PrefSpec<K> } = {
-  "appearance.theme": { default: "dark", spec: { type: "enum", values: ["dark", "light", "system"] } },
+  "appearance.theme": { default: "light", spec: { type: "enum", values: ["dark", "light", "system"] } },
   "appearance.uiFont": { default: "dmsans", spec: { type: "enum", values: ["dmsans", "serif"] } },
   "appearance.density": { default: "comfortable", spec: { type: "enum", values: ["comfortable", "compact"] } },
   "appearance.animations": { default: true, spec: { type: "boolean" } },

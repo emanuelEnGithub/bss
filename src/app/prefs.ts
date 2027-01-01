@@ -80,7 +80,7 @@ export function applyThemePreference(): void {
   const t = resolvedTheme();
   document.documentElement.setAttribute("data-theme", t);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute("content", t === "light" ? "#fbf8ff" : "#111318");
+  if (meta) meta.setAttribute("content", t === "light" ? "#f1f0f5" : "#111318");
 }
 
 export function initTheme(): void {

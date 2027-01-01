@@ -107,6 +107,7 @@ export function initDrawer(): void {
       closeDrawer();
       if (to === "home") showView("home");
       else if (to === "lectura") openReadingView();
+      else if (to === "recursos") showView("recursos");
       else if (to === "planes") showView("planes");
       else if (to === "stats") showView("stats");
       else if (to === "diccionario") runAction("dictionary:open");

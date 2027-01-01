@@ -16,20 +16,28 @@ import { verseNoteContext } from "../../app/data.ts";
 import { makeSheetHost } from "../../app/sheet.ts";
 import { showView } from "../../app/router.ts";
 import { registerAction, registerGlobalTool, registerInit, registerView, runAction } from "../../app/registry.ts";
+import { state, type ViewName } from "../../app/state.ts";
 import { vaultView } from "./vaultView.ts";
 
-function openNotesView(noteId?: string): void {
+let notesReturnView: ViewName = "home";
+
+function showVault(): void {
+  if (state.currentView !== "vault") notesReturnView = state.currentView;
   showView("vault");
+}
+
+function openNotesView(noteId?: string): void {
+  showVault();
   if (noteId) vaultView.openNote(noteId);
 }
 
 function openNewNote(): void {
-  showView("vault");
+  showVault();
   vaultView.openNewNote();
 }
 
 function openWordNoteInVault(noteId: string): void {
-  showView("vault");
+  showVault();
   if (noteId) vaultView.openWordNote(noteId);
 }
 
@@ -78,7 +86,7 @@ export function register(): void {
   registerGlobalTool({ key: "nota", label: "Nueva nota", short: "General", ico: "sticky_note_2", open: () => openNewNote() });
   registerInit(() => {
     vaultView.init({
-      onBack: () => showView("home"),
+      onBack: () => showView(notesReturnView === "vault" ? "home" : notesReturnView),
       openVerse: (file, chapter, verse) => {
         void runAction("reading:open", file, chapter, verse !== undefined ? verse : null);
       },

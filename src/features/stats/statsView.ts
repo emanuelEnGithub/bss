@@ -374,6 +374,7 @@ export async function refreshStatsView(showSkeleton = false): Promise<void> {
   if (!initialized) return;
   const scroll = byId("stats-scroll");
   if (!scroll) return;
+  const keepScroll = scroll.scrollTop;
   const token = ++loadToken;
   if (showSkeleton || !scroll.querySelector(".stats-content")) {
     scroll.innerHTML = `<div class="stats-loading">${skeletonHtml("list", 6)}</div>`;
@@ -389,6 +390,7 @@ export async function refreshStatsView(showSkeleton = false): Promise<void> {
     if (token !== loadToken) return;
     scroll.removeAttribute("aria-busy");
     renderStats(scroll, overview, series, calendar);
+    scroll.scrollTop = keepScroll;
     rendered = true;
   } catch (err) {
     if (token !== loadToken) return;

@@ -3,7 +3,7 @@ import type { SearchResult } from "../core/search/types.ts";
 
 export type Segment = { id: string; ref: string; text: string; number: number };
 export type BookEntry = { file: string; bookName: string; chapters: number[] };
-export type ViewName = "home" | "lectura" | "buscador" | "vault" | "planes" | "stats" | "config" | "diccionario";
+export type ViewName = "home" | "lectura" | "recursos" | "buscador" | "vault" | "planes" | "stats" | "config" | "diccionario";
 export type { SearchResult };
 
 export const CORPUS_TITLE = "Reina Valera 1909";
