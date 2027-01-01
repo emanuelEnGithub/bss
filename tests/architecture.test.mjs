@@ -116,8 +116,10 @@ test("navegación inferior global: una sola barra persistente con 4 pestañas y 
   assert.ok(html.includes('id="config-search-btn"'));
   assert.match(html, /data-nav-tab="recursos"[\s\S]*?href="#ms-newsstand"/, "Recursos usa Material Symbols Newsstand");
   const readTools = [...html.matchAll(/data-read-tool="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(readTools, ["notas", "diccionario"], "el menú del lector ofrece Notas y Diccionario");
+  assert.deepEqual(readTools, ["notas", "diccionario", "lectura-dividida"], "el menú del lector ofrece Notas, Diccionario y Lectura dividida");
   assert.ok(html.includes('id="read-tools-menu"'));
+  assert.match(html, /data-read-tool="lectura-dividida"[\s\S]*?<span>Lectura dividida<\/span>/);
+  assert.match(read("public/icons/material-symbols.svg"), /<symbol id="ms-splitscreen"/, "icono local de Lectura dividida");
   const boot = read("src/app/boot.ts");
   assert.match(boot, /initBottomNav\(\)/);
 });

@@ -309,7 +309,7 @@ await step("8c. Drawer y dock flotante: 5 iconos, selector central y cierre con 
   await page.click("#dock-menu");
   await page.waitForSelector("#read-tools-menu:not([hidden])");
   const readTools = await page.$$eval("#read-tools-menu [data-read-tool]", (els) => els.map((e) => e.getAttribute("data-read-tool")));
-  assert.deepEqual(readTools, ["notas", "diccionario"], "el menú de herramientas ofrece Notas y Diccionario");
+  assert.deepEqual(readTools, ["notas", "diccionario", "lectura-dividida"], "el menú de herramientas ofrece Notas, Diccionario y Lectura dividida");
   assert.equal(await page.locator("#bottom-sheet.open").count(), 0, "el menú de herramientas no abre la hoja inferior");
   await page.mouse.click(20, 130);
   await page.waitForFunction(() => document.getElementById("read-tools-menu")?.hidden === true);

@@ -64,16 +64,42 @@ let statusTimer = 0;
 
 /* ---------- Resaltados por rangos: datos y pintado ---------- */
 
-function rangesFor(segmentId: string, length: number): HighlightRange[] {
-  return normalizeRanges(loadHighlightRanges(state.currentVersionId, segmentId), length);
+function containerOf(el: Element | null): HTMLElement | null {
+  return el?.closest<HTMLElement>(".verses-container") ?? null;
 }
 
-function writeRanges(segmentId: string, ranges: HighlightRange[], length: number): HighlightRange[] {
+function versionIdFor(el: Element | null): string {
+  return containerOf(el)?.dataset.versionId || state.currentVersionId;
+}
+
+function bookFileFor(el: Element | null): string | null {
+  const container = containerOf(el);
+  return container?.dataset.bookFile || state.selectedBookFile;
+}
+
+function chapterFor(el: Element | null): number | null {
+  const raw = containerOf(el)?.dataset.chapter;
+  if (raw) {
+    const parsed = parseInt(raw, 10);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return state.selectedChapter;
+}
+
+function rangesFor(segmentId: string, length: number, versionId: string = state.currentVersionId): HighlightRange[] {
+  return normalizeRanges(loadHighlightRanges(versionId, segmentId), length);
+}
+
+function writeRanges(
+  segmentId: string,
+  ranges: HighlightRange[],
+  length: number,
+  versionId: string = state.currentVersionId,
+  bookFile: string | null = state.selectedBookFile,
+  chapter: number | null = state.selectedChapter
+): HighlightRange[] {
   const clean = normalizeRanges(ranges, length);
-  saveHighlightRanges(state.currentVersionId, segmentId, clean, {
-    bookFile: state.selectedBookFile,
-    chapter: state.selectedChapter,
-  });
+  saveHighlightRanges(versionId, segmentId, clean, { bookFile, chapter });
   return clean;
 }
 
@@ -112,8 +138,9 @@ function paintVerse(
 ): void {
   const text = textEl.textContent || "";
   const len = text.length;
-  const phrases = rangesFor(segmentId, len).map((r) => ({ start: r.start, end: r.end, color: r.color }));
-  const wordRanges = wordNoteRanges(loadWordNotesFor(state.currentVersionId, segmentId), len);
+  const versionId = versionIdFor(textEl);
+  const phrases = rangesFor(segmentId, len, versionId).map((r) => ({ start: r.start, end: r.end, color: r.color }));
+  const wordRanges = wordNoteRanges(loadWordNotesFor(versionId, segmentId), len);
   const selRange =
     sel && sel.segmentId === segmentId && sel.textEl === textEl
       ? { start: sel.start, end: sel.end }
@@ -143,7 +170,7 @@ function paintVerse(
 function updateVerseHlButtons(verse: HTMLElement, segmentId: string, textEl?: HTMLElement | null): void {
   const el = textEl || verse.querySelector<HTMLElement>(".verse-text");
   const length = (el?.textContent || "").length;
-  const ranges = rangesFor(segmentId, length);
+  const ranges = rangesFor(segmentId, length, versionIdFor(el || verse));
   const active = colorForRange(ranges, { start: 0, end: length }, length);
   verse.querySelectorAll<HTMLElement>("[data-verse-hl]").forEach((btn) => {
     btn.setAttribute("aria-pressed", String(!!active && active === btn.getAttribute("data-verse-hl")));
@@ -153,7 +180,7 @@ function updateVerseHlButtons(verse: HTMLElement, segmentId: string, textEl?: HT
 }
 
 function restoreVerseMarks(root: ParentNode = document): void {
-  root.querySelectorAll<HTMLElement>("#verses-container .verse").forEach((verse) => {
+  root.querySelectorAll<HTMLElement>(".verses-container .verse").forEach((verse) => {
     const segmentId = verse.getAttribute("data-segment-id");
     const textEl = verse.querySelector<HTMLElement>(".verse-text");
     if (!segmentId || !textEl) return;
@@ -176,7 +203,8 @@ function onVerseHlClick(e: Event): void {
   const len = text.length;
   if (!len) return;
   const full = { start: 0, end: len };
-  const ranges = rangesFor(segmentId, len);
+  const versionId = versionIdFor(textEl);
+  const ranges = rangesFor(segmentId, len, versionId);
   let next: HighlightRange[];
   if (colorBtn) {
     const color = colorBtn.getAttribute("data-verse-hl") || "";
@@ -188,7 +216,7 @@ function onVerseHlClick(e: Event): void {
     }
     next = removeHighlight(ranges, full, len);
   }
-  writeRanges(segmentId, next, len);
+  writeRanges(segmentId, next, len, versionId, bookFileFor(textEl), chapterFor(textEl));
   paintVerse(textEl, segmentId, null);
   updateVerseHlButtons(verse, segmentId, textEl);
 }
@@ -265,9 +293,9 @@ async function copyText(text: string, okMessage: string): Promise<void> {
   }
 }
 
-function referenceLabel(segmentId: string): string {
+function referenceLabel(segmentId: string, el?: Element | null): string {
   const ref = refForSegment(segmentId);
-  return `${ref || segmentId} (${versionLabel()})`;
+  return `${ref || segmentId} (${versionLabel(versionIdFor(el || null))})`;
 }
 
 function selectedText(sel: VerseSelection): string {
@@ -278,7 +306,7 @@ function updateBarState(): void {
   if (!bar || !selection) return;
   const text = selection.textEl.textContent || "";
   const len = text.length;
-  const ranges = rangesFor(selection.segmentId, len);
+  const ranges = rangesFor(selection.segmentId, len, versionIdFor(selection.textEl));
   const active = colorForRange(ranges, { start: selection.start, end: selection.end }, len);
   bar.querySelectorAll<HTMLElement>("[data-color]").forEach((btn) => {
     const color = btn.getAttribute("data-color") || "";
@@ -319,7 +347,7 @@ function runBarAction(action: string): void {
   const text = selectedText(sel);
   const len = (sel.textEl.textContent || "").length;
   if (action === "copy") {
-    void copyText(formatCopyText(text, referenceLabel(sel.segmentId)), "Copiado");
+    void copyText(formatCopyText(text, referenceLabel(sel.segmentId, sel.textEl)), "Copiado");
     return;
   }
   if (action === "search") {
@@ -347,9 +375,10 @@ function runBarAction(action: string): void {
   if (action.startsWith("color-")) {
     const color = action.slice("color-".length);
     if (!(HL_COLORS as readonly string[]).includes(color)) return;
-    const ranges = rangesFor(sel.segmentId, len);
+    const versionId = versionIdFor(sel.textEl);
+    const ranges = rangesFor(sel.segmentId, len, versionId);
     const next = toggleColor(ranges, { start: sel.start, end: sel.end }, color, len);
-    writeRanges(sel.segmentId, next, len);
+    writeRanges(sel.segmentId, next, len, versionId, bookFileFor(sel.textEl), chapterFor(sel.textEl));
     paintVerse(sel.textEl, sel.segmentId, sel);
     updateBarState();
   }
@@ -520,7 +549,7 @@ function onPointerDown(e: PointerEvent): void {
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (!e.isPrimary) return;
   suppressClickUntil = 0;
-  const textEl = target.closest<HTMLElement>("#verses-container .verse-text");
+  const textEl = target.closest<HTMLElement>(".verses-container .verse-text");
   if (!textEl) {
     if (selection || gesture) {
       if (gesture && !gesture.active) cancelGesture();
@@ -609,18 +638,19 @@ function onTouchEnd(e: TouchEvent): void {
 function onDocumentClickGuard(e: MouseEvent): void {
   if (Date.now() >= suppressClickUntil) return;
   const target = e.target as Element | null;
-  if (!target || typeof target.closest !== "function" || !target.closest("#verses-container")) return;
+  if (!target || typeof target.closest !== "function" || !target.closest(".verses-container")) return;
   suppressClickUntil = 0;
   e.preventDefault();
   e.stopImmediatePropagation();
 }
 
 function onVersesClickCapture(e: MouseEvent): void {
-  if (Date.now() < suppressClickUntil) {
-    suppressClickUntil = 0;
-    e.preventDefault();
-    e.stopImmediatePropagation();
-  }
+  if (Date.now() >= suppressClickUntil) return;
+  const target = e.target as Element | null;
+  if (!target || typeof target.closest !== "function" || !target.closest(".verses-container")) return;
+  suppressClickUntil = 0;
+  e.preventDefault();
+  e.stopImmediatePropagation();
 }
 
 /* ---------- Inicialización ---------- */
@@ -640,29 +670,36 @@ export function initHighlights(): void {
     if (e.key === "Escape" && selection) clearSelection();
   });
 
-  const container = document.getElementById("verses-container");
-  if (container) {
-    container.addEventListener("contextmenu", (e) => e.preventDefault());
-    container.addEventListener("selectstart", (e) => e.preventDefault());
-    container.addEventListener("dragstart", (e) => e.preventDefault());
-    container.addEventListener("click", onVerseHlClick);
-    container.addEventListener("click", onVersesClickCapture, true);
+  const view = document.getElementById("view-lectura");
+  if (view) {
+    view.addEventListener("contextmenu", (e) => {
+      if ((e.target as Element | null)?.closest?.(".verses-container")) e.preventDefault();
+    });
+    view.addEventListener("selectstart", (e) => {
+      if ((e.target as Element | null)?.closest?.(".verses-container")) e.preventDefault();
+    });
+    view.addEventListener("dragstart", (e) => {
+      if ((e.target as Element | null)?.closest?.(".verses-container")) e.preventDefault();
+    });
+    view.addEventListener("click", onVerseHlClick);
+    view.addEventListener("click", onVersesClickCapture, true);
   }
   document.addEventListener("contextmenu", (e) => {
     const target = e.target as Element | null;
-    if (target && typeof target.closest === "function" && target.closest("#verses-container .verse-text")) {
+    if (target && typeof target.closest === "function" && target.closest(".verses-container .verse-text")) {
       e.preventDefault();
     }
   });
 
-  const canvas = document.getElementById("reading-canvas");
-  canvas?.addEventListener(
+  document.addEventListener(
     "scroll",
-    () => {
+    (e) => {
+      const target = e.target as Element | null;
+      if (!target || typeof target.closest !== "function" || !target.closest(".reading-canvas")) return;
       if (gesture) cancelGesture();
       if (selection) clearSelection();
     },
-    { passive: true }
+    { passive: true, capture: true }
   );
   window.addEventListener(
     "scroll",
@@ -672,11 +709,13 @@ export function initHighlights(): void {
     { passive: true }
   );
 
-  on("chapter:loaded", () => {
+  const repaintAfterRender = (): void => {
     clearSelection(false);
     restoreVerseMarks();
     requestAnimationFrame(() => restoreVerseMarks());
-  });
+  };
+  on("chapter:loaded", repaintAfterRender);
+  on("verses:rendered", repaintAfterRender);
   on("verse:selected", () => {
     clearSelection(false);
     requestAnimationFrame(() => restoreVerseMarks());

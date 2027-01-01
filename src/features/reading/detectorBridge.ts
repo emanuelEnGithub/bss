@@ -164,8 +164,19 @@ function currentChapterInfo(): ChapterInfo | null {
   return null;
 }
 
+function activeCanvas(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".reading-panel[data-active='true'] .reading-canvas") || byId("reading-canvas");
+}
+
+function activeVersesContainer(): HTMLElement | null {
+  return (
+    document.querySelector<HTMLElement>(".reading-panel[data-active='true'] .verses-container") ||
+    byId("verses-container")
+  );
+}
+
 function seedRatios(): void {
-  const root = byId("reading-canvas");
+  const root = activeCanvas();
   if (!root) return;
   const rootRect = root.getBoundingClientRect();
   for (const el of verseEls) {
@@ -177,7 +188,7 @@ function seedRatios(): void {
 }
 
 function bindVerseObserver(): void {
-  const container = byId("verses-container");
+  const container = activeVersesContainer();
   if (!container) return;
   const next = Array.from(container.querySelectorAll<HTMLElement>(".verse[data-segment-id]"));
   const same = next.length === verseEls.length && next.every((el, index) => el === verseEls[index]);
@@ -187,7 +198,7 @@ function bindVerseObserver(): void {
     io = null;
   }
   verseEls = next;
-  const root = byId("reading-canvas");
+  const root = activeCanvas();
   if (root) lastScrollTop = root.scrollTop;
   if (verseEls.length === 0) return;
   if (typeof IntersectionObserver === "undefined" || !root) {
@@ -232,7 +243,7 @@ function scheduleStudyFlags(): void {
  */
 function computeStudyActive(): boolean {
   const sheetOpen = !!byId("bottom-sheet")?.classList.contains("open");
-  const textSelection = !!document.querySelector("#verses-container .sel");
+  const textSelection = !!document.querySelector(".verses-container .sel");
   const selecting = document.documentElement.classList.contains("hl-selecting");
   return isStudyToolActive({ sheetOpen, textSelection, selecting });
 }
@@ -339,7 +350,7 @@ function onImmersiveKeyEvent(): void {
 }
 
 function onScrollEvent(): void {
-  const canvas = byId("reading-canvas");
+  const canvas = activeCanvas();
   if (!canvas || !detector || !detectorEnabled) return;
   const top = canvas.scrollTop;
   const delta = top - lastScrollTop;
@@ -374,7 +385,7 @@ function onChapterLoaded(payload: unknown): void {
     sync(snap, now);
   }
   bindVerseObserver();
-  const canvas = byId("reading-canvas");
+  const canvas = activeCanvas();
   if (canvas) lastScrollTop = canvas.scrollTop;
   const immScroll = document.getElementById("imm-scroll");
   if (immScroll) lastImmersiveScrollTop = immScroll.scrollTop;
@@ -414,7 +425,7 @@ function observeDom(): void {
     const sheetObserver = new MutationObserver(() => scheduleStudyFlags());
     sheetObserver.observe(sheet, { attributes: true, attributeFilter: ["class"] });
   }
-  const container = byId("verses-container");
+  const container = activeVersesContainer();
   if (container && typeof MutationObserver !== "undefined") {
     const versesObserver = new MutationObserver(() => {
       scheduleStudyFlags();
@@ -476,6 +487,10 @@ async function initDetectorBridge(): Promise<void> {
     on("view:changed", onViewChanged);
     on("version:changed", () => scheduleRebind());
     on("verse:selected", onVerseSelected);
+    on("verses:rendered", () => {
+      scheduleStudyFlags();
+      scheduleRebind();
+    });
 
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", onPageHide);
@@ -491,10 +506,22 @@ async function initDetectorBridge(): Promise<void> {
       viewEl.addEventListener("touchstart", onInteractionEvent, { passive: true });
       viewEl.addEventListener("keydown", onInteractionEvent);
     }
-    const canvas = byId("reading-canvas");
+    const canvas = activeCanvas();
     if (canvas) {
       lastScrollTop = canvas.scrollTop;
       canvas.addEventListener("scroll", onScrollEvent, { passive: true });
+    }
+    if (viewEl) {
+      viewEl.addEventListener(
+        "scroll",
+        (e) => {
+          const target = e.target as HTMLElement | null;
+          if (!target || !target.classList?.contains("reading-canvas")) return;
+          if (target !== activeCanvas()) return;
+          onScrollEvent();
+        },
+        { passive: true, capture: true }
+      );
     }
     // Lectura inmersiva: su scroller propio y sus gestos también son lectura.
     document.addEventListener("scroll", onImmersiveScrollEvent, { capture: true, passive: true });

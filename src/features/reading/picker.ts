@@ -16,7 +16,15 @@ export interface PickerSelection {
   chapter: number;
 }
 
+export interface PickerInitial {
+  versionId: string;
+  bookFile: string | null;
+  chapter: number | null;
+}
+
 export interface PickerHandlers {
+  /** Selección actual del panel que se está editando (por defecto, la lectura global). */
+  initial?: PickerInitial;
   onConfirm: (selection: PickerSelection) => void;
 }
 
@@ -69,10 +77,13 @@ function draftSelectionLabel(): string {
   return chapter !== null ? `${version} · ${book.bookName} ${chapter}` : `${version} · ${book.bookName} · elige capítulo`;
 }
 
-function currentSummary(): string {
-  const version = versionInfo()?.name || "Reina Valera 1909";
-  const book = state.selectedBookFile ? bookEntry(state.selectedBookFile)?.bookName || "" : "";
-  const chapter = state.selectedChapter !== null ? ` ${state.selectedChapter}` : "";
+function currentSummary(initial?: PickerInitial): string {
+  const versionId = initial ? initial.versionId : state.currentVersionId;
+  const bookFile = initial ? initial.bookFile : state.selectedBookFile;
+  const chapterNum = initial ? initial.chapter : state.selectedChapter;
+  const version = versionInfo(versionId)?.name || "Reina Valera 1909";
+  const book = bookFile ? bookEntry(bookFile)?.bookName || "" : "";
+  const chapter = chapterNum !== null ? ` ${chapterNum}` : "";
   return book ? `${version} · ${book}${chapter}` : version;
 }
 
@@ -176,9 +187,11 @@ function refreshChapterSelection(root: HTMLElement): void {
 export async function openPicker(next: PickerHandlers): Promise<void> {
   handlers = next;
   activeTab = "version";
-  draftVersionId = state.currentVersionId;
-  draftBookFile = state.selectedBookFile;
-  draftChapter = state.selectedChapter;
+  const initial = next.initial;
+  const initialVersion = initial?.versionId || state.currentVersionId;
+  draftVersionId = initialVersion;
+  draftBookFile = initial ? initial.bookFile : state.selectedBookFile;
+  draftChapter = initial ? initial.chapter : state.selectedChapter;
   removeDom();
   try {
     await Promise.all([ensureVersions(), ensureBooks()]);
@@ -192,7 +205,7 @@ export async function openPicker(next: PickerHandlers): Promise<void> {
     draftChapter = null;
   }
   if (draftChapter !== null && validDraftChapter() === null) draftChapter = null;
-  if (!draftVersionId) draftVersionId = state.currentVersionId;
+  if (!draftVersionId) draftVersionId = initialVersion;
 
   const root = document.createElement("div");
   root.id = "picker-layer";
@@ -202,7 +215,7 @@ export async function openPicker(next: PickerHandlers): Promise<void> {
       <div class="picker-head">
         <div class="picker-head-text">
           <span class="picker-title">Ir a…</span>
-          <span class="picker-current">${escapeHtml(currentSummary())}</span>
+          <span class="picker-current">${escapeHtml(currentSummary(initial))}</span>
         </div>
         <button type="button" class="picker-close" data-picker-close="1" aria-label="Cerrar">${icon("close")}</button>
       </div>

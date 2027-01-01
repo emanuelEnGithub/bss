@@ -4748,9 +4748,9 @@ button.note-item {
   left: 50%;
   bottom: calc(88px + var(--safe-bottom));
   transform: translateX(-50%);
-  width: min(280px, calc(100% - 16px));
+  width: min(340px, calc(100% - 16px));
   display: flex;
-  gap: 6px;
+  gap: 4px;
   padding: 6px;
   background: var(--md-surface-container-high);
   color: var(--md-on-surface);
@@ -4771,8 +4771,8 @@ button.note-item {
   color: var(--md-on-surface);
   flex: 1 1 0;
   min-width: 0;
-  min-height: 60px;
-  padding: 6px 8px;
+  min-height: 64px;
+  padding: 6px 4px;
   border-radius: var(--shape-lg);
   display: flex;
   flex-direction: column;
@@ -4780,8 +4780,10 @@ button.note-item {
   justify-content: center;
   gap: 4px;
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  line-height: 1.15;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -4795,9 +4797,360 @@ button.note-item {
   background: var(--md-surface-container-highest);
 }
 
+.read-tools-item.is-active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.read-tools-item.is-active .ms {
+  color: var(--md-on-primary-container);
+}
+
 .read-tools-item:focus-visible {
   outline: 2px solid var(--md-primary);
   outline-offset: 2px;
+}
+
+/* ---------- Lectura dividida ---------- */
+
+.split-active .read-chip-row {
+  padding: 5px 12px 3px;
+}
+
+/* El dock flotante y su menú siempre por encima de la barra divisoria. */
+.split-active .read-dock {
+  z-index: 10;
+}
+
+.split-active .read-tools-menu {
+  z-index: 11;
+}
+
+.split-reading {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--md-surface);
+}
+
+.reading-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: var(--md-surface);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+  animation: split-panel-in var(--motion-medium) var(--ease-standard);
+}
+
+.reading-panel[data-active="true"] {
+  background: var(--md-surface-container-low);
+}
+
+.reading-panel-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 12px;
+  background: var(--md-surface-container);
+  color: var(--md-on-surface-variant);
+  border-bottom: 1px solid var(--md-outline-variant);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard);
+}
+
+.reading-panel[data-active="true"] .reading-panel-head {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  box-shadow: inset 3px 0 0 var(--md-primary);
+}
+
+.reading-panel-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--shape-pill);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reading-panel[data-active="true"] .reading-panel-tag {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.reading-panel-ref {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.76rem;
+}
+
+.reading-panel-active {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.reading-panel[data-active="true"] .reading-panel-active {
+  display: inline-flex;
+}
+
+.reading-panel-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.split-reading .reading-panel .reading-canvas {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px 12px 18px;
+}
+
+.split-reading .reading-panel[data-panel="bottom"] .reading-canvas {
+  padding-bottom: calc(108px + var(--safe-bottom));
+}
+
+.split-divider {
+  flex: 0 0 auto;
+  position: relative;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--md-surface);
+  z-index: 8;
+}
+
+.split-divider::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--md-outline-variant);
+  transform: translateY(-0.5px);
+}
+
+.split-divider-btn {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--md-outline);
+}
+
+.split-divider-btn::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -9px;
+  bottom: -9px;
+}
+
+.split-divider-grip {
+  width: 44px;
+  height: 4px;
+  border-radius: var(--shape-pill);
+  background: var(--md-outline);
+  box-shadow: 0 0 0 3px var(--md-surface);
+  transition:
+    background-color var(--motion-fast) var(--ease-standard),
+    width var(--motion-fast) var(--ease-standard);
+}
+
+.split-divider-btn:hover .split-divider-grip,
+.split-divider-btn[aria-expanded="true"] .split-divider-grip {
+  background: var(--md-primary);
+  width: 56px;
+}
+
+.split-divider-btn:focus-visible {
+  outline: none;
+}
+
+.split-divider-btn:focus-visible .split-divider-grip {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 3px;
+}
+
+.split-divider-menu {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 12;
+  display: flex;
+  flex-direction: row;
+  gap: 2px;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: var(--shape-pill);
+  box-shadow: 0 10px 26px rgba(20, 20, 30, 0.24);
+  animation: split-menu-in var(--motion-fast) var(--ease-standard);
+}
+
+.split-divider-menu[hidden] {
+  display: none;
+}
+
+.split-menu-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0;
+  border-radius: var(--shape-pill);
+  cursor: pointer;
+}
+
+.split-menu-btn .ms {
+  width: 20px;
+  height: 20px;
+  color: var(--md-on-surface-variant);
+}
+
+.split-menu-btn:active {
+  background: var(--md-surface-container-highest);
+}
+
+.split-menu-btn:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
+@keyframes split-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes split-menu-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+
+/* Laptops, tablets y computadoras: división vertical en dos columnas. */
+@media (min-width: 600px) and (min-height: 480px) {
+  .split-reading {
+    flex-direction: row;
+  }
+
+  .split-reading .reading-panel .reading-canvas,
+  .split-reading .reading-panel[data-panel="bottom"] .reading-canvas {
+    padding: 6px 14px calc(108px + var(--safe-bottom));
+  }
+
+  .split-divider {
+    flex: 0 0 26px;
+    width: 26px;
+    height: auto;
+    align-self: stretch;
+  }
+
+  .split-divider::before {
+    left: 50%;
+    right: auto;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    height: auto;
+    transform: translateX(-0.5px);
+  }
+
+  .split-divider-btn {
+    width: 100%;
+    height: 100%;
+  }
+
+  .split-divider-btn::after {
+    top: 0;
+    bottom: 0;
+    left: -9px;
+    right: -9px;
+  }
+
+  .split-divider-grip {
+    width: 4px;
+    height: 44px;
+  }
+
+  .split-divider-btn:hover .split-divider-grip,
+  .split-divider-btn[aria-expanded="true"] .split-divider-grip {
+    width: 4px;
+    height: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reading-panel,
+  .reading-panel-head,
+  .split-divider-grip {
+    transition: none;
+  }
+
+  .reading-panel,
+  .split-divider-menu {
+    animation: none;
+  }
+}
+
+html[data-reduce-motion="true"] .reading-panel,
+html[data-reduce-motion="true"] .split-divider-menu {
+  animation: none;
+}
+
+html[data-reduce-motion="true"] .reading-panel,
+html[data-reduce-motion="true"] .reading-panel-head,
+html[data-reduce-motion="true"] .split-divider-grip {
+  transition: none;
 }
 
 /* ---------- Barra de navegación inferior global ---------- */
