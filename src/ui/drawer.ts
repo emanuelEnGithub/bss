@@ -1,6 +1,7 @@
 /**
- * Drawer lateral (menú hamburguesa): Inicio, Lectura, Configuración y Salir.
- * Se apila en el historial: atrás, Escape o tap fuera lo cierran.
+ * Drawer lateral (menú hamburguesa): navegación principal, herramientas
+ * (Notas), Configuración y Salir. Se apila en el historial: atrás, Escape o
+ * tap fuera lo cierran.
  */
 import { closeLayerFromUi, isReplayingBack, pushLayer, registerLayerCloser } from "../app/history.ts";
 import { showView } from "../app/router.ts";
@@ -20,7 +21,8 @@ function syncActive(): void {
   const r = root();
   if (!r) return;
   r.querySelectorAll<HTMLElement>("[data-drawer-nav]").forEach((btn) => {
-    const active = btn.getAttribute("data-drawer-nav") === state.currentView;
+    const target = btn.getAttribute("data-drawer-nav");
+    const active = target === state.currentView || (target === "notas" && state.currentView === "vault");
     btn.classList.toggle("is-active", active);
     if (active) btn.setAttribute("aria-current", "page");
     else btn.removeAttribute("aria-current");
@@ -110,7 +112,7 @@ export function initDrawer(): void {
       else if (to === "recursos") showView("recursos");
       else if (to === "planes") showView("planes");
       else if (to === "stats") showView("stats");
-      else if (to === "diccionario") runAction("dictionary:open");
+      else if (to === "notas") runAction("vault:open");
       return;
     }
     if (target.closest("[data-drawer-action='settings']")) {

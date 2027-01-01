@@ -367,7 +367,7 @@ function openDaySheet(date: string): void {
     .map(([k, v]) => `<div class="diag-row"><span>${escapeHtml(k)}</span><span>${escapeHtml(v)}</span></div>`)
     .join("")}</div>
   <p class="sheet-placeholder stats-sheet-note">Estimación basada en la actividad detectada; no es una medición exacta.</p>`;
-  openSheetView(formatDayLabel(date), html);
+  openSheetView(formatDayLabel(date), html, undefined, { size: "compact" });
 }
 
 export async function refreshStatsView(showSkeleton = false): Promise<void> {

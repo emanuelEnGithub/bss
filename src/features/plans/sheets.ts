@@ -5,7 +5,7 @@
  * así que el botón atrás las cierra antes que la vista.
  */
 import { byId, ensureBooks, escapeHtml } from "../../app/data.ts";
-import { closeSheet, openSheetView, type SheetHandlers } from "../../app/sheet.ts";
+import { closeSheet, openSheetView, type SheetHandlers, type SheetSize } from "../../app/sheet.ts";
 import { hasAction, runAction } from "../../app/registry.ts";
 import { icon } from "../../ui/icons.ts";
 import {
@@ -21,6 +21,7 @@ import {
   type BookLike,
   type MonthDay,
   type PlanScheduleInput,
+  type PlanTemplate,
   type ReadingPlan,
   type ReadingPlanItem,
 } from "../../core/readingPlans.ts";
@@ -44,11 +45,16 @@ function attr(value: string): string {
   return escapeHtml(value).replace(/"/g, "&quot;");
 }
 
-function renderSheet(title: string, html: string, handlers: SheetHandlers, scrollBottom = false): void {
+function renderSheet(
+  title: string,
+  html: string,
+  handlers: SheetHandlers,
+  opts: { scrollBottom?: boolean; size?: SheetSize } = {}
+): void {
   const body = byId("sheet-body");
   const top = body?.scrollTop ?? 0;
-  openSheetView(title, html, handlers);
-  if (body) body.scrollTop = scrollBottom ? body.scrollHeight : top;
+  openSheetView(title, html, handlers, opts.size ? { size: opts.size } : undefined);
+  if (body) body.scrollTop = opts.scrollBottom ? body.scrollHeight : top;
 }
 
 function bookFor(books: BookLike[], file: string): BookLike | undefined {
@@ -101,19 +107,24 @@ export function openConfirmSheet(opts: ConfirmOptions): void {
       <button type="button" class="m3-btn btn-text" data-confirm-cancel="1">Cancelar</button>
       <button type="button" class="m3-btn ${opts.danger === false ? "btn-filled" : "btn-danger"}" data-confirm-ok="1">${escapeHtml(opts.confirmLabel || "Confirmar")}</button>
     </div>`;
-  openSheetView(opts.title, html, {
-    click: (e) => {
-      const target = e.target as Element;
-      if (target.closest("[data-confirm-cancel]")) {
-        closeSheet();
-        return;
-      }
-      if (target.closest("[data-confirm-ok]")) {
-        closeSheet();
-        void Promise.resolve(opts.onConfirm()).catch((err) => console.error(err));
-      }
+  openSheetView(
+    opts.title,
+    html,
+    {
+      click: (e) => {
+        const target = e.target as Element;
+        if (target.closest("[data-confirm-cancel]")) {
+          closeSheet();
+          return;
+        }
+        if (target.closest("[data-confirm-ok]")) {
+          closeSheet();
+          void Promise.resolve(opts.onConfirm()).catch((err) => console.error(err));
+        }
+      },
     },
-  });
+    { size: "compact" }
+  );
 }
 
 /* ---------- Crear plan ---------- */
@@ -154,11 +165,17 @@ function defaultRow(books: BookLike[], date: string): ManualRow {
   };
 }
 
-function templateCardHtml(templateId: string, name: string, description: string, durationDays: number, selected: boolean): string {
-  return `<button type="button" class="plan-template-card${selected ? " is-selected" : ""}" data-plan-template="${attr(templateId)}" aria-pressed="${selected}">
-    <span class="plan-template-name">${escapeHtml(name)}</span>
-    <span class="plan-template-desc">${escapeHtml(description)}</span>
-    <span class="plan-template-meta">${durationDays} días</span>
+function templateCardHtml(template: PlanTemplate, selected: boolean): string {
+  return `<button type="button" class="plan-template-card${selected ? " is-selected" : ""}" data-plan-template="${attr(template.id)}" aria-pressed="${selected}">
+    <span class="plan-template-top">
+      <span class="plan-template-journey">${escapeHtml(template.journeyType)}</span>
+      <span class="plan-template-check" aria-hidden="true">${selected ? icon("check", { size: 14 }) : ""}</span>
+    </span>
+    <span class="plan-template-name">${escapeHtml(template.name)}</span>
+    <span class="plan-template-desc">${escapeHtml(template.description)}</span>
+    <span class="plan-template-meta">
+      <span class="plan-template-duration">${icon("event_note", { size: 14 })}<span>${template.durationDays} días</span></span>
+    </span>
   </button>`;
 }
 
@@ -198,9 +215,10 @@ function createSheetHtml(d: CreateDraft, books: BookLike[]): string {
   </div>`;
   const templates =
     d.mode === "template"
-      ? `<div class="plan-templates" role="group" aria-label="Plantillas">${PLAN_TEMPLATES.map((t) =>
-          templateCardHtml(t.id, t.name, t.description, t.durationDays, t.id === d.templateId)
-        ).join("")}</div>`
+      ? `<div class="sheet-section-label plan-templates-label">Planes predefinidos</div>
+         <div class="plan-templates" role="group" aria-label="Planes predefinidos">${PLAN_TEMPLATES.map((t) =>
+           templateCardHtml(t, t.id === d.templateId)
+         ).join("")}</div>`
       : "";
   const fields = `
     <label class="plan-field"><span class="plan-label">Nombre</span><input class="plan-input" type="text" maxlength="80" data-field="name" value="${attr(d.name)}" placeholder="Nombre del plan" aria-label="Nombre del plan"></label>
@@ -235,7 +253,7 @@ function createSheetHtml(d: CreateDraft, books: BookLike[]): string {
 
 function renderCreateSheet(books: BookLike[], scrollBottom = false): void {
   if (!createDraft) return;
-  renderSheet("Nuevo plan de lectura", createSheetHtml(createDraft, books), createHandlers(books), scrollBottom);
+  renderSheet("Nuevo plan de lectura", createSheetHtml(createDraft, books), createHandlers(books), { scrollBottom });
 }
 
 function updateRangeHint(mode: "template" | "manual", durationDays?: number): void {
@@ -410,7 +428,8 @@ export async function openCreatePlanSheet(opts: { templateId?: string } = {}): P
         click: (e) => {
           if ((e.target as Element).closest("[data-plan-cancel]")) closeSheet();
         },
-      }
+      },
+      { size: "compact" }
     );
     return;
   }
@@ -695,7 +714,8 @@ export async function openReadingSheet(
         click: (e) => {
           if ((e.target as Element).closest("[data-reading-cancel]")) closeSheet();
         },
-      }
+      },
+      { size: "compact" }
     );
     return;
   }

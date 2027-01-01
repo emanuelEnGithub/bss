@@ -7,7 +7,7 @@ import { HL_COLORS, HL_COLOR_LABELS, colorForRange } from "../../core/highlights
 import { loadHighlightRanges } from "../../core/highlightStore.ts";
 import { skeletonHtml } from "../../ui/skeleton.ts";
 import { icon } from "../../ui/icons.ts";
-import { openPicker } from "./picker.ts";
+import { openPicker, type PickerSelection } from "./picker.ts";
 import { openImmersive } from "./immersive.ts";
 import { registerDetectorBridge } from "./detectorBridge.ts";
 import { state, type Segment, LOAD_TIMEOUT_MS, VERSION_KEY } from "../../app/state.ts";
@@ -326,6 +326,7 @@ async function goToChapter(
 ): Promise<void> {
   const entry = bookEntry(file);
   if (!entry) return;
+  closeReadingToolsMenu();
   // Versión pedida al iniciar la carga: si cambia mientras se espera, descartar el render viejo.
   const versionAtStart = state.currentVersionId;
   state.selectedBookFile = file;
@@ -397,7 +398,8 @@ async function goToChapter(
           click: (e) => {
             if ((e.target as Element).closest("[data-action='close']")) closeSheet();
           },
-        }
+        },
+        { size: "compact" }
       );
     }
 
@@ -436,6 +438,17 @@ async function openInReading(file: string, chapter: number, target: string | num
   }
 }
 
+function revealSelectedVerseTools(): void {
+  const canvas = byId("reading-canvas");
+  const floatEl = document.querySelector<HTMLElement>("#verses-container .verse.selected .verse-float");
+  if (!canvas || !floatEl) return;
+  const canvasRect = canvas.getBoundingClientRect();
+  const dock = document.querySelector<HTMLElement>(".read-dock")?.getBoundingClientRect();
+  const limit = Math.min(canvasRect.bottom, dock ? dock.top : canvasRect.bottom) - 8;
+  const fr = floatEl.getBoundingClientRect();
+  if (fr.bottom > limit) canvas.scrollTop += fr.bottom - limit;
+}
+
 function toggleSegment(id: string): void {
   state.selectedSegmentId = state.selectedSegmentId === id ? null : id;
   emit("verse:selected", { segmentId: state.selectedSegmentId });
@@ -446,6 +459,7 @@ function toggleSegment(id: string): void {
   if (!segments) return;
   container.innerHTML = buildVersesHtml(segments);
   void applySelectedCrossrefs();
+  requestAnimationFrame(revealSelectedVerseTools);
 }
 
 async function applySelectedCrossrefs(): Promise<void> {
@@ -477,6 +491,7 @@ async function applySelectedCrossrefs(): Promise<void> {
           `<button type="button" class="xref-pill" data-action="xref-link" data-file="${escapeHtml(r.bookFile)}" data-chapter="${r.chapter}" data-verse="${r.verse}">${escapeHtml(r.label)}</button>`
       )
       .join("")}</div>`;
+  requestAnimationFrame(revealSelectedVerseTools);
 }
 
 function onVersesClick(e: Event): void {
@@ -528,6 +543,7 @@ function onVersesClick(e: Event): void {
     if (toolId && segmentId) runAction("tools:open", toolId, segmentId);
     return;
   }
+  if ((e.target as Element).closest(".verse-float")) return;
   const verseEl = (e.target as Element).closest("[data-segment-id]");
   if (!verseEl) return;
   // No re-renderizar si el usuario está seleccionando texto: destruiría la selección.
@@ -537,29 +553,58 @@ function onVersesClick(e: Event): void {
   if (id) toggleSegment(id);
 }
 
-/** Menú de herramientas de lectura: por ahora solo Notas. */
-function openReadingMenu(): void {
-  openSheetView(
-    "Menú de lectura",
-    `<div class="read-menu">
-      <button type="button" class="read-menu-item" data-reading-tool="notas">
-        <span class="read-menu-ico" aria-hidden="true">${icon("notes", { size: 24 })}</span>
-        <span class="read-menu-text">
-          <span class="read-menu-label">Notas</span>
-          <span class="read-menu-desc">Abrir tus notas y estudios guardados</span>
-        </span>
-        ${icon("chevron_right", { size: 20 })}
-      </button>
-    </div>`,
-    {
-      click: (e) => {
-        if ((e.target as Element).closest('[data-reading-tool="notas"]')) {
-          closeSheet();
-          runAction("vault:open");
-        }
-      },
-    }
-  );
+/* ---------- Menú flotante de herramientas del lector ---------- */
+
+function toolsMenuEl(): HTMLElement | null {
+  return byId("read-tools-menu");
+}
+
+function onToolsMenuOutside(e: Event): void {
+  const target = e.target as Element | null;
+  if (!target) return;
+  if (target.closest("#read-tools-menu") || target.closest("#dock-menu")) return;
+  closeReadingToolsMenu();
+}
+
+function onToolsMenuKey(e: KeyboardEvent): void {
+  if (e.key === "Escape") closeReadingToolsMenu();
+}
+
+function closeReadingToolsMenu(): void {
+  const menu = toolsMenuEl();
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  byId("dock-menu")?.setAttribute("aria-expanded", "false");
+  document.removeEventListener("pointerdown", onToolsMenuOutside, true);
+  document.removeEventListener("keydown", onToolsMenuKey, true);
+}
+
+function openReadingToolsMenu(): void {
+  const menu = toolsMenuEl();
+  if (!menu) return;
+  menu.hidden = false;
+  byId("dock-menu")?.setAttribute("aria-expanded", "true");
+  document.addEventListener("pointerdown", onToolsMenuOutside, true);
+  document.addEventListener("keydown", onToolsMenuKey, true);
+}
+
+function toggleReadingToolsMenu(): void {
+  const menu = toolsMenuEl();
+  if (!menu) return;
+  if (menu.hidden) openReadingToolsMenu();
+  else closeReadingToolsMenu();
+}
+
+function onReadingToolsMenuClick(e: Event): void {
+  const btn = (e.target as Element).closest<HTMLElement>("[data-read-tool]");
+  if (!btn) return;
+  const tool = btn.getAttribute("data-read-tool");
+  closeReadingToolsMenu();
+  if (tool === "notas") {
+    if (hasAction("vault:open")) runAction("vault:open");
+  } else if (tool === "diccionario") {
+    if (hasAction("dictionary:open")) runAction("dictionary:open");
+  }
 }
 
 function preloadReadingData(): void {
@@ -587,7 +632,9 @@ function initReading(): void {
   byId("verses-container")?.addEventListener("click", onVersesClick);
   initChapterSwipe();
 
-  byId("dock-menu")?.addEventListener("click", () => openReadingMenu());
+  byId("dock-menu")?.addEventListener("click", () => toggleReadingToolsMenu());
+  byId("read-tools-menu")?.addEventListener("click", onReadingToolsMenuClick);
+  on("view:changed", () => closeReadingToolsMenu());
   byId("dock-selector")?.addEventListener("click", () => openReadingPicker());
   byId("dock-immersive")?.addEventListener("click", () => runAction("reading:immersive"));
   byId("dock-prev")?.addEventListener("click", () => {
@@ -647,41 +694,40 @@ async function openBookIntroSheet(bookFile: string): Promise<void> {
 
 function openReadingPicker(): void {
   void openPicker({
-    onVersion: (id) => {
-      void switchVersion(id);
-    },
-    onBook: (file) => {
-      void openInReading(file, 1);
-    },
-    onChapter: (chapter) => {
-      const file = state.selectedBookFile || state.books[0]?.file;
-      if (file) void openInReading(file, chapter);
+    onConfirm: (selection) => {
+      void applyPickerSelection(selection);
     },
   });
 }
 
-/** Cambia de versión y recarga el capítulo actual; si hay un versículo seleccionado, lo conserva por número. */
-async function switchVersion(id: string): Promise<void> {
-  if (id === state.currentVersionId) return;
-  const file = state.selectedBookFile;
-  const chapter = state.selectedChapter;
-  let verse: number | null = null;
-  if (file && chapter !== null && state.selectedSegmentId) {
-    const segs = state.chapterCache.get(chapterKey(file, chapter, state.currentVersionId));
-    verse = segs?.find((s) => s.id === state.selectedSegmentId)?.number ?? null;
+/** Aplica la selección confirmada del selector: navega una sola vez y solo si algo cambió. */
+async function applyPickerSelection(selection: PickerSelection): Promise<void> {
+  const entry = bookEntry(selection.bookFile);
+  if (!entry || !entry.chapters.includes(selection.chapter)) return;
+  if (state.versions.length > 0 && !state.versions.some((v) => v.id === selection.versionId)) return;
+  const versionChanged = selection.versionId !== state.currentVersionId;
+  const passageChanged =
+    selection.bookFile !== state.selectedBookFile || selection.chapter !== state.selectedChapter;
+  if (!versionChanged && !passageChanged) return;
+
+  let targetVerse: number | null = null;
+  if (versionChanged && !passageChanged && state.selectedSegmentId && state.selectedBookFile && state.selectedChapter !== null) {
+    const segs = state.chapterCache.get(chapterKey(state.selectedBookFile, state.selectedChapter, state.currentVersionId));
+    targetVerse = segs?.find((s) => s.id === state.selectedSegmentId)?.number ?? null;
   }
-  state.currentVersionId = id;
-  emit("version:changed", { id });
-  try {
-    localStorage.setItem(VERSION_KEY, id);
-  } catch {}
-  state.selectedSegmentId = null;
+  if (versionChanged) {
+    state.currentVersionId = selection.versionId;
+    emit("version:changed", { id: selection.versionId });
+    try {
+      localStorage.setItem(VERSION_KEY, selection.versionId);
+    } catch {}
+    state.selectedSegmentId = null;
+  }
   const canvas = byId("reading-canvas");
-  const keepScroll = canvas ? canvas.scrollTop : 0;
-  setReadingHeader(bookEntry(file || "")?.bookName || "Lectura", chapter);
-  if (file && chapter !== null) {
-    await goToChapter(file, chapter, verse);
-    if (state.currentVersionId === id && canvas && verse === null) canvas.scrollTop = keepScroll;
+  const keepScroll = !passageChanged && canvas ? canvas.scrollTop : null;
+  await openInReading(selection.bookFile, selection.chapter, targetVerse);
+  if (keepScroll !== null && targetVerse === null && canvas && state.currentVersionId === selection.versionId) {
+    canvas.scrollTop = keepScroll;
   }
 }
 

@@ -519,6 +519,7 @@ function onPointerDown(e: PointerEvent): void {
   if (bar && bar.contains(target)) return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
   if (!e.isPrimary) return;
+  suppressClickUntil = 0;
   const textEl = target.closest<HTMLElement>("#verses-container .verse-text");
   if (!textEl) {
     if (selection || gesture) {

@@ -144,6 +144,12 @@ test("planes: utilidades de fechas locales (dayKey, addDays, diffDays, monthMatr
 
 test("planes: plantillas integradas generan lecturas reales desde el índice de libros", () => {
   assert.equal(PLAN_TEMPLATES.length, 4);
+  assert.equal(new Set(PLAN_TEMPLATES.map((t) => t.id)).size, 4, "ids de plantilla únicos");
+  assert.equal(new Set(PLAN_TEMPLATES.map((t) => t.name)).size, 4, "nombres de plantilla únicos");
+  assert.ok(
+    PLAN_TEMPLATES.every((t) => typeof t.journeyType === "string" && t.journeyType.trim().length > 0),
+    "cada plantilla declara su tipo de recorrido"
+  );
   const totalChapters = BOOKS.reduce((sum, b) => sum + b.chapters.length, 0);
   assert.equal(totalChapters, 1189);
 

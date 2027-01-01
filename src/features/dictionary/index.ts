@@ -1,6 +1,6 @@
 /**
  * Feature: Diccionario bíblico (Aquifer Open Bible Dictionary, español, offline).
- * Punto de acceso: barra lateral → Recursos → Diccionario bíblico.
+ * Punto de acceso: Recursos → Diccionario bíblico y menú del lector.
  * Acción contextual del lector: dictionary:lookupWord (una sola palabra).
  */
 import { escapeHtml, byId } from "../../app/data.ts";
@@ -366,7 +366,7 @@ async function openArticle(id: string): Promise<void> {
 function openAttributionSheet(): void {
   const attr = manifest?.attribution;
   if (!attr) {
-    openSheetView("Atribución y licencia", `<p class="sheet-placeholder">Cargando atribución…</p>`);
+    openSheetView("Atribución y licencia", `<p class="sheet-placeholder">Cargando atribución…</p>`, undefined, { size: "compact" });
     return;
   }
   const stats = manifest?.stats as { entries?: number; references?: { total?: number } } | undefined;
@@ -457,24 +457,7 @@ function onViewClick(e: MouseEvent): void {
 
 function initDictionary(): void {
   ensureView();
-  injectDrawerEntry();
   // Precarga diferida: solo si el usuario abre el diccionario o lo consulta.
-}
-
-function injectDrawerEntry(): void {
-  const nav = document.querySelector(".drawer-nav");
-  if (!nav || nav.querySelector('[data-drawer-nav="diccionario"]')) return;
-  const label = document.createElement("div");
-  label.className = "drawer-section-label";
-  label.textContent = "Recursos";
-  const btn = document.createElement("button");
-  btn.type = "button";
-  btn.className = "drawer-pill";
-  btn.setAttribute("data-drawer-nav", "diccionario");
-  btn.setAttribute("aria-label", "Diccionario bíblico");
-  btn.innerHTML = `${icon("menu_book")}<span>Diccionario bíblico</span>`;
-  nav.appendChild(label);
-  nav.appendChild(btn);
 }
 
 function openDictionary(): void {

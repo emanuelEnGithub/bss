@@ -1,5 +1,8 @@
 /**
  * Selector central de Lectura: panel modal con pestañas Versión → Libro → Capítulo.
+ * La selección vive en un borrador interno: la versión, el libro y el capítulo del
+ * lector no cambian hasta que el usuario confirma el capítulo. Cerrar o cancelar
+ * no navega ni recarga el contenido.
  * Se apila en el historial: atrás, Escape o tap fuera lo cierran.
  */
 import { icon } from "../../ui/icons.ts";
@@ -7,17 +10,23 @@ import { closeLayerFromUi, isReplayingBack, pushLayer, registerLayerCloser } fro
 import { state } from "../../app/state.ts";
 import { ensureBooks, ensureVersions, bookEntry, complexityLabel, escapeHtml, versionInfo } from "../../app/data.ts";
 
+export interface PickerSelection {
+  versionId: string;
+  bookFile: string;
+  chapter: number;
+}
+
 export interface PickerHandlers {
-  onVersion: (id: string) => void;
-  onBook: (file: string) => void;
-  onChapter: (chapter: number) => void;
+  onConfirm: (selection: PickerSelection) => void;
 }
 
 type PickerTab = "version" | "book" | "chapter";
 
 let handlers: PickerHandlers | null = null;
 let activeTab: PickerTab = "version";
-let pickerBookFile: string | null = null;
+let draftVersionId = "";
+let draftBookFile: string | null = null;
+let draftChapter: number | null = null;
 let cleanupCurrent: (() => void) | null = null;
 
 function layer(): HTMLElement | null {
@@ -42,6 +51,24 @@ export function closePicker(): void {
 
 registerLayerCloser("picker", () => closePicker());
 
+function selectedBook() {
+  return draftBookFile ? bookEntry(draftBookFile) : undefined;
+}
+
+function validDraftChapter(): number | null {
+  const book = selectedBook();
+  if (!book || draftChapter === null) return null;
+  return book.chapters.includes(draftChapter) ? draftChapter : null;
+}
+
+function draftSelectionLabel(): string {
+  const version = versionInfo(draftVersionId)?.shortName || versionInfo()?.shortName || "RV1909";
+  const book = selectedBook();
+  if (!book) return `${version} · Elige un libro`;
+  const chapter = validDraftChapter();
+  return chapter !== null ? `${version} · ${book.bookName} ${chapter}` : `${version} · ${book.bookName} · elige capítulo`;
+}
+
 function currentSummary(): string {
   const version = versionInfo()?.name || "Reina Valera 1909";
   const book = state.selectedBookFile ? bookEntry(state.selectedBookFile)?.bookName || "" : "";
@@ -52,13 +79,13 @@ function currentSummary(): string {
 function versionTabHtml(): string {
   const rows = state.versions
     .map((v) => {
-      const active = v.id === state.currentVersionId;
+      const active = v.id === draftVersionId;
       return `<button type="button" role="option" aria-selected="${active}" class="dd-row dd-version${
         active ? " is-current" : ""
       }" data-picker-version="${escapeHtml(v.id)}">
         <span class="dd-row-label">${escapeHtml(v.name)}</span>
         <span class="dd-row-note">${escapeHtml(complexityLabel(v.complexity))} · ${v.year}</span>
-        ${active ? `<span class="dd-check">${icon("check", { label: "Versión actual" })}</span>` : ""}
+        <span class="dd-check">${active ? icon("check", { label: "Versión seleccionada" }) : ""}</span>
       </button>`;
     })
     .join("");
@@ -66,10 +93,9 @@ function versionTabHtml(): string {
 }
 
 function bookTabHtml(): string {
-  const bookFile = pickerBookFile || state.selectedBookFile || "";
   const rows = state.books
     .map((b) => {
-      const active = b.file === bookFile;
+      const active = b.file === draftBookFile;
       return `<button type="button" role="option" aria-selected="${active}" class="dd-row${
         active ? " is-current" : ""
       }" data-picker-book="${escapeHtml(b.file)}">
@@ -82,19 +108,35 @@ function bookTabHtml(): string {
 }
 
 function chapterTabHtml(): string {
-  const file = pickerBookFile || state.selectedBookFile || state.books[0]?.file || "";
-  const book = bookEntry(file);
-  if (!book) return `<p class="picker-empty">No hay libro seleccionado.</p>`;
-  const cells = book.chapters
+  const book = selectedBook();
+  if (!book) return `<p class="picker-empty">Elige un libro para ver sus capítulos.</p>`;
+  const chapters = book.chapters;
+  const cells = chapters
     .map((n) => {
-      const active = file === state.selectedBookFile && n === state.selectedChapter;
+      const active = n === draftChapter;
       return `<button type="button" role="option" aria-selected="${active}" class="dd-cell${
         active ? " is-current" : ""
       }" data-picker-chapter="${n}">${n}</button>`;
     })
     .join("");
-  return `<div class="picker-chapter-book">${escapeHtml(book.bookName)}</div>
+  return `<div class="picker-chapter-book">${escapeHtml(book.bookName)} <span class="picker-chapter-count">· ${chapters.length} ${
+    chapters.length === 1 ? "capítulo" : "capítulos"
+  }</span></div>
     <div class="picker-grid" role="listbox" aria-label="Capítulos de ${escapeHtml(book.bookName)}">${cells}</div>`;
+}
+
+function updateFooter(root: HTMLElement): void {
+  const summary = root.querySelector<HTMLElement>("#picker-selection");
+  if (summary) summary.textContent = draftSelectionLabel();
+  const confirm = root.querySelector<HTMLButtonElement>("[data-picker-confirm]");
+  if (!confirm) return;
+  const book = selectedBook();
+  const chapter = validDraftChapter();
+  confirm.disabled = !book || chapter === null;
+  confirm.setAttribute(
+    "aria-label",
+    book && chapter !== null ? `Confirmar ${book.bookName} ${chapter}` : "Confirmar capítulo"
+  );
 }
 
 function render(): void {
@@ -110,12 +152,33 @@ function render(): void {
   body.scrollTop = 0;
   body.innerHTML =
     activeTab === "version" ? versionTabHtml() : activeTab === "book" ? bookTabHtml() : chapterTabHtml();
+  updateFooter(root);
+}
+
+function refreshVersionSelection(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>("[data-picker-version]").forEach((btn) => {
+    const active = btn.getAttribute("data-picker-version") === draftVersionId;
+    btn.classList.toggle("is-current", active);
+    btn.setAttribute("aria-selected", String(active));
+    const check = btn.querySelector<HTMLElement>(".dd-check");
+    if (check) check.innerHTML = active ? icon("check", { label: "Versión seleccionada" }) : "";
+  });
+}
+
+function refreshChapterSelection(root: HTMLElement): void {
+  root.querySelectorAll<HTMLElement>("[data-picker-chapter]").forEach((btn) => {
+    const active = parseInt(btn.getAttribute("data-picker-chapter") || "", 10) === draftChapter;
+    btn.classList.toggle("is-current", active);
+    btn.setAttribute("aria-selected", String(active));
+  });
 }
 
 export async function openPicker(next: PickerHandlers): Promise<void> {
   handlers = next;
   activeTab = "version";
-  pickerBookFile = state.selectedBookFile;
+  draftVersionId = state.currentVersionId;
+  draftBookFile = state.selectedBookFile;
+  draftChapter = state.selectedChapter;
   removeDom();
   try {
     await Promise.all([ensureVersions(), ensureBooks()]);
@@ -123,6 +186,13 @@ export async function openPicker(next: PickerHandlers): Promise<void> {
     // Sin manifiesto/índice se muestra lo que haya en memoria.
   }
   if (handlers !== next) return;
+
+  if (draftBookFile && !bookEntry(draftBookFile)) {
+    draftBookFile = null;
+    draftChapter = null;
+  }
+  if (draftChapter !== null && validDraftChapter() === null) draftChapter = null;
+  if (!draftVersionId) draftVersionId = state.currentVersionId;
 
   const root = document.createElement("div");
   root.id = "picker-layer";
@@ -142,6 +212,13 @@ export async function openPicker(next: PickerHandlers): Promise<void> {
         <button type="button" role="tab" data-picker-tab="chapter">Capítulo</button>
       </div>
       <div class="picker-body dd-scroll" id="picker-body"></div>
+      <div class="picker-foot">
+        <span class="picker-selection" id="picker-selection"></span>
+        <div class="picker-foot-actions">
+          <button type="button" class="m3-btn btn-tonal picker-cancel" data-picker-close="1">Cancelar</button>
+          <button type="button" class="m3-btn btn-filled picker-confirm" data-picker-confirm="1">Confirmar</button>
+        </div>
+      </div>
     </div>`;
   document.body.appendChild(root);
   render();
@@ -157,33 +234,57 @@ export async function openPicker(next: PickerHandlers): Promise<void> {
     if (tabBtn) {
       const tab = tabBtn.getAttribute("data-picker-tab");
       if (tab === "version" || tab === "book" || tab === "chapter") {
-        activeTab = tab;
-        render();
+        if (tab !== activeTab) {
+          activeTab = tab;
+          render();
+        }
       }
       return;
     }
     const versionBtn = target.closest("[data-picker-version]");
     if (versionBtn) {
       const id = versionBtn.getAttribute("data-picker-version");
-      const h = handlers;
-      closePicker();
-      if (id && h) h.onVersion(id);
+      if (id && id !== draftVersionId) {
+        draftVersionId = id;
+        refreshVersionSelection(root);
+        updateFooter(root);
+      }
       return;
     }
     const bookBtn = target.closest("[data-picker-book]");
     if (bookBtn) {
       const file = bookBtn.getAttribute("data-picker-book");
-      const h = handlers;
-      closePicker();
-      if (file && h) h.onBook(file);
+      const book = file ? bookEntry(file) : undefined;
+      if (!book) return;
+      if (draftBookFile !== book.file) {
+        draftBookFile = book.file;
+        draftChapter = null;
+      }
+      activeTab = "chapter";
+      render();
       return;
     }
     const chapterBtn = target.closest("[data-picker-chapter]");
     if (chapterBtn) {
       const chapter = parseInt(chapterBtn.getAttribute("data-picker-chapter") || "", 10);
+      const book = selectedBook();
+      if (!book || !Number.isFinite(chapter) || !book.chapters.includes(chapter)) return;
+      if (draftChapter !== chapter) {
+        draftChapter = chapter;
+        refreshChapterSelection(root);
+        updateFooter(root);
+      }
+      return;
+    }
+    const confirmBtn = target.closest("[data-picker-confirm]");
+    if (confirmBtn) {
+      const book = selectedBook();
+      const chapter = validDraftChapter();
+      if (!book || chapter === null) return;
       const h = handlers;
+      const selection: PickerSelection = { versionId: draftVersionId, bookFile: book.file, chapter };
       closePicker();
-      if (Number.isFinite(chapter) && h) h.onChapter(chapter);
+      if (h) h.onConfirm(selection);
     }
   });
 

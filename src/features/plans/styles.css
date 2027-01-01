@@ -1,125 +1,5 @@
 /* Planes de lectura — estilos propios (M3 Expressive, mobile-first). */
 
-/* ---------- Tarjeta de Home ---------- */
-
-.home-plan-section {
-  display: block;
-}
-
-.home-plan-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: var(--md-surface-container);
-  border: 1px solid var(--md-outline-variant);
-  padding: 16px;
-}
-
-.home-plan-card.is-loading {
-  min-height: 132px;
-}
-
-.home-plan-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-
-.home-plan-ico {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--shape-lg);
-  background: var(--md-primary-container);
-  color: var(--md-on-primary-container);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-
-.home-plan-headtext {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1;
-}
-
-.home-plan-eyebrow {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--md-on-surface-variant);
-}
-
-.home-plan-card #home-plan-title {
-  margin: 0;
-  font-size: 1.06rem;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.home-plan-progress-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.home-plan-progress {
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--md-on-surface-variant);
-}
-
-.home-plan-next {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--md-on-surface);
-  line-height: 1.35;
-}
-
-.home-plan-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.home-plan-actions .m3-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 44px;
-}
-
-.home-plan-overdue {
-  appearance: none;
-  border: 1px solid var(--md-error);
-  background: transparent;
-  color: var(--md-error);
-  border-radius: var(--shape-pill);
-  min-height: 44px;
-  padding: 0 16px;
-  font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.home-plan-overdue:active {
-  background: var(--md-surface-container-high);
-}
-
 /* ---------- Vista Planes ---------- */
 
 .plans-header {
@@ -364,22 +244,26 @@
   white-space: nowrap;
 }
 
-/* ---------- Plantillas ---------- */
+/* ---------- Selector de planes predefinidos ---------- */
 
-.plans-templates {
+.plan-templates-label {
+  margin-top: 4px;
+}
+
+.plan-templates {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: 1fr;
+  gap: 8px;
 }
 
 .plan-template-card {
   appearance: none;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: stretch;
+  gap: 4px;
   text-align: left;
-  padding: 14px;
+  padding: 12px 14px;
   border-radius: var(--shape-xl);
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface-container);
@@ -387,36 +271,97 @@
   font: inherit;
   cursor: pointer;
   min-height: 48px;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
 }
 
 .plan-template-card:active {
   background: var(--md-surface-container-high);
 }
 
+.plan-template-card:focus-visible {
+  outline: 2px solid var(--md-primary);
+  outline-offset: 2px;
+}
+
 .plan-template-card.is-selected {
   border-color: var(--md-primary);
   background: var(--md-primary-container);
   color: var(--md-on-primary-container);
+  box-shadow: inset 0 0 0 1px var(--md-primary);
+}
+
+.plan-template-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan-template-journey {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.78;
+  line-height: 1.3;
+}
+
+.plan-template-check {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border-radius: var(--shape-pill);
+  border: 1.5px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.45;
+}
+
+.plan-template-card.is-selected .plan-template-check {
+  opacity: 1;
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+  color: var(--md-on-primary);
 }
 
 .plan-template-name {
-  font-size: 0.9rem;
+  font-size: 0.94rem;
   font-weight: 700;
   line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .plan-template-desc {
-  font-size: 0.76rem;
-  line-height: 1.35;
-  opacity: 0.85;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  opacity: 0.86;
 }
 
 .plan-template-meta {
-  font-size: 0.7rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.plan-template-duration {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--shape-pill);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+  font-size: 0.72rem;
   font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  opacity: 0.75;
+  line-height: 1.3;
+}
+
+.plan-template-card.is-selected .plan-template-duration {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 
 /* ---------- Detalle de plan ---------- */
@@ -1150,12 +1095,18 @@ select.plan-input {
 }
 
 .plan-sheet-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 14px;
+  padding: 10px 0 2px;
+  background: var(--md-surface-container-high);
+  box-shadow: 0 -10px 14px -12px rgba(0, 0, 0, 0.35);
 }
 
 .plan-sheet-actions .m3-btn {
@@ -1242,10 +1193,6 @@ select.plan-input {
     padding-right: 10px;
   }
 
-  .plans-templates {
-    grid-template-columns: 1fr;
-  }
-
   .plan-hero {
     padding: 16px;
   }
@@ -1274,7 +1221,7 @@ select.plan-input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .plans-templates {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .plan-templates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

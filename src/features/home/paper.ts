@@ -52,7 +52,7 @@ function sheetHtml(): string {
 
 function renderSheet(): void {
   if (!sheetOpen) return;
-  openSheetView("Leer en papel", sheetHtml(), { click: onSheetClick });
+  openSheetView("Leer en papel", sheetHtml(), { click: onSheetClick }, { size: "compact" });
 }
 
 function renderSheetIfOpen(): void {

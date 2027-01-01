@@ -597,28 +597,33 @@ function openResetConfirm(scope: "all" | ConfigSectionId): void {
     <button type="button" class="m3-btn btn-tonal" data-config-confirm="cancel">Cancelar</button>
     <button type="button" class="m3-btn btn-filled" data-config-confirm="${scope}">Restablecer</button>
   </div>`;
-  openSheetView("Restablecer preferencias", html, {
-    click: (e) => {
-      const btn = (e.target as Element).closest<HTMLElement>("[data-config-confirm]");
-      if (!btn) return;
-      const value = btn.getAttribute("data-config-confirm");
-      if (value === "cancel") {
-        closeSheet();
-        return;
-      }
-      if (value === "all") {
-        preferences.resetAll();
-      } else {
-        const target = sectionById(value);
-        if (target) {
-          for (const prefSection of target.prefSections) preferences.resetSection(prefSection);
+  openSheetView(
+    "Restablecer preferencias",
+    html,
+    {
+      click: (e) => {
+        const btn = (e.target as Element).closest<HTMLElement>("[data-config-confirm]");
+        if (!btn) return;
+        const value = btn.getAttribute("data-config-confirm");
+        if (value === "cancel") {
+          closeSheet();
+          return;
         }
-      }
-      applyVisualPreferences();
-      closeSheet();
-      renderConfigContent();
+        if (value === "all") {
+          preferences.resetAll();
+        } else {
+          const target = sectionById(value);
+          if (target) {
+            for (const prefSection of target.prefSections) preferences.resetSection(prefSection);
+          }
+        }
+        applyVisualPreferences();
+        closeSheet();
+        renderConfigContent();
+      },
     },
-  });
+    { size: "compact" }
+  );
 }
 
 function openClearCacheConfirm(): void {
@@ -627,24 +632,29 @@ function openClearCacheConfirm(): void {
     <button type="button" class="m3-btn btn-tonal" data-config-confirm="cancel">Cancelar</button>
     <button type="button" class="m3-btn btn-filled" data-config-confirm="clear-cache">Limpiar</button>
   </div>`;
-  openSheetView("Limpiar cachés", html, {
-    click: (e) => {
-      const btn = (e.target as Element).closest<HTMLElement>("[data-config-confirm]");
-      if (!btn) return;
-      const value = btn.getAttribute("data-config-confirm");
-      if (value === "cancel") {
+  openSheetView(
+    "Limpiar cachés",
+    html,
+    {
+      click: (e) => {
+        const btn = (e.target as Element).closest<HTMLElement>("[data-config-confirm]");
+        if (!btn) return;
+        const value = btn.getAttribute("data-config-confirm");
+        if (value === "cancel") {
+          closeSheet();
+          return;
+        }
         closeSheet();
-        return;
-      }
-      closeSheet();
-      const status = byId("config-cache-status");
-      if (status) status.textContent = "Limpiando…";
-      void clearCaches().then((msg) => {
-        const st = byId("config-cache-status");
-        if (st) st.textContent = msg;
-      });
+        const status = byId("config-cache-status");
+        if (status) status.textContent = "Limpiando…";
+        void clearCaches().then((msg) => {
+          const st = byId("config-cache-status");
+          if (st) st.textContent = msg;
+        });
+      },
     },
-  });
+    { size: "compact" }
+  );
 }
 
 function openLicensesSheet(): void {
@@ -655,7 +665,7 @@ function openLicensesSheet(): void {
     <h4 class="config-group-title">Créditos y atribuciones</h4>
     <pre class="config-license-text">${escapeHtml(creditsRaw)}</pre>
   </div>`;
-  openSheetView("Licencias y atribuciones", html);
+  openSheetView("Licencias y atribuciones", html, undefined, { size: "wide" });
 }
 
 async function clearCaches(): Promise<string> {

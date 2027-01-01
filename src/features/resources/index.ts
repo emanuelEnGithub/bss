@@ -24,7 +24,9 @@ function openUnavailableSheet(resource: ResourceDef): void {
       <span class="soon-badge">Próximamente</span>
       <p class="sheet-placeholder">${escapeHtml(resource.description)}</p>
       <p class="sheet-placeholder">El módulo de ${escapeHtml(resource.name)} aún no está disponible en esta versión.</p>
-    </div>`
+    </div>`,
+    undefined,
+    { size: "compact" }
   );
 }
 
@@ -38,22 +40,14 @@ function openResource(id: string): void {
   openUnavailableSheet(resource);
 }
 
-function openStats(): void {
-  showView("recursos");
-  if (hasAction("stats:open")) runAction("stats:open");
-  else showView("stats");
-}
-
 export function register(): void {
   registerView({ id: "recursos" });
   registerAction("resources:open", (id: string) => openResource(String(id ?? "")));
-  registerAction("resources:openStats", () => openStats());
   registerAction("resources:render", () => renderGrid());
   registerInit(() => {
     renderGrid();
     byId("recursos-home-btn")?.addEventListener("click", () => showView("home"));
     byId("recursos-search-btn")?.addEventListener("click", () => runAction("search:open", "recursos"));
-    byId("recursos-stats-btn")?.addEventListener("click", () => openStats());
     byId("recursos-grid")?.addEventListener("click", (e) => {
       const card = (e.target as Element).closest<HTMLElement>("[data-resource]");
       if (!card) return;

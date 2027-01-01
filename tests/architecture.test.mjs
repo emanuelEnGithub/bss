@@ -49,7 +49,9 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
     "bottom-sheet",
     "sheet-body",
     "home-account-btn",
-    "home-tools-btn",
+    "home-paper-btn",
+    "home-listen-btn",
+    "home-resume-btn",
     "search-input",
     "search-results",
     "bottom-nav",
@@ -59,6 +61,25 @@ test("index.html sigue cargando /src/main.ts y conserva IDs clave", () => {
     assert.ok(html.includes(`id="${id}"`), `Falta id="${id}" en index.html`);
   }
   assert.ok(!html.includes("read-menu-btn"), "el menú de tres puntos debe estar eliminado del DOM");
+  for (const removed of [
+    "Más herramientas",
+    "Textos recomendados con IA",
+    "home-secondary",
+    "home-detector-chip",
+    "home-session-banner",
+    "hero-verse-text",
+    "home-plan-section",
+    "home-last-btn",
+    "home-tools-btn",
+    "home-news-btn",
+    "home-stats-today",
+    "home-random-btn",
+    "home-notes-btn",
+    "home-chat-btn",
+    "recursos-stats-btn",
+  ]) {
+    assert.ok(!html.includes(removed), `${removed} debe estar eliminado de index.html`);
+  }
 });
 
 test("cabecera de Lectura despejada: hamburguesa + BSS | Buscar; subbarra debajo; sin selectores antiguos", () => {
@@ -93,8 +114,67 @@ test("navegación inferior global: una sola barra persistente con 4 pestañas y 
   assert.ok(html.includes('id="view-recursos"'));
   assert.ok(html.includes('id="recursos-search-btn"'));
   assert.ok(html.includes('id="config-search-btn"'));
+  assert.match(html, /data-nav-tab="recursos"[\s\S]*?href="#ms-newsstand"/, "Recursos usa Material Symbols Newsstand");
+  const readTools = [...html.matchAll(/data-read-tool="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(readTools, ["notas", "diccionario"], "el menú del lector ofrece Notas y Diccionario");
+  assert.ok(html.includes('id="read-tools-menu"'));
   const boot = read("src/app/boot.ts");
   assert.match(boot, /initBottomNav\(\)/);
+});
+
+test("drawer reorganizado: Navegación principal + Herramientas (Notas), sin Diccionario", () => {
+  const html = read("index.html");
+  assert.match(html, /Navegación principal/);
+  assert.match(html, /Herramientas/);
+  const order = ["home", "lectura", "recursos", "planes", "stats", "notas"].map((id) => html.indexOf(`data-drawer-nav="${id}"`));
+  assert.ok(order.every((pos) => pos >= 0), "faltan entradas en el drawer");
+  assert.deepEqual([...order].sort((a, b) => a - b), order, "orden del drawer: navegación principal y luego Notas");
+  assert.ok(!html.includes('data-drawer-nav="diccionario"'), "Diccionario no debe estar en el drawer");
+  const drawer = read("src/ui/drawer.ts");
+  assert.match(drawer, /to === "notas"[\s\S]*?vault:open/);
+  assert.ok(!drawer.includes("diccionario"), "drawer.ts no debe manejar Diccionario");
+});
+
+test("planes: las plantillas predefinidas se renderizan una sola vez, dentro del selector de creación", () => {
+  const view = read("src/features/plans/view.ts");
+  assert.ok(!view.includes("PLAN_TEMPLATES"), "la vista de planes no debe volver a listar las plantillas");
+  assert.ok(!view.includes("data-plan-template-quick"), "sin tarjetas rápidas duplicadas fuera del selector");
+  const sheets = read("src/features/plans/sheets.ts");
+  assert.equal((sheets.match(/PLAN_TEMPLATES\.map\(/g) || []).length, 1, "un único punto de render de plantillas");
+  assert.match(sheets, /data-plan-template=/);
+  assert.match(sheets, /journeyType/);
+});
+
+test("diálogos flotantes: host centrado, esquinas redondeadas y variantes compacta/ancha", () => {
+  const css = read("src/styles/app.css");
+  assert.match(css, /\.bottom-sheet\s*\{[\s\S]*?align-items:\s*center;[\s\S]*?justify-content:\s*center;/);
+  assert.match(css, /\.sheet-panel\s*\{[\s\S]*?border-radius:\s*var\(--shape-2xl\);/);
+  assert.match(css, /\.bottom-sheet\.sheet-compact \.sheet-panel/);
+  assert.match(css, /\.bottom-sheet\.sheet-wide \.sheet-panel/);
+  assert.ok(!css.includes(".sheet-handle"), "sin asa de hoja inferior");
+  assert.ok(!read("index.html").includes("sheet-handle"));
+  assert.match(css, /\.bottom-sheet\.sheet-bottom \.sheet-panel/);
+  assert.match(css, /@keyframes sheet-bottom-in/);
+  assert.ok(read("index.html").includes('id="sheet-ref"'), "chip de referencia en el encabezado de hojas");
+});
+
+test("herramientas por versículo: salida inferior con referencia del versículo y nota con carga inmediata", () => {
+  const tools = read("src/features/tools/index.ts");
+  assert.match(tools, /makeSheetHost\(verseCtx\?\.ref\)/, "comentarios/interlineal/Strong usan la referencia del versículo");
+  assert.match(tools, /makeSheetHost\(reference\)/, "comparar versiones usa la referencia del versículo");
+  assert.match(tools, /size: "bottom", reference: ref/, "la nota y el fallback abren en salida inferior");
+  assert.match(tools, /Cargando nota…/, "la nota abre al instante con estado de carga");
+  assert.match(tools, /\.catch\(\(err\) =>/, "si falla la carga de la nota se muestra error en la hoja");
+  const sheet = read("src/app/sheet.ts");
+  assert.match(sheet, /export type SheetSize = "compact" \| "default" \| "wide" \| "bottom"/);
+  assert.match(sheet, /reference\?: string/);
+  assert.match(sheet, /setSheetReference\(options\.reference\)/);
+  assert.match(sheet, /if \(options\.size === "bottom"\) sheet\.classList\.add\("sheet-bottom"\)/);
+  const reading = read("src/features/reading/index.ts");
+  assert.match(reading, /function revealSelectedVerseTools/, "las herramientas del versículo se mantienen visibles sobre el dock");
+  assert.match(reading, /closest\("\.verse-float"\)\) return/, "pulsar la barra no deselecciona el versículo");
+  const highlights = read("src/features/highlights/index.ts");
+  assert.match(highlights, /suppressClickUntil = 0;\s*\n\s*const textEl = target\.closest/, "un gesto previo no bloquea el siguiente toque");
 });
 
 test("buscador: worker compatible con Vite 6, base URL y error real en consola", () => {

@@ -61,9 +61,7 @@ await step("1. App carga sin errores de consola, BSS y Akira Expanded", async ()
 });
 
 await step("2-4. Lectura: Génesis 1 (31 versículos), navegación y toggle con chips", async () => {
-  await page.click("#home-last-btn");
-  await page.waitForSelector("#bottom-sheet.open [data-nav='genesis']");
-  await page.click("#bottom-sheet.open [data-nav='genesis']");
+  await page.click("#home-resume-btn");
   await page.waitForSelector("#view-lectura.active #verses-container .verse");
   await page.waitForFunction(() => document.querySelectorAll("#verses-container .verse").length === 31);
   const verseNumbers = await page.$$eval("#verses-container .verse .verse-number", (els) => els.map((e) => e.textContent.trim()));
@@ -268,11 +266,7 @@ await step("7. Strong V2: H0430G, g2980, XYZ y H0798 (sin ES), concordancia y sa
 });
 
 await step("8. Buscador «crio»: 30 resultados y salto a Lectura", async () => {
-  await page.click("#read-home-btn");
-  await page.waitForSelector("#view-home.active");
-  await page.click("#home-tools-btn");
-  await page.waitForSelector("#bottom-sheet.open [data-general='buscador']");
-  await page.click("#bottom-sheet [data-general='buscador']");
+  await page.click("#read-search-btn");
   await page.waitForSelector("#view-buscador.active #search-input");
   await page.fill("#search-input", "crio");
   await page.click("#search-btn");
@@ -313,14 +307,22 @@ await step("8c. Drawer y dock flotante: 5 iconos, selector central y cierre con 
   const labels = await page.$$eval(".read-dock .dock-btn", (els) => els.map((e) => e.getAttribute("aria-label")));
   assert.deepEqual(labels, ["Menú de lectura", "Anterior", "Elegir versión, libro y capítulo", "Siguiente", "Lectura inmersiva"]);
   await page.click("#dock-menu");
-  await page.waitForSelector("#bottom-sheet.open [data-reading-tool='notas']");
-  assert.equal(await page.locator("#bottom-sheet.open [data-reading-tool]").count(), 1, "el menú de lectura solo ofrece Notas");
-  await page.click("#bottom-sheet .sheet-close");
-  await page.waitForFunction(() => !document.getElementById("bottom-sheet")?.classList.contains("open"));
+  await page.waitForSelector("#read-tools-menu:not([hidden])");
+  const readTools = await page.$$eval("#read-tools-menu [data-read-tool]", (els) => els.map((e) => e.getAttribute("data-read-tool")));
+  assert.deepEqual(readTools, ["notas", "diccionario"], "el menú de herramientas ofrece Notas y Diccionario");
+  assert.equal(await page.locator("#bottom-sheet.open").count(), 0, "el menú de herramientas no abre la hoja inferior");
+  await page.mouse.click(20, 130);
+  await page.waitForFunction(() => document.getElementById("read-tools-menu")?.hidden === true);
   await page.click("#read-drawer-btn");
   await page.waitForSelector("#drawer-root.open");
   assert.equal(await page.locator("#drawer-root [data-drawer-nav='home']").count(), 1);
   assert.equal(await page.locator("#drawer-root [data-drawer-nav='lectura']").count(), 1);
+  assert.equal(await page.locator("#drawer-root [data-drawer-nav='notas']").count(), 1);
+  assert.equal(await page.locator("#drawer-root [data-drawer-nav='diccionario']").count(), 0);
+  assert.deepEqual(
+    await page.$$eval("#drawer-root .drawer-section-label", (els) => els.map((e) => e.textContent.trim())),
+    ["Navegación principal", "Herramientas"]
+  );
   assert.equal(await page.locator("#drawer-root [data-drawer-action='settings']").count(), 1);
   assert.equal(await page.locator("#drawer-exit").count(), 1);
   await page.keyboard.press("Escape");
@@ -358,7 +360,11 @@ await step("9. Notas: guardar por versículo, chip de versión y vista Notas", a
   await page.click("#bottom-sheet .sheet-close");
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.waitForTimeout(900);
-  await page.click("#home-notes-btn");
+  await page.click('[data-nav-tab="lectura"]');
+  await page.waitForSelector("#view-lectura.active");
+  await page.click("#dock-menu");
+  await page.waitForSelector("#read-tools-menu:not([hidden])");
+  await page.click('#read-tools-menu [data-read-tool="notas"]');
   await page.waitForSelector("#view-vault.active .vault-note-item");
   await page.click("#view-vault [data-vault-tab='verse']");
   const texts = await page.$$eval("#view-vault .vault-note-excerpt", (els) => els.map((e) => e.textContent));
@@ -367,27 +373,20 @@ await step("9. Notas: guardar por versículo, chip de versión y vista Notas", a
 
 await step("10. Apocalipsis 22: botón Siguiente deshabilitado", async () => {
   await page.click("#vault-back-btn");
-  await page.waitForSelector("#view-home.active");
-  await page.click("#home-tools-btn");
-  await page.waitForSelector("#bottom-sheet.open [data-general='buscador']");
-  await page.click("#bottom-sheet [data-general='buscador']");
-  await page.waitForSelector("#view-buscador.active #search-input");
-  await page.click("#search-back-btn");
-  await page.waitForSelector("#view-home.active");
-  await page.click("#hero-read-btn");
   await page.waitForSelector("#view-lectura.active #verses-container .verse");
+  const beforePicker = await page.textContent("#read-subbar");
   await page.click("#dock-selector");
   await page.waitForSelector("#picker-layer [data-picker-tab='book']");
   await page.click("#picker-layer [data-picker-tab='book']");
   await page.waitForSelector("#picker-layer [data-picker-book='66']");
   await page.click("#picker-layer [data-picker-book='66']");
-  await page.waitForFunction(() => /RV1909 · Apocalipsis 1$/.test(document.getElementById("read-subbar")?.textContent || ""));
-  await page.waitForSelector("#view-lectura.active #verses-container .verse");
-  await page.click("#dock-selector");
-  await page.waitForSelector("#picker-layer [data-picker-tab='chapter']");
-  await page.click("#picker-layer [data-picker-tab='chapter']");
   await page.waitForSelector("#picker-layer [data-picker-chapter='22']");
+  assert.equal(await page.locator("#picker-layer [data-picker-chapter]").count(), 22, "Apocalipsis tiene 22 capítulos");
+  assert.equal(await page.textContent("#read-subbar"), beforePicker, "elegir libro no navega automáticamente");
   await page.click("#picker-layer [data-picker-chapter='22']");
+  assert.equal(await page.textContent("#read-subbar"), beforePicker, "elegir capítulo no navega hasta confirmar");
+  assert.equal(await page.isEnabled("#picker-layer [data-picker-confirm]"), true);
+  await page.click("#picker-layer [data-picker-confirm]");
   await page.waitForFunction(() => /RV1909 · Apocalipsis 22$/.test(document.getElementById("read-subbar")?.textContent || ""));
   await page.waitForSelector("#view-lectura.active #verses-container .verse");
   assert.equal(await page.locator("#verses-container .verse").count(), 21);

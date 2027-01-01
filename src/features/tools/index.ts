@@ -57,37 +57,57 @@ function onNoteInput(e: Event): void {
   saveNote(segmentId, (ta as HTMLTextAreaElement).value, verseNoteContext(segmentId));
 }
 
-/** Hoja Nota del versículo con chip Compartida / Solo <versión>. */
+/** Salida inferior de la nota del versículo con chip Compartida / Solo <versión>. */
 function openVerseNoteSheet(segmentId: string, prefer: "shared" | "specific" | null = null): void {
   const ref = refForSegment(segmentId);
+  const title = `Nota${ref ? ` — ${ref}` : ""}`;
+  const options = { size: "bottom" as const, reference: ref };
+  const handlers = { click: onToolSheetClick, input: onNoteInput };
+  openSheetView(
+    title,
+    `<div class="sheet-state"><p class="sheet-placeholder">Cargando nota…</p></div>`,
+    handlers,
+    options
+  );
   const tokenBefore = getSheetToken();
-  void ensureVaultLoaded().then(() => {
-    if (getSheetToken() !== tokenBefore) return;
-    const ctx = verseNoteContext(segmentId);
-    const { shared, specific } = getVerseNotes(segmentId, ctx);
-    const versionId = ctx.versionId || "RV1909";
-    const active: "shared" | "specific" =
-      prefer === "shared" ? "shared" : prefer === "specific" ? (specific ? "specific" : "shared") : specific ? "specific" : "shared";
-    const note = active === "specific" ? specific : shared;
-    const chip = (mode: "shared" | "specific", label: string) =>
-      `<button type="button" class="chip note-scope${active === mode ? " active" : ""}" data-note-mode="${mode}" aria-pressed="${
-        active === mode ? "true" : "false"
-      }">${escapeHtml(label)}</button>`;
-    const html = `<div class="verse-note">
-      <button type="button" class="lex-back" data-action="back">${icon("arrow_back", { size: 18 })}<span>Volver</span></button>
-      <div class="note-scope-row" role="group" aria-label="Alcance de la nota">${chip("shared", "Compartida")}${chip(
-        "specific",
-        `Solo ${versionId}`
-      )}</div>
-      <textarea class="note-input" data-segment-id="${escapeHtml(segmentId)}" placeholder="Escribe una nota...">${escapeHtml(
-        note?.bodyMd || ""
-      )}</textarea>
-      <div class="note-tool-actions">
-        <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notas</button>
-      </div>
-    </div>`;
-    openSheetView(`Nota${ref ? ` — ${ref}` : ""}`, html, { click: onToolSheetClick, input: onNoteInput });
-  });
+  void ensureVaultLoaded()
+    .then(() => {
+      if (getSheetToken() !== tokenBefore) return;
+      const ctx = verseNoteContext(segmentId);
+      const { shared, specific } = getVerseNotes(segmentId, ctx);
+      const versionId = ctx.versionId || "RV1909";
+      const active: "shared" | "specific" =
+        prefer === "shared" ? "shared" : prefer === "specific" ? (specific ? "specific" : "shared") : specific ? "specific" : "shared";
+      const note = active === "specific" ? specific : shared;
+      const chip = (mode: "shared" | "specific", label: string) =>
+        `<button type="button" class="chip note-scope${active === mode ? " active" : ""}" data-note-mode="${mode}" aria-pressed="${
+          active === mode ? "true" : "false"
+        }">${escapeHtml(label)}</button>`;
+      const html = `<div class="verse-note">
+        <button type="button" class="lex-back" data-action="back">${icon("arrow_back", { size: 18 })}<span>Volver</span></button>
+        <div class="note-scope-row" role="group" aria-label="Alcance de la nota">${chip("shared", "Compartida")}${chip(
+          "specific",
+          `Solo ${versionId}`
+        )}</div>
+        <textarea class="note-input" data-segment-id="${escapeHtml(segmentId)}" placeholder="Escribe una nota...">${escapeHtml(
+          note?.bodyMd || ""
+        )}</textarea>
+        <div class="note-tool-actions">
+          <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notas</button>
+        </div>
+      </div>`;
+      openSheetView(title, html, handlers, options);
+    })
+    .catch((err) => {
+      console.error(err);
+      if (getSheetToken() !== tokenBefore) return;
+      openSheetView(
+        title,
+        `<div class="sheet-state sheet-error"><p>No se pudo cargar la nota.</p></div>`,
+        handlers,
+        options
+      );
+    });
 }
 
 /** Cambia entre nota compartida y específica: crea la contraparte, nunca borra la otra. */
@@ -137,7 +157,7 @@ function openTool(toolId: string, segmentId: string): void {
     seg && state.selectedBookFile && state.selectedChapter !== null
       ? { bookFile: state.selectedBookFile, chapter: state.selectedChapter, verse: seg.number, ref: seg.ref }
       : null;
-  const host = makeSheetHost();
+  const host = makeSheetHost(verseCtx?.ref);
 
   if (verseCtx && toolId === "comentarios") {
     void openCommentariesSheet(host, verseCtx);
@@ -155,10 +175,15 @@ function openTool(toolId: string, segmentId: string): void {
   const tool = toolById(toolId);
   if (!tool) return;
   const ref = refForSegment(segmentId);
-  openSheetView(`${tool.label}${ref ? ` — ${ref}` : ""}`, tool.render(segmentId), {
-    click: onToolSheetClick,
-    input: onNoteInput,
-  });
+  openSheetView(
+    `${tool.label}${ref ? ` — ${ref}` : ""}`,
+    tool.render(segmentId),
+    {
+      click: onToolSheetClick,
+      input: onNoteInput,
+    },
+    { size: "bottom", reference: ref }
+  );
 }
 
 /** Abre el comparador con el capítulo visible en Lectura. */
@@ -166,13 +191,16 @@ function openCompareFromSelection(): void {
   if (!state.selectedBookFile || state.selectedChapter === null) {
     openSheetView(
       "Comparar versiones",
-      `<p class="sheet-placeholder">Abre un capítulo en Lectura para comparar versiones.</p>`
+      `<p class="sheet-placeholder">Abre un capítulo en Lectura para comparar versiones.</p>`,
+      undefined,
+      { size: "compact" }
     );
     return;
   }
   const ref = `${bookEntry(state.selectedBookFile)?.bookName || "Capítulo"} ${state.selectedChapter}`;
+  const reference = (state.selectedSegmentId ? refForSegment(state.selectedSegmentId) : "") || ref;
   void openCompareSheet(
-    makeSheetHost(),
+    makeSheetHost(reference),
     { bookFile: state.selectedBookFile, chapter: state.selectedChapter, ref },
     state.currentVersionId
   );
@@ -215,7 +243,8 @@ function openToolsSheet(source: "home" | "reading"): void {
         const tool = getGlobalTools().find((t) => t.key === key);
         tool?.open();
       },
-    }
+    },
+    { size: "compact" }
   );
 }
 

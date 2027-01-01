@@ -13,7 +13,14 @@ import { runAction } from "./registry.ts";
 import { bumpSheetToken, state } from "./state.ts";
 import { FocusReturnStack, nextFocusIndex } from "../core/focusTrap.ts";
 
-/** Host único de la hoja inferior (bottom sheet): abrir, cerrar y chrome común. */
+/** Host único de los menús y diálogos flotantes: abrir, cerrar y chrome común. */
+
+export type SheetSize = "compact" | "default" | "wide" | "bottom";
+
+export interface SheetOptions {
+  size?: SheetSize;
+  reference?: string;
+}
 
 export interface SheetHandlers {
   click?: (e: MouseEvent) => void;
@@ -73,7 +80,20 @@ export function getSheetToken(): number {
   return state.sheetToken;
 }
 
-export function openSheetView(title: string, html: string, handlers?: SheetHandlers): void {
+function setSheetReference(reference?: string): void {
+  const refEl = byId("sheet-ref");
+  if (!refEl) return;
+  const text = String(reference || "").trim();
+  refEl.textContent = text;
+  refEl.hidden = !text;
+}
+
+export function openSheetView(
+  title: string,
+  html: string,
+  handlers?: SheetHandlers,
+  options: SheetOptions = {}
+): void {
   const sheet = byId("bottom-sheet");
   const titleEl = byId("sheet-title");
   const body = byId("sheet-body");
@@ -87,7 +107,11 @@ export function openSheetView(title: string, html: string, handlers?: SheetHandl
   body.onclick = handlers?.click ?? null;
   body.oninput = handlers?.input ?? null;
   body.onkeydown = handlers?.keydown ?? null;
-  sheet.classList.remove("sheet-full");
+  sheet.classList.remove("sheet-full", "sheet-compact", "sheet-wide", "sheet-bottom");
+  if (options.size === "compact") sheet.classList.add("sheet-compact");
+  else if (options.size === "wide") sheet.classList.add("sheet-wide");
+  else if (options.size === "bottom") sheet.classList.add("sheet-bottom");
+  setSheetReference(options.reference);
   sheet.classList.add("open");
   sheet.setAttribute("aria-hidden", "false");
   sheet.querySelector<HTMLElement>('[role="dialog"]')?.setAttribute("aria-modal", "true");
@@ -113,8 +137,9 @@ export function closeSheet(): void {
     });
   void flushVault();
   if (!sheet) return;
-  sheet.classList.remove("sheet-full");
+  sheet.classList.remove("sheet-full", "sheet-compact", "sheet-wide", "sheet-bottom");
   sheet.classList.remove("open");
+  setSheetReference();
   if (wasOpen) restoreTrigger(sheet);
   sheet.setAttribute("aria-hidden", "true");
   if (!isReplayingBack()) closeLayerFromUi("sheet");
@@ -131,7 +156,8 @@ function showPassageUnavailable(): void {
       click: (e) => {
         if ((e.target as Element).closest("[data-action='close']")) closeSheet();
       },
-    }
+    },
+    { size: "compact" }
   );
 }
 
@@ -151,10 +177,12 @@ async function openVerseFromConcordance(file: string, chapter: number, verse: nu
 }
 
 /** Host que reciben las hojas de herramientas para pintar su contenido y navegar. */
-export function makeSheetHost(): SheetHost {
+export function makeSheetHost(reference?: string): SheetHost {
+  const ref = String(reference || "").trim();
+  const options: SheetOptions = ref ? { size: "bottom", reference: ref } : { size: "wide" };
   return {
     setSheet: (title, html, handler) => {
-      openSheetView(title, html, { click: (e) => handler(e) });
+      openSheetView(title, html, { click: (e) => handler(e) }, options);
       return getSheetToken();
     },
     token: () => getSheetToken(),

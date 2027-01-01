@@ -134,14 +134,24 @@ await check("comentarios UI: build con bloques agrupados, autor H2 y traducción
   assert.match(css, /\.comm-fragment-subtitle/);
 });
 
-await check("Chat IA se anuncia como «Próximamente» sin simular conversación", async () => {
+await check("Inicio limpio: sin «Más herramientas», recomendaciones IA ni «Próximamente»", async () => {
   const html = await getText("/");
   const js = await getText(html.match(/\/assets\/index-[^"]+\.js/)[0]);
-  assert.match(html, /soon-badge[^>]*>Próximamente</);
-  assert.match(html, /Chat IA \(Próximamente\)/);
-  assert.match(js, /El Chat IA estará disponible cuando se conecte la API\./);
-  assert.match(js, /Traducción automática no revisada/);
+  for (const removed of [
+    "Más herramientas",
+    "Textos recomendados con IA",
+    "Chat IA",
+    "Próximamente",
+    "home-secondary",
+    "home-plan-section",
+    "home-tools-btn",
+    "home-chat-btn",
+  ]) {
+    assert.ok(!html.includes(removed), `index.html no debe incluir ${removed}`);
+  }
+  assert.ok(!js.includes("Textos recomendados con IA"), "sin recomendaciones IA en el bundle");
   assert.ok(!js.includes("chat-input"), "sin formulario de chat simulado");
+  assert.match(js, /Traducción automática no revisada/);
 });
 
 await check("referencias cruzadas Génesis 1:1 y Juan 3:16", async () => {

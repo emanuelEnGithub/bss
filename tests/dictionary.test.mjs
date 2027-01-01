@@ -380,15 +380,23 @@ test("integración UI: Recursos → Diccionario bíblico y acción contextual de
   assert.match(modules, /registerDictionary\(\)/);
   const feature = read("src/features/dictionary/index.ts");
   assert.match(feature, /registerAction\("dictionary:lookupWord"/);
-  assert.match(feature, /data-drawer-nav", "diccionario"/);
-  assert.match(feature, /textContent = "Recursos"/);
+  assert.doesNotMatch(feature, /data-drawer-nav/, "el diccionario ya no se inyecta en el drawer");
+  assert.doesNotMatch(feature, /injectDrawerEntry/);
   assert.match(feature, /Diccionario bíblico/);
   assert.match(feature, /loadDictionaryArticle/);
   assert.match(feature, /reading:open/);
   assert.match(feature, /Atribución y licencia/);
   assert.match(feature, /CC BY-SA 4\.0|license\.name/);
+  const html = read("index.html");
+  assert.match(html, /Navegación principal/);
+  assert.match(html, /Herramientas/);
+  assert.match(html, /data-drawer-nav="notas"/);
+  assert.doesNotMatch(html, /data-drawer-nav="diccionario"/, "el drawer no muestra Diccionario");
   const drawer = read("src/ui/drawer.ts");
-  assert.match(drawer, /diccionario/);
+  assert.match(drawer, /to === "notas"[\s\S]*?vault:open/);
+  assert.doesNotMatch(drawer, /diccionario/);
+  const appCss = read("src/styles/app.css");
+  assert.match(appCss, /\.drawer-section-label/);
   const highlights = read("src/features/highlights/index.ts");
   assert.match(highlights, /data-hl="dictionary"/);
   assert.match(highlights, /isSingleWordSelection\(selectedText\(selection\)\)/);
@@ -401,7 +409,6 @@ test("integración UI: Recursos → Diccionario bíblico y acción contextual de
   const css = read("src/features/dictionary/styles.css");
   assert.match(css, /\.view-diccionario/);
   assert.match(css, /\.dict-bref/);
-  assert.match(css, /\.drawer-section-label/);
 });
 
 test("rendimiento: carga del índice y 41 búsquedas locales rápidas y offline", () => {

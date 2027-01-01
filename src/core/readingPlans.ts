@@ -130,6 +130,7 @@ export interface PlanTemplate {
   name: string;
   description: string;
   durationDays: number;
+  journeyType: string;
   build: (books: BookLike[], startDate: string) => PlanPassageInput[];
 }
 
@@ -488,6 +489,7 @@ function templateFromBooks(
   name: string,
   description: string,
   durationDays: number,
+  journeyType: string,
   files: string[]
 ): PlanTemplate {
   return {
@@ -495,6 +497,7 @@ function templateFromBooks(
     name,
     description,
     durationDays,
+    journeyType,
     build: (books) => distributeByDay(chaptersOfBooks(books, files), durationDays),
   };
 }
@@ -508,6 +511,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     "Evangelios en 30 días",
     "Mateo, Marcos, Lucas y Juan repartidos a lo largo de 30 días.",
     30,
+    "Recorrido por los Evangelios",
     EVANGELIOS_FILES
   ),
   templateFromBooks(
@@ -515,6 +519,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     "Salmos en 30 días",
     "Los 150 salmos en cinco lecturas diarias durante un mes.",
     30,
+    "Recorrido por los Salmos",
     ["19"]
   ),
   templateFromBooks(
@@ -522,6 +527,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     "Proverbios en 31 días",
     "Un proverbio al día durante un mes.",
     31,
+    "Recorrido por Proverbios",
     ["20"]
   ),
   {
@@ -529,6 +535,7 @@ export const PLAN_TEMPLATES: PlanTemplate[] = [
     name: "Biblia en un año",
     description: "Los 66 libros de la Biblia repartidos en 365 días.",
     durationDays: 365,
+    journeyType: "Recorrido completo",
     build: (books) => {
       const ordered = [...books].sort((a, b) => a.file.localeCompare(b.file, "en", { numeric: true }));
       const files = ordered.map((b) => b.file);

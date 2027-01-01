@@ -18,7 +18,6 @@ import {
   formatMonthLabel,
   getPlanProgress,
   nextReading,
-  PLAN_TEMPLATES,
   todayKey,
   type MonthView,
   type ReadingPlan,
@@ -261,7 +260,7 @@ function renderListView(): string {
     sections.push(`<section class="plans-empty m3-card">
       <div class="plans-empty-ico">${icon("event_note", { size: 30 })}</div>
       <h3>Aún no tienes planes de lectura</h3>
-      <p>Crea un plan con una plantilla o programa tus propias lecturas por día y sigue tu progreso.</p>
+      <p>Elige una plantilla predefinida o crea un plan personalizado con tus propias lecturas y sigue tu progreso.</p>
       <button type="button" class="m3-btn btn-filled plan-empty-cta" data-plan-action="new">${icon("add", { size: 18 })}<span>Crear plan de lectura</span></button>
     </section>`);
   }
@@ -280,13 +279,6 @@ function renderListView(): string {
       .map((p) => planCardHtml(p, items, today))
       .join("")}</div></section>`);
   }
-  sections.push(`<section class="plans-section"><h3 class="plans-section-title">Plantillas</h3><div class="plans-templates">${PLAN_TEMPLATES.map(
-    (t) => `<button type="button" class="plan-template-card" data-plan-template-quick="${escapeHtml(t.id)}" aria-label="Crear plan con la plantilla ${escapeHtml(t.name)}">
-      <span class="plan-template-name">${escapeHtml(t.name)}</span>
-      <span class="plan-template-desc">${escapeHtml(t.description)}</span>
-      <span class="plan-template-meta">${t.durationDays} días</span>
-    </button>`
-  ).join("")}</div></section>`);
   return sections.join("");
 }
 
@@ -487,11 +479,6 @@ function onScrollClick(e: MouseEvent): void {
   if (openBtn) {
     const id = openBtn.getAttribute("data-plan-open") || "";
     if (getPlan(id)) openDetail(id, "readings");
-    return;
-  }
-  const quick = target.closest<HTMLElement>("[data-plan-template-quick]");
-  if (quick) {
-    void openCreatePlanSheet({ templateId: quick.getAttribute("data-plan-template-quick") || undefined });
     return;
   }
   const sectionBtn = target.closest<HTMLElement>("[data-plan-section]");

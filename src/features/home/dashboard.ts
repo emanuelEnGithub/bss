@@ -93,7 +93,9 @@ export function openListenSheet(): void {
       <span class="soon-badge">Próximamente</span>
       <p class="sheet-placeholder">La reproducción de audio bíblico aún no está disponible en esta versión.</p>
       <p class="sheet-placeholder">No hay un módulo de audio conectado todavía; cuando exista, este acceso abrirá el reproductor.</p>
-    </div>`
+    </div>`,
+    undefined,
+    { size: "compact" }
   );
 }
 
@@ -101,8 +103,8 @@ export function initDashboard(): void {
   byId("home-listen-btn")?.addEventListener("click", () => openListenSheet());
   byId("home-resume-btn")?.addEventListener("click", () => resumeReading());
   byId("streak-expand-btn")?.addEventListener("click", () => {
-    if (hasAction("resources:openStats")) runAction("resources:openStats");
-    else showView("recursos");
+    if (hasAction("stats:open")) runAction("stats:open");
+    else showView("stats");
   });
   const expand = byId("streak-expand-btn");
   if (expand) expand.innerHTML = icon("open_in_new", { size: 20 });

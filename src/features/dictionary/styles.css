@@ -416,16 +416,6 @@
   cursor: pointer;
 }
 
-/* Etiqueta de sección en la barra lateral (Recursos). */
-.drawer-section-label {
-  margin: 10px 12px 4px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--md-on-surface-variant);
-}
-
 /* Botón contextual del MAS (una sola palabra). */
 #mas-bar .mas-dict {
   width: auto;
