@@ -54,11 +54,16 @@ import {
   type BibleRefFields,
 } from "./bible.ts";
 import { copyBlockToClipboard, getBlockClipboard, hasBlockClipboard } from "./blockClipboard.ts";
-import { OTHER_BLOCK_GROUPS, renderBlockHtml } from "./blocksView.ts";
+import { OTHER_BLOCK_GROUPS, renderBlockHtml, renderReadOnlyBlockHtml } from "./blocksView.ts";
 import { closeAllLayers, openMenu, showToast } from "./dialogs.ts";
 import { autoGrow, escAttr } from "./dom.ts";
 import { nbIcon } from "./icons.ts";
-import { applyRichMarkdown } from "./richMarkdown.ts";
+import {
+  createLiveMarkdownEditor,
+  markdownLinesToHtml,
+  richHtmlToMarkdownLines,
+  type LiveMarkdownEditor,
+} from "./richMarkdown.ts";
 import { openCommentaryPicker, openStrongPicker } from "./studyPickers.ts";
 
 export interface NotebookEditorHost {
@@ -108,6 +113,8 @@ export async function mountNotebookEditor(
   let pendingImageBlockId: string | null = null;
   let lastErrorShown = "";
   let saveState: NotebookSaveState = getNotebookSaveState();
+  let readingMode = false;
+  const richEditors = new Map<string, LiveMarkdownEditor>();
 
   const snapshot = (): Snapshot => ({
     title: doc.title,
@@ -137,6 +144,10 @@ export async function mountNotebookEditor(
         <button type="button" class="nb-iconbtn" data-nb-action="undo" aria-label="Deshacer" title="Deshacer" disabled>${nbIcon("undo", 21)}</button>
         <button type="button" class="nb-iconbtn" data-nb-action="redo" aria-label="Rehacer" title="Rehacer" disabled>${nbIcon("redo", 21)}</button>
         <button type="button" class="nb-iconbtn" data-nb-action="save" aria-label="Guardar" title="Guardar ahora">${nbIcon("save", 21)}</button>
+        <button type="button" class="nb-read-toggle" data-nb-action="toggle-read" aria-label="Modo lectura" title="Modo lectura" aria-pressed="false">${nbIcon(
+          "eye",
+          17
+        )}<span>Leer</span></button>
       </div>
     </header>
     <div class="nb-editor-scroll" id="nb-editor-scroll">
@@ -314,7 +325,101 @@ export async function mountNotebookEditor(
     });
   };
 
+  const destroyRichEditors = () => {
+    for (const editor of richEditors.values()) {
+      try {
+        editor.sync();
+      } catch {
+        /* ignora */
+      }
+      editor.destroy();
+    }
+    richEditors.clear();
+  };
+
+  const syncRichEditors = () => {
+    for (const editor of richEditors.values()) {
+      try {
+        editor.sync();
+      } catch {
+        /* ignora */
+      }
+    }
+  };
+
+  const initRichEditors = () => {
+    blocksEl.querySelectorAll<HTMLElement>(".nb-richtext").forEach((el) => {
+      const blockId = el.getAttribute("data-block-id") || "";
+      const block = findBlock(blockId) as RichTextBlock | undefined;
+      if (!block || block.type !== "richText") return;
+      const value = richHtmlToMarkdownLines(block.html).join("\n");
+      const editor = createLiveMarkdownEditor(el, {
+        value,
+        placeholder: "Escribe algo…",
+        spellcheck: true,
+        ariaLabel: "Texto",
+        onBeforeChange: (structural) => pushHistory(structural ? undefined : `rich:${blockId}`),
+        onChange: (md) => {
+          const current = findBlock(blockId) as RichTextBlock | undefined;
+          if (!current || current.type !== "richText") return;
+          const html = sanitizeRichHtml(markdownLinesToHtml(md.split("\n")));
+          if (current.html === html) return;
+          current.html = html;
+          scheduleSave();
+        },
+        onSelectionChange: () => {
+          const wrapper = el.closest<HTMLElement>(".nb-block");
+          if (wrapper) updateFormatState(wrapper);
+        },
+        onUndo: () => undo(),
+        onRedo: () => redo(),
+      });
+      richEditors.set(blockId, editor);
+    });
+  };
+
+  const updateReadToggleUi = () => {
+    const btn = root.querySelector<HTMLButtonElement>('[data-nb-action="toggle-read"]');
+    if (!btn) return;
+    btn.setAttribute("aria-pressed", readingMode ? "true" : "false");
+    const aria = readingMode ? "Volver a edición" : "Modo lectura";
+    btn.setAttribute("aria-label", aria);
+    btn.title = aria;
+    btn.innerHTML = `${nbIcon(readingMode ? "edit" : "eye", 17)}<span>${readingMode ? "Editar" : "Leer"}</span>`;
+  };
+
+  const setReadingMode = (on: boolean) => {
+    if (readingMode === on) return;
+    const top = scrollEl.scrollTop;
+    if (on) syncRichEditors();
+    readingMode = on;
+    root.classList.toggle("is-reading", readingMode);
+    const toolbarWrap = root.querySelector<HTMLElement>(".nb-toolbar-wrap");
+    if (toolbarWrap) toolbarWrap.hidden = readingMode;
+    updateReadToggleUi();
+    renderBlocks();
+    scrollEl.scrollTop = top;
+    requestAnimationFrame(() => {
+      if (!disposed && readingMode === on) scrollEl.scrollTop = top;
+    });
+  };
+
   const renderBlocks = () => {
+    destroyRichEditors();
+    if (readingMode) {
+      const html = doc.blocks
+        .map((block) => renderReadOnlyBlockHtml(block))
+        .filter(Boolean)
+        .join("");
+      blocksEl.innerHTML =
+        html ||
+        `<div class="nb-editor-empty nb-read-empty">
+        <p class="nb-empty-title">Nada que leer todavía</p>
+        <p class="nb-empty-text">Este cuaderno aún no tiene contenido. Vuelve a edición para añadir bloques.</p>
+      </div>`;
+      updateHistoryUi();
+      return;
+    }
     if (!doc.blocks.length) {
       blocksEl.innerHTML = `<div class="nb-editor-empty">
         <div class="nb-empty-ico">${nbIcon("addBlock", 26)}</div>
@@ -326,12 +431,21 @@ export async function mountNotebookEditor(
     }
     blocksEl.innerHTML = doc.blocks.map((block) => renderBlockHtml(block)).join("");
     blocksEl.querySelectorAll<HTMLTextAreaElement>("textarea").forEach((ta) => autoGrow(ta));
+    initRichEditors();
     setActiveBlockClass();
     updateHistoryUi();
   };
 
   const focusEditable = (el: HTMLElement | null) => {
     if (!el) return;
+    if (el.classList.contains("nb-richtext")) {
+      const blockId = el.getAttribute("data-block-id") || "";
+      const editor = richEditors.get(blockId);
+      if (editor) {
+        editor.focus();
+        return;
+      }
+    }
     try {
       el.focus({ preventScroll: false });
       if (el instanceof HTMLTextAreaElement || el instanceof HTMLInputElement) {
@@ -879,42 +993,21 @@ export async function mountNotebookEditor(
 
   /* ---------- Formato de texto enriquecido ---------- */
 
-  const syncRich = (el: HTMLElement, blockId: string) => {
-    const block = findBlock(blockId) as RichTextBlock | undefined;
-    if (!block || block.type !== "richText") return;
-    block.html = el.innerHTML;
-    scheduleSave();
-  };
-
   const applyFormat = (cmd: string, blockEl2: HTMLElement) => {
-    const rich = blockEl2.querySelector<HTMLElement>(".nb-richtext");
-    if (!rich) return;
     const blockId = blockEl2.dataset.blockId || "";
-    const block = findBlock(blockId) as RichTextBlock | undefined;
-    if (!block) return;
-    pushHistory(`rich:${blockId}`);
-    rich.focus();
-    try {
-      document.execCommand("styleWithCSS", false, "false");
-      document.execCommand(cmd, false);
-    } catch {
-      /* ignora si el navegador no soporta el comando */
-    }
-    syncRich(rich, blockId);
+    const editor = richEditors.get(blockId);
+    if (!editor) return;
+    editor.applyCommand(cmd);
     updateFormatState(blockEl2);
   };
 
   const updateFormatState = (blockEl2: HTMLElement) => {
-    const rich = blockEl2.querySelector<HTMLElement>(".nb-richtext");
-    if (!rich) return;
+    const blockId = blockEl2.dataset.blockId || "";
+    const editor = richEditors.get(blockId);
+    const state = editor ? editor.getFormatState() : {};
     blockEl2.querySelectorAll<HTMLElement>("[data-nb-format]").forEach((btn) => {
       const cmd = btn.getAttribute("data-nb-format") || "";
-      let active = false;
-      try {
-        if (cmd !== "removeFormat") active = document.queryCommandState(cmd);
-      } catch {
-        active = false;
-      }
+      const active = cmd !== "removeFormat" && Boolean(state[cmd]);
       btn.classList.toggle("is-active", active);
       btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
@@ -940,6 +1033,8 @@ export async function mountNotebookEditor(
         redo();
       } else if (action === "save") {
         void manualSave();
+      } else if (action === "toggle-read") {
+        setReadingMode(!readingMode);
       }
       return;
     }
@@ -1113,6 +1208,7 @@ export async function mountNotebookEditor(
 
   root.addEventListener("input", (e) => {
     const target = e.target as HTMLElement;
+    if (target.closest?.(".nb-richtext")) return;
     if (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) {
       const field = target.getAttribute("data-nb-field");
       const blockId = target.getAttribute("data-block-id");
@@ -1152,12 +1248,6 @@ export async function mountNotebookEditor(
         return;
       }
     }
-    if (target.classList?.contains("nb-richtext")) {
-      const blockId = target.getAttribute("data-block-id") || "";
-      pushHistory(`rich:${blockId}`);
-      applyRichMarkdown(target);
-      syncRich(target, blockId);
-    }
   });
 
   root.addEventListener("change", (e) => {
@@ -1184,22 +1274,6 @@ export async function mountNotebookEditor(
     }
   });
 
-  root.addEventListener("paste", (e) => {
-    const target = e.target as HTMLElement;
-    if (!target.classList?.contains("nb-richtext")) return;
-    e.preventDefault();
-    const text = e.clipboardData?.getData("text/plain") || "";
-    if (!text) return;
-    try {
-      document.execCommand("insertText", false, text);
-    } catch {
-      /* ignora */
-    }
-    applyRichMarkdown(target);
-    const blockId = target.getAttribute("data-block-id") || "";
-    syncRich(target, blockId);
-  });
-
   root.addEventListener("focusin", (e) => {
     const target = e.target as HTMLElement;
     const block = target.closest<HTMLElement>(".nb-block");
@@ -1221,18 +1295,6 @@ export async function mountNotebookEditor(
     const target = e.target as HTMLElement;
     if (target.classList?.contains("nb-richtext")) {
       const block = target.closest<HTMLElement>(".nb-block");
-      const blockId = block?.dataset.blockId || "";
-      const blockData = findBlock(blockId) as RichTextBlock | undefined;
-      if (blockData && blockData.type === "richText") {
-        applyRichMarkdown(target, { finalize: true });
-        if (!target.textContent?.trim()) target.innerHTML = "";
-        const clean = sanitizeRichHtml(target.innerHTML);
-        if (clean !== target.innerHTML) target.innerHTML = clean;
-        if (blockData.html !== clean) {
-          blockData.html = clean;
-          scheduleSave();
-        }
-      }
       window.setTimeout(() => {
         if (block && !block.contains(document.activeElement)) {
           const bar = block.querySelector<HTMLElement>("[data-nb-format-bar]");
@@ -1245,6 +1307,11 @@ export async function mountNotebookEditor(
   root.addEventListener("keydown", (e) => {
     const target = e.target as HTMLElement;
     const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "Escape" && readingMode) {
+      e.preventDefault();
+      setReadingMode(false);
+      return;
+    }
     if (mod && e.key.toLowerCase() === "s") {
       e.preventDefault();
       void manualSave();
@@ -1265,99 +1332,6 @@ export async function mountNotebookEditor(
         redo();
       }
       return;
-    }
-    if (target.classList?.contains("nb-richtext") && e.key === "Enter" && !e.shiftKey) {
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
-        const startEl =
-          range.startContainer.nodeType === Node.ELEMENT_NODE
-            ? (range.startContainer as HTMLElement)
-            : range.startContainer.parentElement;
-        const blockId = target.getAttribute("data-block-id") || "";
-        const li = startEl?.closest("li");
-        if (li && target.contains(li)) {
-          e.preventDefault();
-          pushHistory(`rich:${blockId}`);
-          const placeCaret = (el: HTMLElement, atEnd: boolean) => {
-            const nextRange = document.createRange();
-            nextRange.selectNodeContents(el);
-            nextRange.collapse(!atEnd);
-            sel.removeAllRanges();
-            sel.addRange(nextRange);
-            target.focus();
-          };
-          if (!(li.textContent || "").trim()) {
-            const list = li.parentElement;
-            const prev = li.previousElementSibling as HTMLElement | null;
-            if (list && list.children.length > 1) {
-              li.remove();
-              if (prev) placeCaret(prev, true);
-            } else {
-              const div = document.createElement("div");
-              div.appendChild(document.createElement("br"));
-              list?.replaceWith(div);
-              placeCaret(div, false);
-            }
-          } else {
-            const next = document.createElement("li");
-            next.appendChild(document.createElement("br"));
-            li.insertAdjacentElement("afterend", next);
-            placeCaret(next, false);
-          }
-          syncRich(target, blockId);
-          return;
-        }
-        const heading = startEl?.closest("h1, h2, h3");
-        if (heading && target.contains(heading)) {
-          e.preventDefault();
-          pushHistory(`rich:${blockId}`);
-          const div = document.createElement("div");
-          div.appendChild(document.createElement("br"));
-          if (!(heading.textContent || "").trim()) heading.replaceWith(div);
-          else heading.insertAdjacentElement("afterend", div);
-          const nextRange = document.createRange();
-          nextRange.selectNodeContents(div);
-          nextRange.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(nextRange);
-          target.focus();
-          syncRich(target, blockId);
-          return;
-        }
-        let lineNode: Node | null = range.startContainer;
-        if (lineNode === target) {
-          lineNode = target.childNodes[range.startOffset] || null;
-        } else {
-          while (lineNode && lineNode.parentNode !== target) lineNode = lineNode.parentNode;
-        }
-        if (lineNode && lineNode.parentNode === target) {
-          const pre = range.cloneRange();
-          pre.selectNodeContents(lineNode);
-          try {
-            pre.setEnd(range.startContainer, range.startOffset);
-          } catch {
-            /* ignora */
-          }
-          const before = pre.toString().length;
-          const total = (lineNode.textContent || "").length;
-          if (before >= total) {
-            e.preventDefault();
-            pushHistory(`rich:${blockId}`);
-            const div = document.createElement("div");
-            div.appendChild(document.createElement("br"));
-            lineNode.parentNode.insertBefore(div, lineNode.nextSibling);
-            const nextRange = document.createRange();
-            nextRange.selectNodeContents(div);
-            nextRange.collapse(true);
-            sel.removeAllRanges();
-            sel.addRange(nextRange);
-            target.focus();
-            syncRich(target, blockId);
-            return;
-          }
-        }
-      }
     }
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
       const field = target.getAttribute("data-nb-field");
@@ -1519,8 +1493,10 @@ export async function mountNotebookEditor(
 
   const dispose = async (): Promise<void> => {
     if (disposed) return;
+    syncRichEditors();
     await flush();
     disposed = true;
+    destroyRichEditors();
     unsubSave();
   };
 

@@ -87,9 +87,11 @@ const ALLOWED_RICH_TAGS = new Set([
   "mark",
   "span",
   "blockquote",
+  "code",
+  "hr",
 ]);
 
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text
     .replace(/&nbsp;/gi, " ")
     .replace(/&lt;/gi, "<")
@@ -114,18 +116,19 @@ function decodeEntities(text: string): string {
  */
 export function sanitizeRichHtml(html: string): string {
   const input = String(html ?? "");
+  const escapeText = (value: string): string => escapeHtml(decodeEntities(value));
   let out = "";
   let i = 0;
   while (i < input.length) {
     const lt = input.indexOf("<", i);
     if (lt < 0) {
-      out += escapeHtml(input.slice(i));
+      out += escapeText(input.slice(i));
       break;
     }
-    if (lt > i) out += escapeHtml(input.slice(i, lt));
+    if (lt > i) out += escapeText(input.slice(i, lt));
     const gt = input.indexOf(">", lt + 1);
     if (gt < 0) {
-      out += escapeHtml(input.slice(lt));
+      out += escapeText(input.slice(lt));
       break;
     }
     const rawTag = input.slice(lt + 1, gt).trim();
@@ -146,21 +149,37 @@ export function sanitizeRichHtml(html: string): string {
     }
     if (!ALLOWED_RICH_TAGS.has(tag)) continue;
     if (closing) {
-      if (tag !== "br") out += `</${tag}>`;
+      if (tag !== "br" && tag !== "hr") out += `</${tag}>`;
       continue;
     }
     if (tag === "br") {
       out += "<br>";
       continue;
     }
+    if (tag === "hr") {
+      out += "<hr>";
+      continue;
+    }
     if (tag === "a") {
       const hrefMatch = body.match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-      const href = (hrefMatch ? hrefMatch[1] ?? hrefMatch[2] ?? "" : "").trim();
+      const href = decodeEntities(hrefMatch ? hrefMatch[1] ?? hrefMatch[2] ?? "" : "").trim();
       if (/^(https?:|mailto:)/i.test(href)) {
         out += `<a href="${escapeHtmlAttr(href)}" target="_blank" rel="noopener noreferrer">`;
       } else {
         out += "<a>";
       }
+      continue;
+    }
+    if (tag === "ul") {
+      const classMatch = body.match(/\bclass\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+      const cls = (classMatch ? classMatch[1] ?? classMatch[2] ?? "" : "").trim();
+      out += cls.split(/\s+/).includes("md-task-list") ? '<ul class="md-task-list">' : "<ul>";
+      continue;
+    }
+    if (tag === "li") {
+      const checkedMatch = body.match(/\bdata-checked\s*=\s*(?:"(true|false)"|'(true|false)')/i);
+      const checked = checkedMatch ? (checkedMatch[1] ?? checkedMatch[2])?.toLowerCase() : "";
+      out += checked === "true" || checked === "false" ? `<li data-checked="${checked}">` : "<li>";
       continue;
     }
     out += `<${tag}>`;
@@ -186,12 +205,35 @@ export function htmlToMarkdown(html: string): string {
   let s = sanitizeRichHtml(html);
   s = s.replace(/<a href="([^"]*)"[^>]*>(.*?)<\/a>/gis, "[$2]($1)");
   s = s.replace(/<a>(.*?)<\/a>/gis, "$1");
+  s = s.replace(/<code>(.*?)<\/code>/gis, "`$1`");
   s = s.replace(/<(strong|b)>(.*?)<\/\1>/gis, "**$2**");
   s = s.replace(/<(em|i)>(.*?)<\/\1>/gis, "*$2*");
   s = s.replace(/<(s|strike|del)>(.*?)<\/\1>/gis, "~~$2~~");
   s = s.replace(/<h1>(.*?)<\/h1>/gis, "# $1\n\n");
   s = s.replace(/<h2>(.*?)<\/h2>/gis, "## $1\n\n");
   s = s.replace(/<h3>(.*?)<\/h3>/gis, "### $1\n\n");
+  s = s.replace(/<hr\s*\/?>/gi, "\n\n---\n\n");
+  s = s.replace(/<blockquote>([\s\S]*?)<\/blockquote>/gi, (_all, inner: string) => {
+    const lines = inner
+      .replace(/<\/(p|div)>/gi, "\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    return `\n\n${lines.map((line) => `> ${line}`).join("\n")}\n\n`;
+  });
+  s = s.replace(/<ul class="md-task-list">([\s\S]*?)<\/ul>/gi, (_all, inner: string) => {
+    const items = [...inner.matchAll(/<li data-checked="(true|false)">(.*?)<\/li>/gis)].map(
+      (m) => `- [${m[1] === "true" ? "x" : " "}] ${m[2].replace(/<[^>]+>/g, "")}`
+    );
+    return `\n${items.join("\n")}\n`;
+  });
+  s = s.replace(/<ol>([\s\S]*?)<\/ol>/gi, (_all, inner: string) => {
+    let n = 0;
+    const items = [...inner.matchAll(/<li>(.*?)<\/li>/gis)].map((m) => `${(n += 1)}. ${m[1].replace(/<[^>]+>/g, "")}`);
+    return `\n${items.join("\n")}\n`;
+  });
   s = s.replace(/<li>(.*?)<\/li>/gis, "- $1\n");
   s = s.replace(/<\/(p|div|blockquote)>/gi, "\n\n");
   s = s.replace(/<br\s*\/?>/gi, "\n");

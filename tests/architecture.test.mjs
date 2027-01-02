@@ -104,16 +104,18 @@ test("cabecera de Lectura despejada: hamburguesa + BSS | Buscar; subbarra debajo
   assert.ok(pos("dock-next") < pos("dock-immersive"));
 });
 
-test("navegación inferior global: una sola barra persistente con 4 pestañas y perfil deshabilitado", () => {
+test("navegación inferior global: una sola barra persistente con 5 pestañas y perfil deshabilitado", () => {
   const html = read("index.html");
   assert.equal((html.match(/id="bottom-nav"/g) || []).length, 1, "debe existir una única barra inferior");
   const tabs = [...html.matchAll(/data-nav-tab="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabs, ["home", "lectura", "recursos", "config"]);
+  assert.deepEqual(tabs, ["home", "lectura", "notebooks", "recursos", "config"]);
   assert.match(html, /id="home-account-btn"[^>]*\bdisabled\b/, "el botón de perfil debe estar deshabilitado");
   assert.ok(!html.includes("home-menu-btn"), "Inicio ya no usa el botón de menú lateral en la cabecera");
   assert.ok(html.includes('id="view-recursos"'));
   assert.ok(html.includes('id="recursos-search-btn"'));
   assert.ok(html.includes('id="config-search-btn"'));
+  assert.match(html, /data-nav-tab="notebooks"[\s\S]*?href="#ms-notebook"/, "Notebooks usa icono local de cuaderno con agujeros");
+  assert.match(read("public/icons/material-symbols.svg"), /<symbol id="ms-notebook"/, "icono local de Notebooks en el sprite");
   assert.match(html, /data-nav-tab="recursos"[\s\S]*?href="#ms-newsstand"/, "Recursos usa Material Symbols Newsstand");
   const readTools = [...html.matchAll(/data-read-tool="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(readTools, ["notas", "diccionario", "lectura-dividida"], "el menú del lector ofrece Notas, Diccionario y Lectura dividida");

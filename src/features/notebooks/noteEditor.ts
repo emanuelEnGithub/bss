@@ -3,6 +3,10 @@
  * de palabra. Conserva el formato Markdown, wikilinks, backlinks, etiquetas,
  * triggers (@, @@, π), exportación .md y el autoguardado del vault existente,
  * con la identidad visual de Notebooks.
+ *
+ * El cuerpo se edita con Markdown en tiempo real (estilo Obsidian Live
+ * Preview): el propio texto muestra el formato aplicado, sin previsualización
+ * inferior. El botón «Leer» de la barra superior abre el modo lectura limpio.
  */
 import { emit } from "../../app/bus.ts";
 import { state } from "../../app/state.ts";
@@ -14,10 +18,11 @@ import { applyTrigger, detectTrigger, suggestForTrigger, type TriggerMatch, type
 import { loadVersionChapter } from "../../core/versionLoader.ts";
 import { deleteWordNote, ensureWordNotesLoaded, getWordNote, saveWordNote, wordNotesBacklinkingNote } from "../../core/wordNoteStore.ts";
 import { formatWordNoteRef, truncateWordText, wordNoteExportMarkdown, wordNoteTitle, wordNoteVersionLabel, type WordNote } from "../../core/wordNotes.ts";
-import { closeTopLayer, openDialog, openMenu, showToast } from "./dialogs.ts";
+import { openDialog, openMenu, showToast } from "./dialogs.ts";
 import { downloadTextFile, esc, escAttr, truncate } from "./dom.ts";
 import { openMoveDialog } from "./folderPicker.ts";
 import { nbIcon } from "./icons.ts";
+import { createLiveMarkdownEditor, type LiveMarkdownEditor } from "./richMarkdown.ts";
 
 export interface NoteEditorHost {
   onBack: () => void;
@@ -41,7 +46,7 @@ let triggerIndex = 0;
 let triggerSeq = 0;
 let triggerTimer = 0;
 let triggerAbort: AbortController | null = null;
-let triggerTextarea: HTMLTextAreaElement | null = null;
+let triggerEditor: LiveMarkdownEditor | null = null;
 let globalsBound = false;
 
 function popoverEl(): HTMLElement | null {
@@ -56,12 +61,20 @@ function positionTriggerPopover(): void {
   const viewLeft = vv ? vv.offsetLeft : 0;
   const viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
   const viewWidth = vv ? vv.width : window.innerWidth;
-  const taRect = triggerTextarea?.getBoundingClientRect();
-  const width = Math.max(200, Math.min(taRect?.width || viewWidth - 16, viewWidth - 16));
-  const left = Math.max(viewLeft + 8, Math.min(taRect?.left ?? viewLeft + 8, viewLeft + viewWidth - width - 8));
+  const elRect = triggerEditor?.element.getBoundingClientRect();
+  const caretRect = triggerEditor?.getCaretRect();
+  const anchor = caretRect && caretRect.height > 0 ? caretRect : elRect;
+  const width = Math.max(200, Math.min(elRect?.width || viewWidth - 16, viewWidth - 16));
+  const left = Math.max(
+    viewLeft + 8,
+    Math.min(anchor?.left ?? elRect?.left ?? viewLeft + 8, viewLeft + viewWidth - width - 8)
+  );
   const height = pop.offsetHeight;
   let top = viewBottom - height - 10;
-  if (taRect && taRect.bottom < viewBottom) top = Math.max(viewTop + 8, taRect.bottom - height - 6);
+  const anchorBottom = anchor?.bottom ?? elRect?.bottom;
+  if (anchorBottom !== undefined && anchorBottom < viewBottom) {
+    top = Math.max(viewTop + 8, anchorBottom - height - 6);
+  }
   top = Math.max(viewTop + 8, top);
   pop.style.left = `${Math.round(left)}px`;
   pop.style.top = `${Math.round(top)}px`;
@@ -145,9 +158,14 @@ async function loadTriggerSuggestions(match: TriggerMatch): Promise<void> {
 }
 
 function evaluateTrigger(): void {
-  const ta = triggerTextarea;
-  if (!ta) return;
-  const match = detectTrigger(ta.value, ta.selectionStart ?? ta.value.length);
+  const editor = triggerEditor;
+  if (!editor) return;
+  const ctx = editor.getActiveLineContext();
+  if (!ctx) {
+    if (triggerOpen) hideTrigger();
+    return;
+  }
+  const match = detectTrigger(ctx.line, ctx.offset);
   if (!match) {
     if (triggerOpen) hideTrigger();
     return;
@@ -174,18 +192,14 @@ function highlightTriggerItem(): void {
 function selectTriggerItem(index: number): void {
   if (!triggerMatch || triggerItems.length === 0) return;
   const item = triggerItems[index];
-  const ta = triggerTextarea;
-  if (!item || !ta) return;
-  const res = applyTrigger(ta.value, triggerMatch, item.insertion);
-  ta.value = res.value;
-  try {
-    ta.setSelectionRange(res.cursor, res.cursor);
-  } catch {
-    /* ignora */
-  }
+  const editor = triggerEditor;
+  if (!item || !editor) return;
+  const ctx = editor.getActiveLineContext();
+  if (!ctx) return;
+  const res = applyTrigger(ctx.line, triggerMatch, item.insertion);
   hideTrigger();
-  ta.focus();
-  ta.dispatchEvent(new Event("input", { bubbles: true }));
+  editor.replaceActiveLine(res.value, res.cursor);
+  editor.focus();
 }
 
 function onTriggerKeydown(e: KeyboardEvent): boolean {
@@ -241,7 +255,7 @@ export function initNoteEditorGlobals(): void {
     e.preventDefault();
     if (target.closest("[data-trigger-close]")) {
       hideTrigger();
-      triggerTextarea?.focus();
+      triggerEditor?.focus();
       return;
     }
     const item = target.closest("[data-trigger-index]");
@@ -258,7 +272,7 @@ export function initNoteEditorGlobals(): void {
   window.visualViewport?.addEventListener("scroll", reposition);
 }
 
-/* ---------- Markdown: enlaces, embeds y vista previa ---------- */
+/* ---------- Markdown: enlaces, embeds y vista de lectura ---------- */
 
 function escapeAttrQuote(str: string): string {
   return escapeMdHtml(str).replace(/"/g, "&quot;");
@@ -371,11 +385,12 @@ export async function mountNoteEditor(
   if (!initial) return null;
 
   let currentId = noteId;
-  let previewOn = true;
-  let previewSeq = 0;
-  let previewTimer = 0;
+  let readingMode = false;
+  let readingSeq = 0;
+  let backlinksTimer = 0;
   let saveStatusTimer = 0;
   let disposed = false;
+  let editor: LiveMarkdownEditor | null = null;
 
   const note = initial;
   container.innerHTML = `<div class="nb-note-editor" data-editor-id="${escAttr(note.id)}">
@@ -393,10 +408,10 @@ export async function mountNoteEditor(
           "save",
           21
         )}</button>
-        <button type="button" class="nb-iconbtn" data-vault-action="toggle-preview" aria-label="Vista previa" title="Vista previa" aria-pressed="true">${nbIcon(
+        <button type="button" class="nb-read-toggle" data-vault-action="toggle-read" aria-label="Modo lectura" title="Modo lectura" aria-pressed="false">${nbIcon(
           "eye",
-          21
-        )}</button>
+          17
+        )}<span>Leer</span></button>
         <button type="button" class="nb-iconbtn" data-vault-action="note-menu" aria-label="Más opciones" title="Más opciones">${nbIcon(
           "moreV",
           21
@@ -405,27 +420,31 @@ export async function mountNoteEditor(
     </header>
     <div class="nb-editor-scroll" id="vault-scroll">
       <div class="nb-note-canvas">
-        <input id="vault-editor-title" class="nb-input nb-note-title" type="text" placeholder="Título de la nota" value="${escAttr(
-          note.title
-        )}" aria-label="Título de la nota">
-        <div class="nb-note-meta-row">
-          <input id="vault-editor-ref" class="nb-input nb-note-ref" type="text" placeholder="Referencia (opcional): Gn 1:1" value="${escAttr(
-            note.ref || ""
-          )}" aria-label="Referencia bíblica">
-          ${
-            note.verseKey
-              ? `<button type="button" class="nb-chip-btn${note.versionId ? " is-active" : ""}" data-vault-action="toggle-version" aria-pressed="${
-                  note.versionId ? "true" : "false"
-                }" title="${
-                  note.versionId ? "Nota solo para esta versión" : "Nota compartida entre versiones"
-                }">${note.versionId ? `Solo ${esc(note.versionId)}` : "Compartida"}</button>`
-              : ""
-          }
+        <div class="nb-note-edit-only" id="vault-note-edit">
+          <input id="vault-editor-title" class="nb-input nb-note-title" type="text" placeholder="Título de la nota" value="${escAttr(
+            note.title
+          )}" aria-label="Título de la nota">
+          <div class="nb-note-meta-row">
+            <input id="vault-editor-ref" class="nb-input nb-note-ref" type="text" placeholder="Referencia (opcional): Gn 1:1" value="${escAttr(
+              note.ref || ""
+            )}" aria-label="Referencia bíblica">
+            ${
+              note.verseKey
+                ? `<button type="button" class="nb-chip-btn${note.versionId ? " is-active" : ""}" data-vault-action="toggle-version" aria-pressed="${
+                    note.versionId ? "true" : "false"
+                  }" title="${
+                    note.versionId ? "Nota solo para esta versión" : "Nota compartida entre versiones"
+                  }">${note.versionId ? `Solo ${esc(note.versionId)}` : "Compartida"}</button>`
+                : ""
+            }
+          </div>
+          <div id="vault-editor-input" class="nb-note-live" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Editor Markdown" data-placeholder="Escribe en Markdown…  @ referencia · #etiqueta · [[Gn 1:1]]"></div>
         </div>
-        <textarea id="vault-editor-input" class="nb-note-textarea" spellcheck="false" placeholder="Escribe en Markdown…&#10;@ referencia · @@ versión · π Strong&#10;#etiqueta  [[Gn 1:1]]  ![[Gn 1:1|RV1909]]" aria-label="Editor Markdown">${esc(
-          note.bodyMd
-        )}</textarea>
-        <div id="vault-preview" class="nb-note-preview vault-md"></div>
+        <article id="vault-reader" class="nb-reader" hidden>
+          <h1 class="nb-reader-title" id="vault-reader-title"></h1>
+          <p class="nb-reader-ref" id="vault-reader-ref" hidden></p>
+          <div class="nb-reader-body vault-md" id="vault-reader-body"></div>
+        </article>
         <div id="vault-editor-tags" class="nb-tags"></div>
         <div id="vault-backlinks" class="nb-backlinks"></div>
       </div>
@@ -435,12 +454,17 @@ export async function mountNoteEditor(
   const root = container.querySelector<HTMLElement>(".nb-note-editor")!;
   const titleInput = root.querySelector<HTMLInputElement>("#vault-editor-title")!;
   const refInput = root.querySelector<HTMLInputElement>("#vault-editor-ref")!;
-  const ta = root.querySelector<HTMLTextAreaElement>("#vault-editor-input")!;
-  const previewEl = root.querySelector<HTMLElement>("#vault-preview")!;
+  const editorEl = root.querySelector<HTMLElement>("#vault-editor-input")!;
+  const editOnlyEl = root.querySelector<HTMLElement>("#vault-note-edit")!;
+  const readerEl = root.querySelector<HTMLElement>("#vault-reader")!;
+  const readerTitleEl = root.querySelector<HTMLElement>("#vault-reader-title")!;
+  const readerRefEl = root.querySelector<HTMLElement>("#vault-reader-ref")!;
+  const readerBodyEl = root.querySelector<HTMLElement>("#vault-reader-body")!;
   const tagsEl = root.querySelector<HTMLElement>("#vault-editor-tags")!;
   const backlinksEl = root.querySelector<HTMLElement>("#vault-backlinks")!;
   const statusEl = root.querySelector<HTMLElement>("#vault-save-status")!;
   const headingEl = root.querySelector<HTMLElement>("#vault-editor-heading")!;
+  const scrollEl = root.querySelector<HTMLElement>("#vault-scroll")!;
 
   const setStatus = (text: string) => {
     statusEl.textContent = text;
@@ -481,31 +505,19 @@ export async function mountNoteEditor(
     }`;
   };
 
-  const updatePreview = async (n: VaultNote) => {
-    const seq = ++previewSeq;
-    const embedMap = await resolveEmbeds(n);
-    if (seq !== previewSeq || disposed) return;
-    const html = renderMarkdown(n.bodyMd, {
-      linkHtml: (link) => wikilinkHtml(link),
-      embedHtml: (link) => embedMap.get(link.raw) ?? embedUnavailable(`No se pudo resolver ${link.raw}`),
-    });
-    previewEl.innerHTML = html || `<p class="nb-empty-line">Sin contenido.</p>`;
-    renderBacklinks(n);
-  };
-
-  const schedulePreview = () => {
-    if (previewTimer) window.clearTimeout(previewTimer);
-    previewTimer = window.setTimeout(() => {
-      previewTimer = 0;
+  const scheduleBacklinks = () => {
+    if (backlinksTimer) window.clearTimeout(backlinksTimer);
+    backlinksTimer = window.setTimeout(() => {
+      backlinksTimer = 0;
       const current = getVaultNote(currentId);
-      if (current && previewOn) void updatePreview(current);
-    }, 220);
+      if (current && !disposed) renderBacklinks(current);
+    }, 260);
   };
 
-  const scheduleCurrentSave = () => {
+  const scheduleCurrentSave = (): VaultNote => {
     const title = titleInput.value;
     const ref = refInput.value;
-    const bodyMd = ta.value;
+    const bodyMd = editor ? editor.getValue() : "";
     const saved = scheduleVaultNoteSave({ id: currentId, title, bodyMd, ref });
     headingEl.textContent = displayTitle(saved);
     renderEditorTags(saved);
@@ -514,10 +526,67 @@ export async function mountNoteEditor(
     saveStatusTimer = window.setTimeout(() => {
       if (!disposed) setStatus("Guardado");
     }, 480);
-    schedulePreview();
+    scheduleBacklinks();
+    return saved;
+  };
+
+  const renderReading = async (n: VaultNote) => {
+    const seq = ++readingSeq;
+    readerTitleEl.textContent = displayTitle(n);
+    const ref = (n.ref || "").trim();
+    readerRefEl.textContent = ref;
+    readerRefEl.hidden = !ref;
+    const embedMap = await resolveEmbeds(n);
+    if (seq !== readingSeq || disposed) return;
+    const html = renderMarkdown(n.bodyMd, {
+      linkHtml: (link) => wikilinkHtml(link),
+      embedHtml: (link) => embedMap.get(link.raw) ?? embedUnavailable(`No se pudo resolver ${link.raw}`),
+    });
+    readerBodyEl.innerHTML = html || `<p class="nb-empty-line">Sin contenido.</p>`;
+    renderBacklinks(n);
+  };
+
+  const setReadingMode = (on: boolean) => {
+    if (readingMode === on) return;
+    const top = scrollEl.scrollTop;
+    readingMode = on;
+    root.classList.toggle("is-reading", readingMode);
+    editOnlyEl.hidden = readingMode;
+    readerEl.hidden = !readingMode;
+    const btn = root.querySelector<HTMLButtonElement>('[data-vault-action="toggle-read"]');
+    if (btn) {
+      btn.setAttribute("aria-pressed", readingMode ? "true" : "false");
+      const aria = readingMode ? "Volver a edición" : "Modo lectura";
+      btn.setAttribute("aria-label", aria);
+      btn.title = aria;
+      btn.innerHTML = `${nbIcon(readingMode ? "edit" : "eye", 17)}<span>${readingMode ? "Editar" : "Leer"}</span>`;
+    }
+    if (readingMode) {
+      hideTrigger();
+      editor?.sync();
+      editor?.blur();
+      const current = getVaultNote(currentId);
+      if (current) void renderReading(current);
+    }
+    scrollEl.scrollTop = top;
+    requestAnimationFrame(() => {
+      if (!disposed && readingMode === on) scrollEl.scrollTop = top;
+    });
   };
 
   const flush = async (): Promise<void> => {
+    if (editor) {
+      editor.sync();
+      const current = getVaultNote(currentId);
+      if (current) {
+        const title = titleInput.value;
+        const ref = refInput.value;
+        const bodyMd = editor.getValue();
+        if (current.title !== title || (current.ref || "") !== ref || current.bodyMd !== bodyMd) {
+          scheduleCurrentSave();
+        }
+      }
+    }
     await flushVault();
     if (!disposed) setStatus("Guardado");
   };
@@ -531,13 +600,45 @@ export async function mountNoteEditor(
   };
 
   const manualSave = async () => {
+    editor?.sync();
     scheduleCurrentSave();
     await flush();
     showToast("Nota guardada");
   };
 
+  const handleWikilinkData = (type: string, key: string) => {
+    if (type === "ref") {
+      const ref = parseRefTarget(key);
+      if (!ref) return;
+      void flush().then(() => host.openVerse(ref.book.file, ref.chapter, ref.verse));
+      return;
+    }
+    if (type === "strong") {
+      host.openStrong(canonicalStrongCode(key));
+      return;
+    }
+    if (type === "version") {
+      const v = resolveVersion(key);
+      if (!v) {
+        showToast(`Versión desconocida: ${key}`);
+        return;
+      }
+      showToast(v.available ? `${v.code} · ${v.name}: disponible en Lectura` : `${v.code}: sin texto instalado en este dispositivo`);
+      return;
+    }
+    if (type === "note") {
+      const target = findNoteByTitle(key, currentId);
+      if (target) host.openNote(target.id);
+      else showToast(`No se encontró la nota «${key}».`);
+    }
+  };
+
+  const handleWikilink = (el: Element) => {
+    handleWikilinkData(el.getAttribute("data-link-type") || "", el.getAttribute("data-link-key") || "");
+  };
+
   const toggleNoteVersion = async () => {
-    await flushVault();
+    await flush();
     const current = getVaultNote(currentId);
     if (!current || !current.verseKey) return;
     const targetVersion = current.versionId ? null : resolveVersion(state.currentVersionId)?.code || "RV1909";
@@ -567,43 +668,25 @@ export async function mountNoteEditor(
   const leave = async (): Promise<void> => {
     if (disposed) return;
     hideTrigger();
+    editor?.sync();
+    const before = getVaultNote(currentId);
+    if (before) {
+      const title = titleInput.value;
+      const ref = refInput.value;
+      const bodyMd = editor ? editor.getValue() : "";
+      if (before.title !== title || (before.ref || "") !== ref || before.bodyMd !== bodyMd) {
+        scheduleCurrentSave();
+      }
+    }
     await flushVault();
     const current = getVaultNote(currentId);
     if (current && !current.title.trim() && !current.bodyMd.trim() && !(current.ref || "").trim()) {
       await deleteVaultNote(currentId);
     }
     disposed = true;
-    if (triggerTextarea === ta) triggerTextarea = null;
+    if (triggerEditor === editor) triggerEditor = null;
+    editor?.destroy();
     host.onBack();
-  };
-
-  const handleWikilink = (el: Element) => {
-    const type = el.getAttribute("data-link-type") || "";
-    const key = el.getAttribute("data-link-key") || "";
-    if (type === "ref") {
-      const ref = parseRefTarget(key);
-      if (!ref) return;
-      void flushVault().then(() => host.openVerse(ref.book.file, ref.chapter, ref.verse));
-      return;
-    }
-    if (type === "strong") {
-      host.openStrong(canonicalStrongCode(key));
-      return;
-    }
-    if (type === "version") {
-      const v = resolveVersion(key);
-      if (!v) {
-        showToast(`Versión desconocida: ${key}`);
-        return;
-      }
-      showToast(v.available ? `${v.code} · ${v.name}: disponible en Lectura` : `${v.code}: sin texto instalado en este dispositivo`);
-      return;
-    }
-    if (type === "note") {
-      const target = findNoteByTitle(key, currentId);
-      if (target) host.openNote(target.id);
-      else showToast(`No se encontró la nota «${key}».`);
-    }
   };
 
   const openNoteMenu = (trigger: HTMLElement) => {
@@ -621,7 +704,7 @@ export async function mountNoteEditor(
             openMoveDialog({
               currentFolderId: current?.folderId ?? null,
               onPick: async (folderId) => {
-                await flushVault();
+                await flush();
                 await setVaultNoteFolder(currentId, folderId);
                 showToast(folderId ? "Nota movida a la carpeta" : "Nota movida a la biblioteca");
               },
@@ -632,7 +715,7 @@ export async function mountNoteEditor(
           icon: "copy",
           action: () => {
             void (async () => {
-              await flushVault();
+              await flush();
               const copy = await duplicateVaultNote(currentId);
               if (copy) {
                 showToast("Nota duplicada");
@@ -654,7 +737,8 @@ export async function mountNoteEditor(
               onConfirm: async () => {
                 await deleteVaultNote(currentId);
                 disposed = true;
-                if (triggerTextarea === ta) triggerTextarea = null;
+                if (triggerEditor === editor) triggerEditor = null;
+                editor?.destroy();
                 showToast("Nota eliminada");
                 host.onBack();
               },
@@ -664,23 +748,33 @@ export async function mountNoteEditor(
     });
   };
 
-  const onInput = () => scheduleCurrentSave();
-  titleInput.addEventListener("input", onInput);
-  refInput.addEventListener("input", onInput);
-  ta.addEventListener("input", () => {
-    scheduleCurrentSave();
-    evaluateTrigger();
+  editor = createLiveMarkdownEditor(editorEl, {
+    value: note.bodyMd,
+    placeholder: "Escribe en Markdown…  @ referencia · #etiqueta · [[Gn 1:1]]",
+    spellcheck: false,
+    wikilinks: true,
+    tags: true,
+    ariaLabel: "Editor Markdown",
+    onChange: () => {
+      scheduleCurrentSave();
+      evaluateTrigger();
+    },
+    onSelectionChange: () => evaluateTrigger(),
+    onLinkClick: (link) => handleWikilinkData(link.type, link.key),
+    onKeyDown: (e) => onTriggerKeydown(e),
+    onFocus: () => {
+      triggerEditor = editor;
+    },
+    onBlur: () => {
+      if (triggerEditor === editor) {
+        hideTrigger();
+        triggerEditor = null;
+      }
+    },
   });
-  ta.addEventListener("keyup", (e) => {
-    if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) evaluateTrigger();
-  });
-  ta.addEventListener("click", () => evaluateTrigger());
-  ta.addEventListener("keydown", (e) => {
-    if (onTriggerKeydown(e)) return;
-  });
-  ta.addEventListener("focus", () => {
-    triggerTextarea = ta;
-  });
+
+  titleInput.addEventListener("input", () => scheduleCurrentSave());
+  refInput.addEventListener("input", () => scheduleCurrentSave());
 
   root.addEventListener("click", (e) => {
     const target = e.target as Element;
@@ -694,14 +788,8 @@ export async function mountNoteEditor(
       const action = actionEl.getAttribute("data-vault-action") || "";
       if (action === "save") {
         void manualSave();
-      } else if (action === "toggle-preview") {
-        previewOn = !previewOn;
-        actionEl.setAttribute("aria-pressed", previewOn ? "true" : "false");
-        previewEl.hidden = !previewOn;
-        if (previewOn) {
-          const current = getVaultNote(currentId);
-          if (current) void updatePreview(current);
-        }
+      } else if (action === "toggle-read") {
+        setReadingMode(!readingMode);
       } else if (action === "note-menu") {
         openNoteMenu(actionEl);
       } else if (action === "toggle-version") {
@@ -727,12 +815,18 @@ export async function mountNoteEditor(
     }
   });
 
+  root.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && readingMode) {
+      e.preventDefault();
+      setReadingMode(false);
+    }
+  });
+
   renderEditorTags(note);
   renderBacklinks(note);
-  void updatePreview(note);
   if (opts.focus) {
     window.setTimeout(() => {
-      if (note.title.trim()) ta.focus();
+      if (note.title.trim()) editor?.focus();
       else titleInput.focus();
     }, 40);
   }
@@ -753,6 +847,7 @@ export async function mountWordNoteEditor(
   if (!note) return null;
   let disposed = false;
   let wordSaveTimer = 0;
+  let editor: LiveMarkdownEditor | null = null;
 
   const ref = formatWordNoteRef(note);
   const version = wordNoteVersionLabel(note.versionId);
@@ -787,15 +882,13 @@ export async function mountWordNoteEditor(
           <span class="word-note-quote-text">«${esc(note.text)}»</span>
           <span class="word-note-quote-ref">${esc([ref, version].filter(Boolean).join(" · "))}</span>
         </div>
-        <textarea id="vault-word-input" class="nb-note-textarea" spellcheck="false" placeholder="Escribe una nota…" aria-label="Nota de palabra">${esc(
-          note.body
-        )}</textarea>
+        <div id="vault-word-input" class="nb-note-live nb-word-live" spellcheck="false" role="textbox" aria-multiline="true" aria-label="Nota de palabra" data-placeholder="Escribe una nota…"></div>
       </div>
     </div>
   </div>`;
 
   const root = container.querySelector<HTMLElement>(".nb-note-editor")!;
-  const ta = root.querySelector<HTMLTextAreaElement>("#vault-word-input")!;
+  const editorEl = root.querySelector<HTMLElement>("#vault-word-input")!;
   const statusEl = root.querySelector<HTMLElement>("#vault-save-status")!;
 
   const persistWordNoteEditor = async (id: string, body: string): Promise<void> => {
@@ -821,9 +914,10 @@ export async function mountWordNoteEditor(
       window.clearTimeout(wordSaveTimer);
       wordSaveTimer = 0;
     }
+    editor?.sync();
     const current = getWordNote(wordId);
     if (!current) return;
-    const value = ta.value;
+    const value = editor ? editor.getValue() : "";
     if (value.trim() && value !== current.body) await persistWordNoteEditor(wordId, value);
     statusEl.textContent = "Guardado";
   };
@@ -834,7 +928,7 @@ export async function mountWordNoteEditor(
     wordSaveTimer = window.setTimeout(() => {
       wordSaveTimer = 0;
       if (disposed) return;
-      const current = ta.value;
+      const current = editor ? editor.getValue() : "";
       if (!current.trim()) return;
       void persistWordNoteEditor(wordId, current).then(() => {
         if (!disposed) statusEl.textContent = "Guardado";
@@ -848,9 +942,10 @@ export async function mountWordNoteEditor(
       window.clearTimeout(wordSaveTimer);
       wordSaveTimer = 0;
     }
+    editor?.sync();
     const current = getWordNote(wordId);
     if (current) {
-      const value = ta.value;
+      const value = editor ? editor.getValue() : "";
       if (!value.trim()) {
         await deleteWordNote(wordId);
         emit("wordnotes:changed");
@@ -860,6 +955,7 @@ export async function mountWordNoteEditor(
       }
     }
     disposed = true;
+    editor?.destroy();
     host.onBack();
   };
 
@@ -876,7 +972,14 @@ export async function mountWordNoteEditor(
     showToast("Nota guardada");
   };
 
-  ta.addEventListener("input", scheduleSave);
+  editor = createLiveMarkdownEditor(editorEl, {
+    value: note.body,
+    placeholder: "Escribe una nota…",
+    spellcheck: false,
+    ariaLabel: "Nota de palabra",
+    onChange: scheduleSave,
+  });
+
   root.addEventListener("click", (e) => {
     const target = e.target as Element;
     if (target.closest('[data-nb-action="word-back"]')) {
@@ -900,6 +1003,7 @@ export async function mountWordNoteEditor(
           await deleteWordNote(wordId);
           emit("wordnotes:changed");
           disposed = true;
+          editor?.destroy();
           showToast("Nota eliminada");
           host.onBack();
         },
@@ -908,8 +1012,7 @@ export async function mountWordNoteEditor(
   });
 
   if (opts.focus) {
-    window.setTimeout(() => ta.focus(), 40);
+    window.setTimeout(() => editor?.focus(), 40);
   }
-  void closeTopLayer;
   return { flush, leave };
 }

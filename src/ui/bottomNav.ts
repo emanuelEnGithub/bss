@@ -1,15 +1,15 @@
 /**
- * Barra de navegación inferior global y persistente: 4 destinos
- * (Inicio, Biblia, Recursos, Configuración). No se destruye ni reconstruye
- * al cambiar de pantalla: solo mueve el indicador y sincroniza el estado activo
- * con `state.currentView`.
+ * Barra de navegación inferior global y persistente: 5 destinos
+ * (Inicio, Biblia, Notebooks, Recursos, Configuración). No se destruye ni
+ * reconstruye al cambiar de pantalla: solo mueve el indicador y sincroniza el
+ * estado activo con `state.currentView`.
  */
 import { byId } from "../app/data.ts";
 import { hasAction, runAction } from "../app/registry.ts";
 import { showView } from "../app/router.ts";
 import { state, subscribe, type ViewName } from "../app/state.ts";
 
-export type NavTab = "home" | "lectura" | "recursos" | "config";
+export type NavTab = "home" | "lectura" | "notebooks" | "recursos" | "config";
 
 const TAB_FOR_VIEW: Record<ViewName, NavTab> = {
   home: "home",
@@ -19,7 +19,7 @@ const TAB_FOR_VIEW: Record<ViewName, NavTab> = {
   stats: "recursos",
   diccionario: "recursos",
   buscador: "home",
-  vault: "home",
+  vault: "notebooks",
   planes: "home",
 };
 
@@ -73,6 +73,11 @@ function sync(animate: boolean): void {
 }
 
 function openTab(tab: NavTab): void {
+  if (tab === "notebooks") {
+    if (hasAction("vault:open")) runAction("vault:open");
+    else if (state.currentView !== "vault") showView("vault");
+    return;
+  }
   if (tab === "lectura") {
     if (state.currentView !== "lectura") showView("lectura");
     if (!state.lecturaCargada) {
@@ -91,7 +96,7 @@ export function initBottomNav(): void {
     const btn = (e.target as Element).closest<HTMLElement>("[data-nav-tab]");
     if (!btn) return;
     const tab = btn.getAttribute("data-nav-tab");
-    if (tab === "home" || tab === "lectura" || tab === "recursos" || tab === "config") openTab(tab);
+    if (tab === "home" || tab === "lectura" || tab === "notebooks" || tab === "recursos" || tab === "config") openTab(tab);
   });
   subscribe((key) => {
     if (key === "currentView") sync(true);
