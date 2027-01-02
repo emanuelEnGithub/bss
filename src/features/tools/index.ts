@@ -35,6 +35,12 @@ function onToolSheetClick(e: MouseEvent): void {
     if (mode === "shared" || mode === "specific") switchNoteMode(mode);
     return;
   }
+  const insertNbBtn = (e.target as Element).closest("[data-insert-notebooks]");
+  if (insertNbBtn) {
+    const segId = insertNbBtn.getAttribute("data-insert-notebooks");
+    if (segId) void runAction("notebooks:insertVerse", segId);
+    return;
+  }
   const vaultBtn = (e.target as Element).closest("[data-open-vault-note]");
   if (vaultBtn) {
     const segId = vaultBtn.getAttribute("data-open-vault-note");
@@ -93,7 +99,8 @@ function openVerseNoteSheet(segmentId: string, prefer: "shared" | "specific" | n
           note?.bodyMd || ""
         )}</textarea>
         <div class="note-tool-actions">
-          <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notas</button>
+          <button type="button" class="m3-btn btn-tonal" data-insert-notebooks="${escapeHtml(segmentId)}">Insertar en cuaderno</button>
+          <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notebooks</button>
         </div>
       </div>`;
       openSheetView(title, html, handlers, options);

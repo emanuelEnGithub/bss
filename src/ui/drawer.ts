@@ -1,6 +1,6 @@
 /**
  * Drawer lateral (menú hamburguesa): navegación principal, herramientas
- * (Notas), Configuración y Salir. Se apila en el historial: atrás, Escape o
+ * (Notebooks), Configuración y Salir. Se apila en el historial: atrás, Escape o
  * tap fuera lo cierran.
  */
 import { closeLayerFromUi, isReplayingBack, pushLayer, registerLayerCloser } from "../app/history.ts";

@@ -9,24 +9,29 @@ import { emit } from "../../app/bus.ts";
 import { escapeHtml } from "../../app/data.ts";
 import { closeSheet, openSheetView } from "../../app/sheet.ts";
 import {
+  BACKUP_NOTEBOOK_STORES,
   BACKUP_STORES,
   parseBackupText,
   planRestore,
   previewBackup,
+  previewNotebookBackup,
   serializeBackup,
-  type BackupData,
+  type BackupDataInput,
   type BackupFile,
+  type BackupNotebookStores,
   type BackupRecord,
   type BackupStores,
   type RestoreMode,
 } from "../../core/backup.ts";
 import { storeApplyBatch, storeGetAll } from "../../core/cache/idb.ts";
+import { nbApplyBatch, nbGetAll, NB_STORE_FOLDERS, NB_STORE_NOTEBOOKS, type NbStore } from "../../core/notebooks/db.ts";
 import { reloadChapterMarks } from "../../core/chapterMarksStore.ts";
 import { reloadHighlights } from "../../core/highlightStore.ts";
 import { PREF_KEYS, preferences, type PrefKey } from "../../core/preferences.ts";
 import { reloadReadingPlans } from "../../core/readingPlanStore.ts";
 import { reloadReadingSessions } from "../../core/readingSessionStore.ts";
 import { flushVault, reloadVault } from "../../core/vault/store.ts";
+import { flushNotebooks, reloadNotebooks } from "../../core/notebooks/store.ts";
 import { reloadWordNotes } from "../../core/wordNoteStore.ts";
 import { applyVisualPreferences } from "./apply.ts";
 
@@ -66,18 +71,36 @@ function downloadJson(name: string, content: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 
-async function readAllStores(): Promise<BackupStores> {
-  const pairs = await Promise.all(
-    BACKUP_STORES.map(async (store) => {
-      const records = await storeGetAll<BackupRecord>(store);
-      const clean = (Array.isArray(records) ? records : []).filter(
-        (r): r is BackupRecord => typeof r === "object" && r !== null && !Array.isArray(r)
-      );
-      return [store, clean] as const;
-    })
+type BackupSnapshot = BackupStores & BackupNotebookStores;
+
+function cleanRecords(records: unknown): BackupRecord[] {
+  return (Array.isArray(records) ? records : []).filter(
+    (r): r is BackupRecord => typeof r === "object" && r !== null && !Array.isArray(r)
   );
-  const out = {} as BackupStores;
-  for (const [store, records] of pairs) out[store] = records;
+}
+
+async function readCleanStore(store: string): Promise<BackupRecord[]> {
+  return cleanRecords(await storeGetAll<BackupRecord>(store));
+}
+
+async function readCleanNotebookStore(store: NbStore): Promise<BackupRecord[]> {
+  return cleanRecords(await nbGetAll<BackupRecord>(store));
+}
+
+function nbStoreOf(store: (typeof BACKUP_NOTEBOOK_STORES)[number]): NbStore {
+  return store === "notebook_folders" ? NB_STORE_FOLDERS : NB_STORE_NOTEBOOKS;
+}
+
+async function readAllStores(): Promise<BackupSnapshot> {
+  const legacy = await Promise.all(
+    BACKUP_STORES.map(async (store) => [store, await readCleanStore(store)] as const)
+  );
+  const notebooks = await Promise.all(
+    BACKUP_NOTEBOOK_STORES.map(async (store) => [store, await readCleanNotebookStore(nbStoreOf(store))] as const)
+  );
+  const out = {} as BackupSnapshot;
+  for (const [store, records] of legacy) out[store] = records;
+  for (const [store, records] of notebooks) out[store] = records;
   return out;
 }
 
@@ -89,13 +112,15 @@ function backupFileName(now: Date): string {
 
 export async function exportBackup(): Promise<void> {
   try {
-    await flushVault();
+    await Promise.all([flushVault(), flushNotebooks()]);
     const stores = await readAllStores();
-    const data: BackupData = { ...stores, preferences: preferences.all() };
+    const data: BackupDataInput = { ...stores, preferences: preferences.all() };
     const now = new Date();
     const json = serializeBackup(data, now.toISOString());
     downloadJson(backupFileName(now), json);
-    const total = BACKUP_STORES.reduce((sum, store) => sum + stores[store].length, 0);
+    const total =
+      BACKUP_STORES.reduce((sum, store) => sum + stores[store].length, 0) +
+      BACKUP_NOTEBOOK_STORES.reduce((sum, store) => sum + stores[store].length, 0);
     showConfigToast(`Copia de seguridad exportada: ${total} registro(s) y preferencias.`);
   } catch (err) {
     console.error(err);
@@ -114,8 +139,8 @@ function formatExportedAt(raw: string): string {
   }
 }
 
-function previewHtml(backup: BackupFile, current: BackupStores): string {
-  const rows = previewBackup(backup, current);
+function previewHtml(backup: BackupFile, current: BackupSnapshot): string {
+  const rows = [...previewBackup(backup, current), ...previewNotebookBackup(backup, current)];
   const rowsHtml = rows
     .map(
       (row) => `<div class="backup-count-row">
@@ -148,15 +173,35 @@ function previewHtml(backup: BackupFile, current: BackupStores): string {
   </div>`;
 }
 
-async function applyRestore(backup: BackupFile, current: BackupStores, mode: RestoreMode): Promise<string> {
+async function applyRestore(backup: BackupFile, current: BackupSnapshot, mode: RestoreMode): Promise<string> {
   const plan = planRestore(backup, current, preferences.all(), mode);
   const ops = BACKUP_STORES.map((store) => ({
     store,
     put: plan.stores[store].put,
     remove: plan.stores[store].remove,
   })).filter((op) => op.put.length > 0 || op.remove.length > 0);
+  const nbOps = BACKUP_NOTEBOOK_STORES.map((store) => ({
+    store: nbStoreOf(store),
+    put: plan[store].put,
+    remove: plan[store].remove,
+  })).filter((op) => op.put.length > 0 || op.remove.length > 0);
+  const nbApplied = await nbApplyBatch(nbOps);
+  if (!nbApplied) {
+    throw new Error("el navegador rechazó la escritura de los cuadernos; no se modificó nada");
+  }
   const applied = await storeApplyBatch(ops);
   if (!applied) {
+    // Revierte los cuadernos ya escritos para dejar los datos como estaban.
+    if (nbOps.length > 0) {
+      await nbApplyBatch(
+        BACKUP_NOTEBOOK_STORES.map((store) => {
+          const key = "id";
+          const currentKeys = new Set((current[store] || []).map((r) => String(r[key] ?? "")));
+          const added = plan[store].put.map((r) => String(r[key] ?? "")).filter((k) => k && !currentKeys.has(k));
+          return { store: nbStoreOf(store), put: current[store] || [], remove: added };
+        })
+      );
+    }
     throw new Error("el navegador rechazó la escritura de los datos; no se modificó nada");
   }
   if (plan.resetPreferences) preferences.resetAll();
@@ -168,6 +213,7 @@ async function applyRestore(backup: BackupFile, current: BackupStores, mode: Res
   applyVisualPreferences();
   await Promise.all([
     reloadVault(),
+    reloadNotebooks(),
     reloadHighlights(),
     reloadWordNotes(),
     reloadReadingPlans(),
@@ -181,7 +227,7 @@ async function applyRestore(backup: BackupFile, current: BackupStores, mode: Res
   return `Copia ${verb}: ${s.added} añadido(s), ${s.updated} actualizado(s), ${s.kept} conservado(s), ${s.removed} eliminado(s).`;
 }
 
-function openRestorePreview(backup: BackupFile, current: BackupStores, onDone: () => void): void {
+function openRestorePreview(backup: BackupFile, current: BackupSnapshot, onDone: () => void): void {
   let mode: RestoreMode = "merge";
   let busy = false;
   openSheetView("Restaurar copia de seguridad", previewHtml(backup, current), {

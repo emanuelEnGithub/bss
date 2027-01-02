@@ -64,9 +64,32 @@ export const BACKUP_STORE_LABELS: Record<BackupStoreName, string> = {
   chapter_marks: "Marcas de capítulo",
 };
 
-export type BackupStores = { [K in BackupStoreName]: BackupRecord[] };
+/**
+ * Almacenes propios de Notebooks. Se añadieron después del formato v1 y se
+ * incluyen como sección opcional del bloque `data` para que las copias
+ * antiguas (sin estas claves) sigan siendo válidas y las nuevas no pierdan
+ * cuadernos ni carpetas.
+ */
+export const BACKUP_NOTEBOOK_STORES = ["notebooks", "notebook_folders"] as const;
 
-export type BackupData = BackupStores & { preferences: PreferencesShape };
+export type BackupNotebookStoreName = (typeof BACKUP_NOTEBOOK_STORES)[number];
+
+export const BACKUP_NOTEBOOK_STORE_KEYS: Record<BackupNotebookStoreName, string> = {
+  notebooks: "id",
+  notebook_folders: "id",
+};
+
+export const BACKUP_NOTEBOOK_STORE_LABELS: Record<BackupNotebookStoreName, string> = {
+  notebooks: "Cuadernos",
+  notebook_folders: "Carpetas de Notebooks",
+};
+
+export type BackupStores = { [K in BackupStoreName]: BackupRecord[] };
+export type BackupNotebookStores = { [K in BackupNotebookStoreName]: BackupRecord[] };
+export type BackupCurrent = BackupStores & Partial<BackupNotebookStores>;
+export type BackupDataInput = BackupStores & Partial<BackupNotebookStores> & { preferences: PreferencesShape };
+
+export type BackupData = BackupStores & BackupNotebookStores & { preferences: PreferencesShape };
 
 export interface BackupFile {
   format: typeof BACKUP_FORMAT;
@@ -88,6 +111,13 @@ export interface BackupPreviewRow {
   currentCount: number;
 }
 
+export interface BackupNotebookPreviewRow {
+  store: BackupNotebookStoreName;
+  label: string;
+  backupCount: number;
+  currentCount: number;
+}
+
 export interface StoreRestorePlan {
   put: BackupRecord[];
   remove: string[];
@@ -103,6 +133,8 @@ export interface RestoreSummary {
 export interface RestorePlan {
   mode: RestoreMode;
   stores: { [K in BackupStoreName]: StoreRestorePlan };
+  notebooks: StoreRestorePlan;
+  notebook_folders: StoreRestorePlan;
   preferences: Partial<PreferencesShape>;
   resetPreferences: boolean;
   summary: RestoreSummary;
@@ -165,6 +197,38 @@ function normalizeStoreRecords(
   return { ok: true, records: [...byKey.values()] };
 }
 
+function notebookRecordKey(store: BackupNotebookStoreName, record: BackupRecord): string {
+  const raw = record[BACKUP_NOTEBOOK_STORE_KEYS[store]];
+  return typeof raw === "string" ? raw : "";
+}
+
+/** Valida la sección opcional de Notebooks (ausente en copias antiguas = vacía). */
+function normalizeNotebookRecords(
+  store: BackupNotebookStoreName,
+  raw: unknown
+): { ok: true; records: BackupRecord[] } | { ok: false; error: string } {
+  const label = BACKUP_NOTEBOOK_STORE_LABELS[store];
+  if (raw === undefined) return { ok: true, records: [] };
+  if (!Array.isArray(raw)) return { ok: false, error: `El almacén «${label}» (${store}) no es una lista.` };
+  const keyField = BACKUP_NOTEBOOK_STORE_KEYS[store];
+  const byKey = new Map<string, BackupRecord>();
+  for (let i = 0; i < raw.length; i++) {
+    const item: unknown = raw[i];
+    if (!isPlainObject(item)) {
+      return { ok: false, error: `Registro inválido en «${label}» (${store}[${i}]): debe ser un objeto.` };
+    }
+    const key = notebookRecordKey(store, item);
+    if (!key) {
+      return {
+        ok: false,
+        error: `Registro inválido en «${label}» (${store}[${i}]): falta el campo clave «${keyField}».`,
+      };
+    }
+    byKey.set(key, item);
+  }
+  return { ok: true, records: [...byKey.values()] };
+}
+
 /** Valida la forma y la versión de una copia ya parseada. */
 export function validateBackup(raw: unknown): BackupParseResult {
   if (!isPlainObject(raw)) {
@@ -190,6 +254,12 @@ export function validateBackup(raw: unknown): BackupParseResult {
     if (!result.ok) return result;
     stores[store] = result.records;
   }
+  const notebookStores = {} as BackupNotebookStores;
+  for (const store of BACKUP_NOTEBOOK_STORES) {
+    const result = normalizeNotebookRecords(store, dataRaw[store]);
+    if (!result.ok) return result;
+    notebookStores[store] = result.records;
+  }
   const prefs = sanitizeBackupPreferences(dataRaw.preferences);
   if (!prefs) {
     return { ok: false, error: "La copia no incluye preferencias válidas." };
@@ -200,7 +270,7 @@ export function validateBackup(raw: unknown): BackupParseResult {
       format: BACKUP_FORMAT,
       version: BACKUP_VERSION,
       exportedAt,
-      data: { ...stores, preferences: prefs },
+      data: { ...stores, ...notebookStores, preferences: prefs },
     },
   };
 }
@@ -217,27 +287,32 @@ export function parseBackupText(raw: string): BackupParseResult {
 }
 
 /** Construye el objeto de copia versionado a partir de los almacenes y las preferencias. */
-export function createBackup(data: BackupData, exportedAt: string = new Date().toISOString()): BackupFile {
+export function createBackup(data: BackupDataInput, exportedAt: string = new Date().toISOString()): BackupFile {
   const stores = {} as BackupStores;
   for (const store of BACKUP_STORES) {
     stores[store] = data[store].map((record) => ({ ...record }));
+  }
+  const notebookStores = {} as BackupNotebookStores;
+  for (const store of BACKUP_NOTEBOOK_STORES) {
+    notebookStores[store] = (data[store] || []).map((record) => ({ ...record }));
   }
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
     exportedAt,
-    data: { ...stores, preferences: { ...data.preferences } },
+    data: { ...stores, ...notebookStores, preferences: { ...data.preferences } },
   };
 }
 
 /** Serializa la copia como JSON legible (2 espacios). */
-export function serializeBackup(data: BackupData, exportedAt: string = new Date().toISOString()): string {
+export function serializeBackup(data: BackupDataInput, exportedAt: string = new Date().toISOString()): string {
   return JSON.stringify(createBackup(data, exportedAt), null, 2);
 }
 
 export function backupTotalRecords(backup: BackupFile): number {
   let total = 0;
   for (const store of BACKUP_STORES) total += backup.data[store].length;
+  for (const store of BACKUP_NOTEBOOK_STORES) total += backup.data[store].length;
   return total;
 }
 
@@ -248,6 +323,19 @@ export function previewBackup(backup: BackupFile, current: BackupStores): Backup
     label: BACKUP_STORE_LABELS[store],
     backupCount: backup.data[store].length,
     currentCount: current[store].length,
+  }));
+}
+
+/** Recuentos de los almacenes de Notebooks para la vista previa de restauración. */
+export function previewNotebookBackup(
+  backup: BackupFile,
+  current: Partial<BackupNotebookStores>
+): BackupNotebookPreviewRow[] {
+  return BACKUP_NOTEBOOK_STORES.map((store) => ({
+    store,
+    label: BACKUP_NOTEBOOK_STORE_LABELS[store],
+    backupCount: backup.data[store].length,
+    currentCount: (current[store] || []).length,
   }));
 }
 
@@ -319,9 +407,62 @@ function planMergedNoteLinks(backup: BackupFile, current: BackupStores, summary:
   return { put, remove };
 }
 
+function planNotebookStore(
+  backupRecords: BackupRecord[],
+  currentRecords: BackupRecord[],
+  keyOf: (record: BackupRecord) => string,
+  mode: RestoreMode,
+  summary: RestoreSummary
+): StoreRestorePlan {
+  const currentByKey = new Map<string, BackupRecord>();
+  for (const record of currentRecords) {
+    const key = keyOf(record);
+    if (key) currentByKey.set(key, record);
+  }
+  const put: BackupRecord[] = [];
+  const remove: string[] = [];
+  if (mode === "replace") {
+    const backupKeys = new Set<string>();
+    for (const record of backupRecords) {
+      const key = keyOf(record);
+      if (!key) continue;
+      backupKeys.add(key);
+      put.push(record);
+      if (currentByKey.has(key)) summary.updated += 1;
+      else summary.added += 1;
+    }
+    for (const key of currentByKey.keys()) {
+      if (!backupKeys.has(key)) {
+        remove.push(key);
+        summary.removed += 1;
+      }
+    }
+  } else {
+    for (const record of backupRecords) {
+      const key = keyOf(record);
+      if (!key) continue;
+      const existing = currentByKey.get(key);
+      if (!existing) {
+        put.push(record);
+        summary.added += 1;
+        continue;
+      }
+      const incomingTs = timestampOf(record);
+      const existingTs = timestampOf(existing);
+      if (incomingTs !== null && existingTs !== null && incomingTs > existingTs) {
+        put.push(record);
+        summary.updated += 1;
+      } else {
+        summary.kept += 1;
+      }
+    }
+  }
+  return { put, remove };
+}
+
 export function planRestore(
   backup: BackupFile,
-  current: BackupStores,
+  current: BackupCurrent,
   _currentPreferences: PreferencesShape,
   mode: RestoreMode
 ): RestorePlan {
@@ -379,10 +520,27 @@ export function planRestore(
     stores.note_links = planMergedNoteLinks(backup, current, summary);
   }
 
+  const notebooksPlan = planNotebookStore(
+    backup.data.notebooks || [],
+    current.notebooks || [],
+    (record) => notebookRecordKey("notebooks", record),
+    mode,
+    summary
+  );
+  const foldersPlan = planNotebookStore(
+    backup.data.notebook_folders || [],
+    current.notebook_folders || [],
+    (record) => notebookRecordKey("notebook_folders", record),
+    mode,
+    summary
+  );
+
   const preferences: Partial<PreferencesShape> = { ...backup.data.preferences };
   return {
     mode,
     stores,
+    notebooks: notebooksPlan,
+    notebook_folders: foldersPlan,
     preferences,
     resetPreferences: mode === "replace",
     summary,

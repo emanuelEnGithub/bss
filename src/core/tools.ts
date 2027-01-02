@@ -52,7 +52,7 @@ const TOOLS: ToolDef[] = [
         getNote(segmentId)
       )}</textarea>
       <div class="note-tool-actions">
-        <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notas</button>
+        <button type="button" class="m3-btn btn-tonal" data-open-vault-note="${escapeHtml(segmentId)}">Abrir en Notebooks</button>
       </div>`,
   },
   {

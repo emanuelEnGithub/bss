@@ -52,6 +52,8 @@ export interface VaultNote {
   legacyIds?: string[];
   /** Marca ISO de la migración de ids. */
   migratedAt?: string;
+  /** Carpeta de Notebooks a la que pertenece la nota (ausente = biblioteca raíz). */
+  folderId?: string;
   tags: string[];
   plainText: string;
   createdAt: string;
@@ -80,6 +82,7 @@ export interface VaultNoteInput {
   versionId?: string | null;
   legacyId?: string;
   legacyIds?: string[];
+  folderId?: string | null;
 }
 
 export interface VaultMigrationReport {
@@ -234,6 +237,8 @@ function buildNote(input: VaultNoteInput, prev?: VaultNote): VaultNote {
     input.versionId !== undefined ? input.versionId || null : existing?.versionId !== undefined ? existing.versionId : null;
   const legacyId = input.legacyId || existing?.legacyId;
   const legacyIds = input.legacyIds || existing?.legacyIds;
+  const folderRaw = input.folderId !== undefined ? input.folderId : existing?.folderId;
+  const folderId = typeof folderRaw === "string" && folderRaw.trim() ? folderRaw.trim() : "";
   // Texto plano solo del cuerpo (la búsqueda añade título y referencia aparte).
   const plainText = plainTextFromMarkdown(bodyMd);
   return {
@@ -245,6 +250,7 @@ function buildNote(input: VaultNoteInput, prev?: VaultNote): VaultNote {
     versionId,
     ...(legacyId ? { legacyId } : {}),
     ...(legacyIds && legacyIds.length ? { legacyIds } : {}),
+    ...(folderId ? { folderId } : {}),
     tags,
     plainText,
     createdAt,
@@ -889,7 +895,47 @@ export async function importMarkdown(raw: string, fallbackTitle?: string): Promi
 
 /** Crea una nota vacía y la guarda. */
 export async function createVaultNote(init: VaultNoteInput = {}): Promise<VaultNote> {
-  return saveVaultNoteNow({ title: init.title || "", ref: init.ref, bodyMd: init.bodyMd || "" });
+  return saveVaultNoteNow({
+    id: init.id || generalNoteId(),
+    title: init.title || "",
+    ref: init.ref,
+    bodyMd: init.bodyMd || "",
+    folderId: init.folderId,
+  });
+}
+
+/** Mueve una nota a una carpeta de Notebooks (null = biblioteca raíz). */
+export async function setVaultNoteFolder(id: string, folderId: string | null): Promise<boolean> {
+  const existing = notesCache.get(id);
+  if (!existing) return false;
+  const pending = pendingSaves.get(id);
+  if (pending) {
+    clearTimeout(pending.timer);
+    pendingSaves.delete(id);
+  }
+  const next: VaultNote = { ...existing, updatedAt: nowIso() };
+  const clean = folderId && folderId.trim() ? folderId.trim() : "";
+  if (clean) next.folderId = clean;
+  else delete next.folderId;
+  notesCache.set(id, next);
+  applyDerivedCaches(next);
+  writeJournalEntry(next);
+  await persistNote(next);
+  return true;
+}
+
+/** Duplica una nota como nota general nueva (conserva cuerpo, referencia y carpeta). */
+export async function duplicateVaultNote(id: string): Promise<VaultNote | null> {
+  const source = notesCache.get(id);
+  if (!source) return null;
+  const title = `${displayTitle(source)} (copia)`;
+  return saveVaultNoteNow({
+    id: generalNoteId(),
+    title,
+    bodyMd: source.bodyMd,
+    ref: source.ref,
+    folderId: source.folderId ?? null,
+  });
 }
 
 /** Texto visible de un enlace (para depuración/etiquetas). */
