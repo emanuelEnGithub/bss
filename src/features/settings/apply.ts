@@ -1,5 +1,5 @@
 import { applyFontSize, applyThemePreference } from "../../app/prefs.ts";
-import { preferences } from "../../core/preferences.ts";
+import { DEFAULT_PREFERENCES, preferences } from "../../core/preferences.ts";
 
 const UI_FONTS: Record<string, string> = {
   dmsans: '"DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
@@ -13,9 +13,10 @@ export function applyVisualPreferences(): void {
   applyThemePreference();
   applyFontSize(preferences.get("accessibility.readingFontSize"));
 
-  root.dataset.uiFont = preferences.get("appearance.uiFont");
-  root.style.setProperty("--font-ui", UI_FONTS[preferences.get("appearance.uiFont")] || UI_FONTS.dmsans);
-  root.dataset.density = preferences.get("appearance.density");
+  const uiFont = DEFAULT_PREFERENCES["appearance.uiFont"];
+  root.dataset.uiFont = uiFont;
+  root.style.setProperty("--font-ui", UI_FONTS[uiFont] || UI_FONTS.dmsans);
+  root.dataset.density = DEFAULT_PREFERENCES["appearance.density"];
   root.dataset.animations = String(preferences.get("appearance.animations"));
 
   const scale = preferences.get("accessibility.scale");

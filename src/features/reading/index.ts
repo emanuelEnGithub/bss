@@ -193,6 +193,7 @@ function refreshDockContext(): void {
   state.navNext = st.navNext;
   const splitBtn = document.querySelector<HTMLElement>('#read-tools-menu [data-read-tool="lectura-dividida"]');
   if (splitBtn) {
+    splitBtn.hidden = split.active;
     splitBtn.setAttribute("aria-pressed", String(split.active));
     splitBtn.classList.toggle("is-active", split.active);
     splitBtn.setAttribute(
@@ -823,10 +824,7 @@ function onVersesClick(panel: ReadingPanel, e: Event): void {
     return;
   }
   // Los controles de resaltado de versículo los gestiona la feature de resaltados.
-  if ((e.target as Element).closest(".verse-hl")) {
-    e.stopPropagation();
-    return;
-  }
+  if ((e.target as Element).closest(".verse-hl")) return;
   const toolBtn = (e.target as Element).closest("[data-action='tool']");
   if (toolBtn) {
     e.stopPropagation();

@@ -11,14 +11,14 @@ import { showView } from "../../app/router.ts";
 import { closeSheet, openSheetView } from "../../app/sheet.ts";
 import { state } from "../../app/state.ts";
 import { idbClearKv } from "../../core/cache/idb.ts";
-import { APP_NAME, APP_VERSION } from "../../core/appInfo.ts";
+import { APP_VERSION } from "../../core/appInfo.ts";
 import { clearSearchCache } from "../../core/search/lexical.ts";
 import { preferences, type PrefKey, type PrefSection } from "../../core/preferences.ts";
 import { icon } from "../../ui/icons.ts";
 import { applyVisualPreferences } from "./apply.ts";
 import { exportBackup, startBackupImport } from "./backup.ts";
 
-export type ConfigSectionId = "appearance" | "study" | "plans" | "accessibility" | "app";
+export type ConfigSectionId = "appearance" | "accessibility" | "app";
 
 interface Choice {
   value: string | number;
@@ -86,189 +86,11 @@ const SECTIONS: SectionDef[] = [
         ],
       },
       {
-        kind: "segmented",
-        key: "appearance.uiFont",
-        label: "Tipografía de interfaz",
-        desc: "Familia de letra para textos y controles",
-        keywords: "fuente letra dm sans instrument serif",
-        choices: [
-          { value: "dmsans", label: "DM Sans" },
-          { value: "serif", label: "Instrument Serif" },
-        ],
-      },
-      {
-        kind: "segmented",
-        key: "appearance.density",
-        label: "Densidad de interfaz",
-        desc: "Espaciado general de tarjetas y controles",
-        keywords: "compacta comoda espaciado",
-        choices: [
-          { value: "comfortable", label: "Cómoda" },
-          { value: "compact", label: "Compacta" },
-        ],
-      },
-      {
         kind: "toggle",
         key: "appearance.animations",
         label: "Animaciones",
         desc: "Transiciones y efectos visuales de la interfaz",
         keywords: "movimiento transiciones",
-      },
-    ],
-  },
-  {
-    id: "study",
-    title: "Estudio bíblico",
-    desc: "Presentación de las herramientas de estudio",
-    icon: "menu_book",
-    prefSections: ["study"],
-    entries: [
-      {
-        kind: "segmented",
-        key: "study.textSize",
-        label: "Tamaño del texto en herramientas",
-        desc: "Interlineal, Strong y Comentarios",
-        keywords: "interlineal strong comentarios letra grande",
-        choices: [
-          { value: "normal", label: "Normal" },
-          { value: "large", label: "Grande" },
-        ],
-      },
-      {
-        kind: "toggle",
-        key: "study.compactSheets",
-        label: "Hojas de estudio compactas",
-        desc: "Reduce el relleno y el espaciado de las hojas de herramientas",
-        keywords: "compacto espaciado relleno",
-      },
-      {
-        kind: "toggle",
-        key: "study.crossrefsVisible",
-        label: "Referencias cruzadas",
-        desc: "Muestra el bloque de referencias al seleccionar un versículo",
-        keywords: "referencias xref",
-      },
-    ],
-  },
-  {
-    id: "plans",
-    title: "Planes y estadísticas",
-    desc: "Calendario, detección de lectura y módulos de estadísticas",
-    icon: "event_note",
-    prefSections: ["plans", "reading", "stats"],
-    entries: [
-      { kind: "group", title: "Planes de lectura" },
-      {
-        kind: "segmented",
-        key: "plans.firstDayOfWeek",
-        label: "Primer día de la semana",
-        desc: "Orden de las columnas del calendario mensual",
-        keywords: "calendario lunes domingo semana",
-        choices: [
-          { value: 1, label: "Lunes" },
-          { value: 0, label: "Domingo" },
-        ],
-      },
-      { kind: "group", title: "Detección de lectura" },
-      {
-        kind: "toggle",
-        key: "reading.detectorEnabled",
-        label: "Detección automática",
-        desc: "Registra sesiones de lectura mientras lees",
-        keywords: "detector sesiones automatico",
-      },
-      {
-        kind: "stepper",
-        key: "reading.detectorWindowSec",
-        label: "Ventana de evaluación",
-        desc: "Periodo móvil para estimar la velocidad de lectura",
-        keywords: "ventana segundos detector",
-        min: 10,
-        max: 120,
-        step: 5,
-        unit: "s",
-        dependsOn: "reading.detectorEnabled",
-      },
-      {
-        kind: "stepper",
-        key: "reading.detectorMinExposureMs",
-        label: "Exposición mínima",
-        desc: "Tiempo visible de un versículo para contarlo como leído",
-        keywords: "exposicion umbral detector",
-        min: 500,
-        max: 5000,
-        step: 250,
-        unit: "ms",
-        dependsOn: "reading.detectorEnabled",
-      },
-      {
-        kind: "stepper",
-        key: "reading.detectorInactivitySec",
-        label: "Inactividad para salir de lectura",
-        desc: "Tiempo sin actividad antes de dejar de contar como lectura",
-        keywords: "inactividad detector umbral",
-        min: 15,
-        max: 180,
-        step: 5,
-        unit: "s",
-        dependsOn: "reading.detectorEnabled",
-      },
-      { kind: "group", title: "Estadísticas" },
-      {
-        kind: "segmented",
-        key: "stats.defaultPeriod",
-        label: "Periodo por defecto",
-        desc: "Periodo seleccionado al abrir Estadísticas",
-        keywords: "estadisticas periodo hoy semana mes",
-        choices: [
-          { value: "today", label: "Hoy" },
-          { value: "7d", label: "7 días" },
-          { value: "30d", label: "30 días" },
-          { value: "month", label: "Mes" },
-          { value: "all", label: "Todo" },
-        ],
-      },
-      {
-        kind: "toggle",
-        key: "stats.showIndicators",
-        label: "Indicadores",
-        desc: "Tarjetas de métricas en Estadísticas",
-        keywords: "estadisticas metricas tarjetas",
-      },
-      {
-        kind: "toggle",
-        key: "stats.showDistribution",
-        label: "Distribución lectura / estudio",
-        desc: "Reparto del tiempo entre lectura y estudio",
-        keywords: "estadisticas distribucion",
-      },
-      {
-        kind: "toggle",
-        key: "stats.showDailyChart",
-        label: "Gráfico diario",
-        desc: "Actividad lectora por día",
-        keywords: "estadisticas grafico barras",
-      },
-      {
-        kind: "toggle",
-        key: "stats.showCalendar",
-        label: "Calendario de actividad",
-        desc: "Intensidad estimada por día",
-        keywords: "estadisticas calendario mapa",
-      },
-      {
-        kind: "toggle",
-        key: "stats.showPlans",
-        label: "Progreso de planes",
-        desc: "Tarjeta de planes activos dentro de Estadísticas",
-        keywords: "estadisticas planes",
-      },
-      {
-        kind: "toggle",
-        key: "stats.showBooks",
-        label: "Libros y capítulos",
-        desc: "Resumen de libros y capítulos recorridos",
-        keywords: "estadisticas libros capitulos",
       },
     ],
   },
@@ -455,7 +277,6 @@ function optionHtml(option: OptionDef, showSectionLabel?: string): string {
     ${section}
     <div class="config-option-text">
       <div class="config-option-label">${escapeHtml(option.label)}</div>
-      <div class="config-option-desc">${escapeHtml(option.desc)}</div>
     </div>
     ${controlHtml(option)}
   </article>`;
@@ -465,7 +286,6 @@ function actionRowHtml(action: ActionItem): string {
   return `<article class="config-option config-action${action.danger ? " is-danger" : ""}">
     <div class="config-option-text">
       <div class="config-option-label">${escapeHtml(action.label)}</div>
-      <div class="config-option-desc">${escapeHtml(action.desc)}</div>
     </div>
     <button type="button" class="m3-btn ${action.danger ? "btn-text config-danger-btn" : "btn-tonal"}" data-config-action="${escapeHtml(
       action.id
@@ -476,13 +296,10 @@ function actionRowHtml(action: ActionItem): string {
 }
 
 function sectionCardHtml(section: SectionDef): string {
-  const count = optionsOf(section).length;
   return `<button type="button" class="m3-card config-section-card" data-config-section="${section.id}">
     <span class="config-section-ico">${icon(section.icon, { size: 24 })}</span>
     <span class="config-section-text">
       <span class="config-section-title">${escapeHtml(section.title)}</span>
-      <span class="config-section-desc">${escapeHtml(section.desc)}</span>
-      <span class="config-section-count">${count} ${count === 1 ? "opción" : "opciones"}</span>
     </span>
     <span class="config-section-chevron">${icon("chevron_right", { size: 24 })}</span>
   </button>`;
@@ -490,7 +307,7 @@ function sectionCardHtml(section: SectionDef): string {
 
 function rootHtml(): string {
   return `<div class="config-root">
-    <p class="config-intro">Ajustes de apariencia, estudio, planes, accesibilidad y aplicación. Todo se guarda en este dispositivo.</p>
+    <p class="config-intro">Ajustes de apariencia, accesibilidad y aplicación. Todo se guarda en este dispositivo.</p>
     <div class="config-section-list">${SECTIONS.map(sectionCardHtml).join("")}</div>
   </div>`;
 }
@@ -513,7 +330,6 @@ function sectionHtml(section: SectionDef): string {
     parts.push(`<article class="config-option config-info-row">
       <div class="config-option-text">
         <div class="config-option-label">Versión</div>
-        <div class="config-option-desc">${escapeHtml(APP_NAME)}</div>
       </div>
       <span class="config-version-val" id="config-version">${escapeHtml(APP_VERSION)}</span>
     </article>`);
@@ -540,7 +356,6 @@ function sectionHtml(section: SectionDef): string {
   }
   return `<div class="config-section-body" data-active-section="${section.id}">
     <h3 class="config-section-heading">${escapeHtml(section.title)}</h3>
-    <p class="config-section-sub">${escapeHtml(section.desc)}</p>
     ${parts.join("")}
   </div>`;
 }
@@ -551,7 +366,7 @@ function searchHtml(needle: string): string {
     return `<div class="config-empty" role="status">
       <span class="config-empty-ico">${icon("search", { size: 28 })}</span>
       <p>Sin resultados para «${escapeHtml(query.trim())}».</p>
-      <p class="config-empty-hint">Prueba con tema, contraste, calendario, periodo o detección.</p>
+      <p class="config-empty-hint">Prueba con tema, contraste, escala o animaciones.</p>
     </div>`;
   }
   const grouped = new Map<string, string[]>();
